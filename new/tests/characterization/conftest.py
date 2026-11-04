@@ -22,7 +22,8 @@ NEW_SCRIPTS = REPO / "new" / "scripts"
 DATA = HERE / "data"
 GOLDEN = HERE / "golden"
 
-# "old": library imported from old/ via sys.path / PYTHONPATH (golden files are made this way)
+# "old": library imported from old/ via sys.path / PYTHONPATH (golden files are made this way);
+#        run with .venv-old, a venv WITHOUT langsci installed (see the assertion in pytest_configure)
 # "new": library imported from the installed package (.venv, pip install -e new/)
 TARGET = os.environ.get("LANGSCI_TARGET", "old")
 
@@ -51,6 +52,17 @@ def pytest_configure(config):
     if TARGET == "old":
         # the old code has no installable package: it is importable only via this path
         sys.path.insert(0, str(OLD))
+    import langsci
+
+    if TARGET == "old":
+        # old/langsci has no __init__.py (namespace package); a regular package installed
+        # in the venv (pip install -e new/) silently shadows it and the "old" run would test new code
+        assert langsci.__file__ is None and any(str(OLD) in p for p in langsci.__path__), (
+            "old/ is shadowed by an installed langsci. Run with .venv-old: "
+            "python -m venv .venv-old && .venv-old/bin/pip install pytest Pillow GitPython"
+        )
+    else:
+        assert langsci.__file__ and Path(langsci.__file__).is_relative_to(REPO / "new"), langsci.__file__
 
 
 @pytest.fixture

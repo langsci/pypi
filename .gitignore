@@ -5,3 +5,4 @@ __pycache__/
 # dangling symlink in old/ (target does not exist); replaced by the editable install
 old/textools/langsci
 test_input/
+.venv-old/
