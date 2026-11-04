@@ -4,9 +4,10 @@ Read this first in a new session. Then `notes/findings.md` (status, findings F1-
 `new/docs/user-guide.md` (what the tools do) and `instructions/00..05_*.txt` (the original task).
 `notes/strategy_latex_part.txt` is the old running log, kept for history.
 
-State at the end of the last session: git HEAD `651fc66`, working tree clean except the untracked
+State at the end of the last session (see `git log` for HEAD): working tree clean except the untracked
 `old/langsci/catalog/`, `old/langsci/imtvault/`, `old/langsci_tests.py`, `old/wrapperscripts/`
-(deliberately not committed: `old/wrapperscripts` is 598 MB of data, 4,380 files).
+(deliberately not committed: `old/wrapperscripts` is still 589 MB of data, 3,474 files, after the user deleted
+part of the ProQuest xml files; 579 MB of it is `imports/`).
 
 ## 1. Task and rules
 
@@ -107,7 +108,8 @@ Known problems in the unmigrated code:
 - `old/wrapperscripts/bibscripts/*` are identical to `old/bibscripts/*` (already migrated).
 
 `old/wrapperscripts/` (not yet looked at in detail): 18 Python scripts, 3,164 lines, plus data
-(1,538 ProQuest xml, 1,871 csv in `imports/`, xlsx exports). Groups and their needs:
+(`imports/`: 1,871 csv, 267 exs, 266 xml, 266 exb = 579 MB; `exports/`: 632 ProQuest xml left of 1,538, 7 xlsx/xslx;
+`catalog.csv`). Re-count before relying on these numbers: the user is deleting data files. Groups and their needs:
 
 | Directory | Scripts | Imports / extra dependencies |
 |---|---|---|
