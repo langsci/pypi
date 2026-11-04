@@ -7,6 +7,7 @@ Library tests import `langsci`; scripts run as subprocesses in a temporary copy
 of data/, the way the user runs them (cwd-bound).
 """
 
+import os
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,10 @@ REPO = HERE.parents[2]
 OLD = REPO / "old"
 DATA = HERE / "data"
 GOLDEN = HERE / "golden"
+
+# "old": library imported from old/ via sys.path / PYTHONPATH (golden files are made this way)
+# "new": library imported from the installed package (.venv, pip install -e new/)
+TARGET = os.environ.get("LANGSCI_TARGET", "old")
 
 # script name -> path below old/
 OLD_SCRIPTS = {
@@ -36,8 +41,10 @@ def pytest_addoption(parser):
 
 
 def pytest_configure(config):
-    # the old code has no installable package: it is importable only via this path
-    sys.path.insert(0, str(OLD))
+    assert TARGET in ("old", "new"), f"LANGSCI_TARGET must be old or new, not {TARGET!r}"
+    if TARGET == "old":
+        # the old code has no installable package: it is importable only via this path
+        sys.path.insert(0, str(OLD))
 
 
 @pytest.fixture
@@ -54,7 +61,7 @@ def run_script(workdir):
         proc = subprocess.run(
             [sys.executable, "-W", "ignore", str(OLD / OLD_SCRIPTS[name]), *args],
             cwd=cwd or workdir,
-            env={"PYTHONPATH": str(OLD), "PATH": "/usr/bin:/bin"},
+            env={"PATH": "/usr/bin:/bin"} | ({"PYTHONPATH": str(OLD)} if TARGET == "old" else {}),
             capture_output=True,
             text=True,
             encoding="utf-8",
