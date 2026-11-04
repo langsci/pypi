@@ -24,6 +24,19 @@ WD = "/tmp"
 lspskeletond = "/home/doc2tex/skeletonbase"
 wwwdir = "/var/www/wlport"
 
+SURROGATE_MARKER = "UNICODESURROGATE876534"
+SURROGATES = re.compile("[\ud800-\udfff]")
+
+
+def replace_surrogates(text: str) -> str:
+    """Replace every lone Unicode surrogate (U+D800..U+DFFF) in text by SURROGATE_MARKER.
+
+    Surrogates cannot be encoded as UTF-8; w2l writes characters outside the BMP as
+    surrogate halves ("[D83D?]"), and unescaping them yields such lone surrogates.
+    The marker can be searched for in the output to repair the passage by hand.
+    """
+    return SURROGATES.sub(SURROGATE_MARKER, text)
+
 
 # pylint: disable=anomalous-backslash-in-string,consider-using-f-string
 def convert(fn, wd=WD, tmpdir=False):
@@ -226,6 +239,7 @@ class Document:
             modtext = modtext.replace(
                 m, (byteprefix4 + m[1:-2].encode("utf-8")).decode("unicode_escape")
             )
+        modtext = replace_surrogates(modtext)
         # remove marked up white space and punctuation
         modtext = re.sub("\\text(it|bf|sc)\\{([ \\.,]*)\\}", "\2", modtext)
         # remove explicit table widths

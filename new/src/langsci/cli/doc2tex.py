@@ -4,6 +4,9 @@ usage: doc2tex filename.odt
 
 Writes temporig.tex (raw conversion), temp.tex (postprocessed) and chapter.tex
 (wrapped in a chapter skeleton) to the current directory.
+
+Characters outside the BMP that w2l writes as surrogate halves cannot be stored as UTF-8; each
+such half is replaced by UNICODESURROGATE876534 in temp.tex and chapter.tex, to be fixed by hand.
 """
 
 import codecs
@@ -22,15 +25,10 @@ def main() -> None:
     out1.write(doc.text)
     out1.close()
 
+    # lone Unicode surrogates have been replaced by UNICODESURROGATE876534 in doc.modtext
     out2 = codecs.open("temp.tex", "w", "utf-8")
-
-    try:
-        out2.write(doc.modtext)
-        out2.close()
-    except UnicodeEncodeError as e:
-        print(f"Unicode problem in position {e.start}: {repr(doc.modtext[e.start-30:e.start+30])}")
-        print("Please fix this in the input file")
-        sys.exit()
+    out2.write(doc.modtext)
+    out2.close()
 
     out3 = codecs.open("chapter.tex", "w", "utf-8")
     out3.write(doc.papertext)
