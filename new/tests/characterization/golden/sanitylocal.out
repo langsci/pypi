@@ -1,9 +1,5 @@
 rc=0
 --stdout--
-['./main.tex', './chapters/ch1.tex']
-['./localbibliography.bib']
-['./figures/low.png']
-[]
 checking . with 4 files
 resolution of low.png when printed full with: 80.0. Required: 300
 

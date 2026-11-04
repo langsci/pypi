@@ -13,6 +13,14 @@ def _report(proc, workdir) -> str:
     return f"rc={proc.returncode}\n--stdout--\n{proc.stdout}".replace(str(workdir), "<WORK>")
 
 
+def _without_file_lists(report: str) -> str:
+    """SanityDir.findallfiles used to print each list of files it found (e.g. "['./a.tex']").
+    The print was removed on purpose; drop those lines so old and new output compare equal."""
+    return "".join(
+        line for line in report.splitlines(keepends=True) if not re.fullmatch(r"\[.*\]\n?", line)
+    )
+
+
 def test_normalizebib(run_script, workdir, golden):
     proc = run_script("normalizebib", "sample.bib")
     golden("normalizebib.out", _report(proc, workdir))
@@ -61,12 +69,12 @@ def test_autoindex(run_script, workdir, golden):
 
 def test_sanitylocal(run_script, workdir, golden):
     proc = run_script("sanitylocal", ".", cwd=workdir / "sanity")
-    golden("sanitylocal.out", _report(proc, workdir))
+    golden("sanitylocal.out", _without_file_lists(_report(proc, workdir)))
 
 
 def test_sanitylocal_ignorecodes(run_script, workdir, golden):
     proc = run_script("sanitylocal", ".", "818734398", "126435714", cwd=workdir / "sanity")
-    golden("sanitylocal_ignore.out", _report(proc, workdir))
+    golden("sanitylocal_ignore.out", _without_file_lists(_report(proc, workdir)))
 
 
 def test_normalizebib_real(run_script, workdir, golden):

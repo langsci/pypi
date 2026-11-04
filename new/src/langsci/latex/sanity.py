@@ -515,7 +515,6 @@ class SanityDir:
             localfiles + chapterfiles + imgfiles, f"*.{extension}"
         ):
             matches.append(filename)
-        print(matches)
         return sorted(matches)
 
     def printErrors(self):
