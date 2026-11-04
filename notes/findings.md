@@ -2,8 +2,9 @@
 
 Consolidated status. Supersedes the running log in `strategy_latex_part.txt`, which is kept for history.
 Scope: what is in `old/` and was analysed: `langsci/{bib,latex,conversion}` and the scripts
-`bibscripts/*`, `textools/*`. The directories `old/langsci/catalog/`, `old/langsci/imtvault/` and
-`old/langsci_tests.py` arrived later and have **not** been analysed yet (PRESS / CLDF part).
+`bibscripts/*`, `textools/*`. The directories `old/langsci/catalog/`, `old/langsci/imtvault/`,
+`old/langsci_tests.py` and `old/wrapperscripts/` arrived later; their import structure is mapped (see
+`notes/handover.md`), their code is **not** migrated yet (PRESS / CLDF part).
 
 ## 1. Result so far
 
@@ -14,8 +15,8 @@ Scope: what is in `old/` and was analysed: `langsci/{bib,latex,conversion}` and 
 | Central tasks as commands | Done: `doc2tex`, `normalizebib` (`langsci.cli.*:main`). |
 | Secondary scripts | Done: `new/scripts/{bibscripts,textools}` + `README.md`; no star imports, no `sys.path` hacks. |
 | Behaviour preserved | Yes, except the intentional changes in section 3. Verified by golden tests made from the old code, by the corpus tests and by differential runs (section 5). |
-| One package or several | Open. Needs the PRESS / CLDF code. Default stays one distribution with optional extras. |
-| `langsci_tests.py` to `new/tests` | Not done (file only just arrived). |
+| One package or several | **Decided: one distribution `langsci`** with optional extras (user decision). |
+| `langsci_tests.py` to `new/tests` | Not done; it tests `latex` and `bib` only (imports `from latex import ...`, `from bib import bibtools`). |
 
 Python is required to be 3.13 or newer. Pillow (`sanity` extra) and GitPython (`git` extra) are optional.
 
@@ -35,7 +36,7 @@ Legend: **fixed** = changed in `new/` and covered by tests; **kept** = behaviour
 | F7 | `bib/bibnouns.py` is 14,000 lines of data in code; `bib/newbibnouns.txt` is referenced by nothing. | open (question Q8: data files?); `newbibnouns.txt` was not copied. |
 | F8 | Hygiene: empty `langscibibtex.py`, dangling symlink, stale `__pycache__`, no `.gitignore`. | fixed (file removed in `new/`, symlink ignored, `old/` untouched). |
 | F9 | `LaTexAccents.py` is third-party code (Hayk Aleksanyan), imported by nothing. | kept unmodified in `new/scripts/textools/`. |
-| F10 | No tests, no docs. | fixed: 111 tests + opt-in corpus tests; this guide. |
+| F10 | No tests, no docs. | fixed: 126 default tests + 3 opt-in corpus tests; this guide. |
 | F11 | `normalize()` copied the first record of a file unchanged (treated as preamble). | fixed. |
 | F12 | Records without author and editor crashed `normalizebib` (`KeyError`); 69 of 266 corpus files failed. | fixed: all 266 process. |
 | F13 | `deduplicate_bib` printed only the last record per author/year, `@@type` for the first; skipped records vanished; merging compared the wrong dict key (`get("field")`). | fixed (see section 3). |
@@ -47,6 +48,9 @@ Legend: **fixed** = changed in `new/` and covered by tests; **kept** = behaviour
 | F19 | `getModtext`: the rule "remove marked up white space and punctuation" never matches (the pattern is a normal string, so `\t` is a TAB) and its replacement `"\2"` is the character U+0002. | **open**; fixing it changes `doc2tex` output. |
 | F20 | `deduplicate_bib` keeps only the fields in its `keepfields` list; all other fields (isbn, keywords, ...) are dropped from the output. By design, but it is data loss. | **open**. |
 | F21 | `Record(text)` for plain-text references is regex based; a loose pattern can garble data. | **open**, see section 6. |
+| F22 | Bib field values: the old parser only understood `{...}` values; quoted values (`author = "X"`), bare integers and month macros garbled the record. | fixed: `parsefields` accepts `{...}`, bare integers (`year = 1999,`) and, in `month`, `jan`..`dec` (written as `{1}`..`{12}`); a value in quotation marks is reported and the record is kept unchanged. Anything else is refused and kept verbatim. |
+| F23 | `checkmonths` flagged `month = {3}` as incorrect (`int("{3}")`). | fixed. |
+| F24 | `asciify.py`: pyflakes reports the dict key `'_'` twice with different values (lines 51, 79). | **open**, not looked at. |
 
 ## 3. Intentional behaviour changes (old -> new)
 
@@ -69,12 +73,16 @@ For users of the old scripts and for the web application:
    spaces or `$` work.
 9. `Document.ziptex(skeletondir, outdir, workdir)`: the directories are configurable (defaults are the old
    server paths); no `os.chdir`.
+10. Bib field values (F22): quoted values are reported and the record is kept unchanged; bare integers and
+    month macros are accepted; `month` is written as a number. `sanitylocal` prints `N possible errors found`
+    with a space (it was `Npossible`).
 
 ## 4. Open items and decisions
 
-- **F19, F20, F21** above.
-- **One package or several**: wait for the analysis of `catalog/`, `imtvault/`, `langsci_tests.py`.
-- **Phase 4 cleanup not done**: remove now-unused imports, type hints, `bibnouns` as data files (Q8),
+- **F19, F20, F21, F24** above.
+- **One package: decided** (one distribution `langsci`, extras for the heavy dependencies). Still to do:
+  migrate `catalog`, `services`, `imtvault`, the press scripts; see `notes/handover.md`.
+- **Phase 4**: 4.1 (unused imports) done; open: `bibnouns` as data files (Q8), dead code, type hints,
   splitting `Record.__init__`.
 - **Pandoc** is to replace w2l in the long run; "good output" has to be defined first. The tests are written
   so that the converter sits behind `convert()`.
