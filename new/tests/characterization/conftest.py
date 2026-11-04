@@ -37,6 +37,10 @@ OLD_SCRIPTS = {
 }
 
 
+# central tasks installed as console commands in the new layout
+COMMANDS = {"normalizebib", "doc2tex"}
+
+
 def pytest_addoption(parser):
     parser.addoption("--update-golden", action="store_true", help="rewrite golden files (old code only)")
 
@@ -59,8 +63,13 @@ def workdir(tmp_path):
 @pytest.fixture
 def run_script(workdir):
     def run(name, *args, cwd=None):
+        if TARGET == "new" and name in COMMANDS:
+            # the installed console command, as a user would call it
+            cmd = [str(Path(sys.executable).parent / name)]
+        else:
+            cmd = [sys.executable, "-W", "ignore", str(OLD / OLD_SCRIPTS[name])]
         proc = subprocess.run(
-            [sys.executable, "-W", "ignore", str(OLD / OLD_SCRIPTS[name]), *args],
+            [*cmd, *args],
             cwd=cwd or workdir,
             env={"PATH": "/usr/bin:/bin"} | ({"PYTHONPATH": str(OLD)} if TARGET == "old" else {}),
             capture_output=True,

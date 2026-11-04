@@ -9,6 +9,10 @@ description = "Tools for Language Science Press: LaTeX/BibTeX processing and con
 requires-python = ">=3.13"
 dependencies = []
 
+[project.scripts]
+doc2tex = "langsci.cli.doc2tex:main"
+normalizebib = "langsci.cli.normalizebib:main"
+
 [project.optional-dependencies]
 sanity = ["Pillow"]
 git = ["GitPython"]

@@ -3,12 +3,16 @@ src/langsci/__init__.py
 src/langsci.egg-info/PKG-INFO
 src/langsci.egg-info/SOURCES.txt
 src/langsci.egg-info/dependency_links.txt
+src/langsci.egg-info/entry_points.txt
 src/langsci.egg-info/requires.txt
 src/langsci.egg-info/top_level.txt
 src/langsci/bib/__init__.py
 src/langsci/bib/bibnouns.py
 src/langsci/bib/bibpatterns.py
 src/langsci/bib/bibtools.py
+src/langsci/cli/__init__.py
+src/langsci/cli/doc2tex.py
+src/langsci/cli/normalizebib.py
 src/langsci/conversion/__init__.py
 src/langsci/conversion/converter_helpers.py
 src/langsci/conversion/convertertools.py
@@ -16,6 +20,6 @@ src/langsci/latex/__init__.py
 src/langsci/latex/asciify.py
 src/langsci/latex/delatex.py
 src/langsci/latex/indextools.py
-src/langsci/latex/langscibibtex.py
 src/langsci/latex/sanity.py
 src/langsci/latex/texpatterns.py
+tests/test_ziptex.py
