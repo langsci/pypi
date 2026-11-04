@@ -25,7 +25,7 @@ GOLDEN = HERE / "golden"
 # "old": library imported from old/ via sys.path / PYTHONPATH (golden files are made this way);
 #        run with .venv-old, a venv WITHOUT langsci installed (see the assertion in pytest_configure)
 # "new": library imported from the installed package (.venv, pip install -e new/)
-TARGET = os.environ.get("LANGSCI_TARGET", "old")
+TARGET = os.environ.get("LANGSCI_TARGET", "new")
 
 # script name -> path below old/ (old layout) or new/scripts/ (same relative path for secondary scripts)
 OLD_SCRIPTS = {
