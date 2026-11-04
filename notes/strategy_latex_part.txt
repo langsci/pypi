@@ -239,5 +239,5 @@ F13 deduplicate_bib prints only the LAST record per (year, creator): the
     print block is dedented out of the inner loop, so Smith2001 (two
     records) and any non-final records of a creator never appear in output.
 F14 normalizebib --restrict keeps Smith2001 and drops muellerZola2005 and
-    SmithDoe2001a because the key is renamed before the restrict check
-    compares against cited keys.
+    SmithDoe2001a [INFERENCE, cause not checked in code: probably the key is
+    renamed before the restrict check compares it with the cited keys].
