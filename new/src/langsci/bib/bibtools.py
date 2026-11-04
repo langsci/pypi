@@ -4,28 +4,10 @@ Attributes:
   excludefields: fields which not be output in the normalized file
 """
 
-import sys
 import re
-import pprint
-import glob
 import string
-import argparse
 
-from langsci.latex.asciify import (
-    ASCIITRANS,
-    FRENCH_REPLACEMENTS,
-    GERMAN_REPLACEMENTS,
-    ICELANDIC_REPLACEMENTS,
-    asciify,
-)
-from langsci.bib.bibnouns import (
-    LANGUAGENAMES,
-    OCEANNAMES,
-    COUNTRIES,
-    CONTINENTNAMES,
-    CITIES,
-    OCCURREDREPLACEMENTS,
-)
+from langsci.latex.asciify import asciify
 from langsci.latex.delatex import dediacriticize
 from langsci.bib import bibpatterns
 
@@ -77,6 +59,83 @@ FIELDS = [
 ]
 
 
+_FIELDNAME = re.compile(r"[\s,]*([A-Za-z][A-Za-z0-9_:.-]*)[ \t]*=[ \t]*")
+_BARE = re.compile(r"([A-Za-z0-9]+)[ \t]*(?:,[ \t]*(?=\r?\n|\Z)|(?=\s*\Z))")
+MONTHMACROS = {
+    m: str(i)
+    for i, m in enumerate(
+        "jan feb mar apr may jun jul aug sep oct nov dec".split(), start=1
+    )
+}
+
+
+def _closing(s, start):
+    """Index of the "}" closing the "{" at s[start]; braces nest. ValueError if unterminated."""
+    depth = 1
+    for i in range(start + 1, len(s)):
+        c = s[i]
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+    raise ValueError("unterminated value starting at: %s" % s[start : start + 40])
+
+
+def parsefields(body):
+    """Parse the field part of a BibTeX record ("author = {X}, year = 2001, ...").
+
+    Conservative: values must be {...} or one of two bare forms ending their line:
+    an integer ("year = 1999,", "volume = 2,"), returned in braces, and, in the
+    field month, one of the BibTeX macros jan ... dec, returned as its number in
+    braces ("month = jan," becomes "month = {1}"). Values in quotation marks are
+    NOT interpreted: their presence is reported and the record is refused, as is
+    anything else (other macros, "#" concatenation, stray braces, ...).
+
+    :return: dict mapping lowercased field names to values
+    :raises ValueError: with the reason, if the text is not a sequence of
+             name = value pairs in the accepted forms
+    """
+    fields = {}
+    pos = 0
+    while True:
+        if not body[pos:].strip(" \t\r\n,"):
+            if not fields:
+                raise ValueError("record has no fields")
+            return fields
+        m = _FIELDNAME.match(body, pos)
+        if not m:
+            raise ValueError("no field name at: %s" % body[pos:].strip()[:40])
+        name = m.group(1).lower()
+        pos = m.end()
+        c = body[pos : pos + 1]
+        if c == "{":
+            end = _closing(body, pos) + 1
+            # only a comma or the end of the record may follow a value
+            if not re.match(r"[ \t\r\n]*(,|$)", body[end:]):
+                raise ValueError("unexpected text after field %s" % name)
+            value = body[pos:end]
+        elif c == '"':
+            raise ValueError('field %s: value in quotation marks ("...") found; only {...} is supported' % name)
+        else:
+            q = _BARE.match(body, pos)
+            if not q:
+                raise ValueError("field %s: value is neither {...} nor an integer" % name)
+            token = q.group(1)
+            if token.isdigit():
+                value = "{%s}" % token
+            elif name == "month" and token.lower() in MONTHMACROS:
+                value = "{%s}" % MONTHMACROS[token.lower()]
+            else:
+                raise ValueError(
+                    "field %s: value is neither {...}, an integer, nor a month macro" % name
+                )
+            end = q.end()
+        pos = end
+        fields[name] = value.strip().replace("\n", " ").replace("\t", " ")
+
+
 class Record:
     """
     A bibtex record
@@ -124,16 +183,7 @@ class Record:
 
             # analyze remainder
             try:
-                self.fields = dict(
-                    (
-                        tp[0].strip().lower().replace("\n", " ").replace("\t", " "),
-                        tp[1].strip().replace("\n", " ").replace("\t", " "),
-                    )
-                    for tp in [
-                        re.split(r"\s*=\s*", t, maxsplit=1)
-                        for t in re.split("(?<=\\})\\s*,\\s*\n", m.group(3).strip())
-                    ]
-                )
+                self.fields = parsefields(m.group(3))
 
                 fieldaliases = (
                     ("location", "address"),
@@ -145,9 +195,9 @@ class Record:
                         self.fields[new] = self.fields[old]
                         del self.fields[old]
 
-            except IndexError:
-                # a field without "=": keep the record as it is rather than guess
-                print("could not parse record, leaving it unchanged:", s)
+            except ValueError as e:
+                # not a sequence of "name = value": keep the record as it is rather than guess
+                print("could not parse record, leaving it unchanged (%s):" % e, s)
                 self.unparsed = True
                 return
         else:  # get record from a one-line string
@@ -577,17 +627,14 @@ class Record:
 
         m = self.fields.get("month")
         if m:
-            try:
-                if int(m) > 12:
-                    self.errors.append("incorrect format for month: %s" % (m))
-                else:
-                    pass
-            except ValueError:
-                m = m.lower().replace("{", "").replace("}", "").replace('"', "").strip()
-                try:
-                    self.fields["month"] = "{%s}" % d[m]
-                except KeyError:
-                    self.errors.append("incorrect format for month: %s" % (m))
+            name = m.lower().replace("{", "").replace("}", "").replace('"', "").strip()
+            if name.isdigit():
+                if not 1 <= int(name) <= 12:
+                    self.errors.append("incorrect format for month: %s" % (name))
+            elif name in d:
+                self.fields["month"] = "{%s}" % d[name]
+            else:
+                self.errors.append("incorrect format for month: %s" % (name))
 
     def checkurl(self):
         """

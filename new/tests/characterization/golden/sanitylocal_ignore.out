@@ -4,7 +4,7 @@ checking . with 4 files
 resolution of low.png when printed full with: 80.0. Required: 300
 
 ======================================================================
-./chapters/ch1.tex, 17possible errors found.
+./chapters/ch1.tex, 17 possible errors found.
 Suppressing 2 error codes: 818734398,126435714
 ======================================================================
      570715618 1: …(see \citet{Smith2001})… 	In order to avoid double parentheses, it can be a good idea to use \citealt instead of \citet or \citep
@@ -24,12 +24,12 @@ Suppressing 2 error codes: 818734398,126435714
      525006404 14: …s---l… 	Use -- with spaces rather than ---
 
 ======================================================================
-./localbibliography.bib, 0possible errors found.
+./localbibliography.bib, 0 possible errors found.
 Suppressing 2 error codes: 818734398,126435714
 ======================================================================
 
 ======================================================================
-./main.tex, 0possible errors found.
+./main.tex, 0 possible errors found.
 Suppressing 2 error codes: 818734398,126435714
 ======================================================================
 ./figures/low.png

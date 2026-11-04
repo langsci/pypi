@@ -526,7 +526,7 @@ class SanityDir:
             print(
                 f"""
 {70 * '='}
-{filename}, {len(fileerrors)}possible errors found.
+{filename}, {len(fileerrors)} possible errors found.
 Suppressing {len(self.ignorecodes)} error codes: {','.join(self.ignorecodes)}
 {70 * '='}"""
             )

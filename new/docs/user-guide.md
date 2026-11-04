@@ -1,0 +1,255 @@
+# langsci user guide
+
+Tools for Language Science Press: convert Word/OpenDocument manuscripts to LaTeX, clean and
+check BibTeX files, check LaTeX sources against the LangSci guidelines.
+
+- [Installation](#installation)
+- [Commands](#commands): `doc2tex`, `normalizebib`
+- [Scripts](#scripts)
+- [Guideline checks](#guideline-checks-sanitylocal-and-sanitygit)
+- [Using the library](#using-the-library)
+- [What the tools never do, and what they leave to you](#rules-of-thumb)
+- [Known limitations](#known-limitations)
+- [Tests](#tests)
+
+## Installation
+
+Python 3.13 or newer. From the repository root:
+
+```sh
+python -m venv .venv
+.venv/bin/pip install -e "new/[sanity,git]"
+```
+
+| Extra | Needed for |
+|---|---|
+| `sanity` | Pillow: image checks in `sanitylocal` / `sanitygit` (`langsci.latex.sanity` cannot be imported without it) |
+| `git` | GitPython: `sanitygit` |
+| `test` | pytest and the above, to run the tests |
+
+Without extras only the commands and the bib tools are available. After the install,
+`import langsci` and the commands `doc2tex` and `normalizebib` work from any directory; there are
+no symlinks and no `PYTHONPATH` to set.
+
+External programs: **`w2l`** (Writer2LaTeX, required by `doc2tex`) and **`soffice`** (LibreOffice, only
+for `.docx`/`.doc` input).
+
+## Commands
+
+All commands work on files in the **current directory**.
+
+### `doc2tex FILE`
+
+Converts `FILE.odt`, `.docx` or `.doc` to LaTeX.
+
+```sh
+doc2tex manuscript.docx
+```
+
+| Output | Content |
+|---|---|
+| `temporig.tex` | raw conversion by w2l |
+| `temp.tex` | postprocessed text (what you usually edit) |
+| `chapter.tex` | `temp.tex` inside a `langscibook` chapter skeleton |
+| `manuscript.tex`, `manuscript.odt` | intermediate files next to the input (the `.odt` only for docx/doc) |
+
+Behaviour worth knowing:
+
+- A `References` section at the end is turned into BibTeX entries inside a `verbatim` block, ready to be moved
+  into `localbibliography.bib`. Lines that are not recognised as references are left as plain text.
+- w2l writes characters it cannot represent as `[XXXX?]`. They are converted back. A character outside the
+  Basic Multilingual Plane (e.g. an emoji) is written by w2l as a pair of surrogates and is restored as the
+  real character. A single, unpaired surrogate cannot be stored; it is replaced by `UNICODESURROGATE`
+  plus its hex code (e.g. `UNICODESURROGATED83D`). Search the output for `UNICODESURROGATE` and fix
+  those places by hand.
+- If IPA characters with diacritics were found, the first line of the output is a `% ATTENTION:` comment
+  listing them. The diacritics may have been lost.
+- w2l fails on some structures (OLE objects, indexes). It prints a Java stack trace; the conversion
+  usually still produces a file. Check the result near such objects.
+- There is no `--help`; the first argument is always the file name.
+
+### `normalizebib FILE.bib [--restrict]`
+
+Normalizes a BibTeX file and writes the result to **`sorted.bib`** in the current directory.
+
+```sh
+normalizebib localbibliography.bib
+normalizebib localbibliography.bib --restrict   # only entries cited in chapters/*.tex
+```
+
+What it does: sorts the entries, sorts and lowercases field names, protects proper nouns (language, country,
+city and ocean names) and capitalisation with braces, repairs page ranges (`12-14` to `12--14`),
+completes some publisher addresses, rewrites keys of works with two or more authors
+(`Smith2001` becomes `SmithDoe2001`; the old key is kept in `ids`, so `\cite{Smith2001}` still works), and
+removes fields that are not wanted (abstract, keywords, ...). Messages about problems are printed to
+standard output. Renamed keys are printed as pairs of lines.
+
+Field values must be delimited by braces (`author = {Smith, John}`) or be one of two bare forms that end their
+line: an integer (`year = 1999,`, `volume = 2,`; written back in braces) and, in the field `month`, one of the
+macros `jan` ... `dec` (`month = jan,` becomes `month = {1}`; `month = {March}` and `{mar}` become `{3}` as well).
+A value in quotation marks (`author = "Smith, John"`) is **not** interpreted: a message
+`field author: value in quotation marks ("...") found` is printed and the record is copied unchanged. The same
+holds for any other form (other macros, `#` concatenation, stray braces, a record without fields).
+`deduplicate_bib.py` applies the same rules and prints the messages to standard error.
+
+`--restrict` reads `chapters/*tex` for `\cite...{key}` commands and keeps only the cited records. An entry
+counts as cited when its current key **or** one of the keys in its `ids` is cited.
+
+Records are not deleted:
+
+- an entry whose fields cannot be parsed is copied unchanged, and a message is printed;
+- `@string`, `@comment`, `@preamble` are copied unchanged;
+- only text without a single `=` counts as empty and is dropped;
+- `--restrict` is the one deliberate exception.
+
+Duplicate keys within the file are reported.
+
+## Scripts
+
+Plain scripts in `new/scripts/`, run as `python new/scripts/<group>/<name>.py`. They import the installed
+`langsci` and depend on the current directory.
+
+| Script | Usage | Result |
+|---|---|---|
+| `bibscripts/dezoterorize.py` | `python dezoterorize.py FILE.bib` (run in the directory of `FILE.bib`) | Turns Zotero keys (`nordhoff_unicode_2025`) into LangSci keys (`Nordhoff2025`), keeping the old key in `ids`. Writes `new.bib` (step 1 only) and `new_FILE.bib` (final). |
+| `bibscripts/deduplicate_bib.py` | `python deduplicate_bib.py FILE.bib > out.bib` | Prints the bib file with duplicates merged (see below). |
+| `textools/autoindex.py` | run in the project directory | Reads `locallanguages.txt`, `localsubjectterms.txt` and `chapters/*tex`; wraps language names in `\ili{}` and terms in `\isi{}`; writes `indexed/`. Lines with `section{`, `caption{`, `chapter{`, `addplot{`, `subfigure{`, `node{` are not touched. Names with parentheses are refused. |
+| `textools/fixindex.py` | `python fixindex.py [TYPES [BASENAME]]` | Fixes the sort keys of `main.adx`, `main.ldx`, `main.sdx` **in place** (`TYPES` is any of `a`, `l`, `s`; default `a`, basename `main`). The original is kept as `main.ldx.bak`. A line that cannot be parsed is kept and a `WARNING` is printed. |
+| `textools/sanitylocal.py` | `python sanitylocal.py [DIR [CODE ...]]` | Guideline check of a local project, see next section. |
+| `textools/sanitygit.py` | `python sanitygit.py URL [TOKEN]` | Clones or pulls a GitHub (`langsci/NN`) or Overleaf repository, then runs the same checks. Needs the network and the `git` extra. |
+| `textools/LaTexAccents.py` | module | Converts LaTeX accents to UTF-8. Third-party code by Hayk Aleksanyan, unmodified. |
+
+**`deduplicate_bib.py`**: records with the same year and author whose titles are identical (apart from
+braces) or one contained in the other are merged. The first record keeps its key and type; for every other
+field the longer value wins, a title with more braces is preferred; the key of the dropped record (and its
+`ids`) is added to `ids`. Records that cannot be compared (with `crossref`, or without year, title or
+author; `@string`, ...) are printed unchanged at the end. **Only the fields `author, year, title, journal,
+volume, number, pages, editor, address, publisher, url, doi, note, addendum, booktitle, edition,
+howpublished, month, series, ids` are printed; other fields (isbn, keywords, ...) are dropped.** Check the
+result before replacing your bib file.
+
+## Guideline checks (`sanitylocal` and `sanitygit`)
+
+```sh
+python new/scripts/textools/sanitylocal.py PROJECTDIR [CODE ...]
+```
+
+Checks `main.tex`, `local*` files (`localbibliography.bib`, `localcommands.tex`, ...), `chapters/*.tex`,
+and the images in `figures/`. For every finding it prints the line number (**counted from 0**: the first line of
+a file is line 0), the offending text and the message:
+
+```
+./chapters/ch1.tex, 2 possible errors found.
+     818734398 0: … et al.… 	Please use the citation commands \citet and \citep
+     576965416 1: …\section{… 	All sections should have a \label. This is not necessary for subexamples.
+```
+
+- The long number is the **error code**: it identifies the message (the same message always has the same
+  code). Pass codes after the directory to suppress a message: `sanitylocal.py . 818734398 126435714`.
+- A line containing `\chk` is treated as checked and skipped.
+- Comments (`%` not preceded by a backslash) are ignored.
+- Characters outside the usual range are listed once per file as "uncommon character".
+- The rules are regular expressions applied **line by line** (38 for tex, 17 for bib files), for example:
+  `et al.` instead of `\citet`; `-` instead of `--` in ranges; `\hline` instead of `\midrule`; manual
+  `\vspace`, `\newpage`, `\small`; floats with `[h]`; sections without `\label`; unbalanced capitalisation in titles
+  and examples; `\texttipa`/`\textipa`; address with more than one place, `et al.` in author fields,
+  subtitles without protected capitals in bib files. See `TexFile.antipatterns`, `TexFile.posnegpatterns`
+  and `BibFile.antipatterns` in `langsci/latex/sanity.py`.
+- Images: width below 1500 px without dpi information is reported as an estimated resolution below
+  300 dpi at full text width; if the file has dpi information, a value below 72 is reported.
+
+Findings are hints, not verdicts: a rule matches text, not meaning.
+
+## Using the library
+
+```python
+from langsci.bib.bibtools import normalize, Record
+from langsci.latex.sanity import SanityDir, TexFile, BibFile, ImgFile
+from langsci.latex.asciify import asciify
+from langsci.latex.delatex import dediacriticize
+from langsci.conversion.convertertools import convert, Document
+```
+
+**Normalize a bib file**
+
+```python
+text = open("localbibliography.bib", encoding="utf-8").read()
+out = normalize(text)                                   # whole file
+out = normalize(text, inkeysd={"Smith2001": True}, restrict=True)   # only cited keys
+```
+
+`normalize(s, inkeysd=None, restrict=False, split_preamble=True)` returns the new file content. With
+`split_preamble=False` the text before the first entry is treated as an entry. Each call tracks duplicate
+keys separately.
+
+**Parse a plain-text reference**
+
+```python
+Record("Smith, John. 2001. The grammar of English. Cambridge: Cambridge University Press.").bibstring
+# '@book{Smith2001,\n\taddress = {Cambridge},\n\tauthor = {Smith, John}, ...'
+```
+
+Text that is not recognised as a reference is returned unchanged (`bibstring` equals the input).
+
+**Check a project**
+
+```python
+d = SanityDir("project", ignorecodes=[])    # codes as strings
+d.check()
+d.printErrors()
+errors = TexFile("project/chapters/ch1.tex")
+errors.check()
+[(e.linenr, e.name, e.msg) for e in errors.errors]
+```
+
+**Convert a document**
+
+```python
+doc = convert("/data/ms/manuscript.docx", wd="/tmp/work")   # tmpdir defaults to the file's directory
+doc.text        # raw w2l body       doc.modtext   # postprocessed
+doc.papertext   # modtext in a chapter skeleton
+doc.ziptex(skeletondir="/srv/skeleton", outdir="/srv/overleaf", workdir="/tmp/work")
+doc.zipfn       # name (a UUID) of the zip archive that was moved to outdir
+```
+
+`convert` runs `soffice` (docx/doc) in `tmpdir` and `w2l` in `wd`; it **does not change the working directory
+of your process**. `ziptex` copies the skeleton project to `workdir/skeleton`, adds the converted text and
+definitions, zips it and moves the archive to `outdir`. The defaults of the three directories are the old
+server paths (`/home/doc2tex/skeletonbase`, `/var/www/wlport`, `/tmp`).
+
+Module-level state is gone; calls do not influence each other.
+
+## Rules of thumb
+
+- **Records are never deleted** by `normalizebib` or `deduplicate_bib` (except `--restrict`, and empty text).
+  Anything that cannot be handled is copied unchanged with a message.
+- **Keys that change keep the old key in `ids`**, so existing `\cite` commands keep working with biblatex.
+- Output of `doc2tex` is a **first draft**: check for `UNICODESURROGATE`, for `\biberror{...}` markers
+  (missing title, volume, pages in bib records) and for the `% ATTENTION` line.
+- Run the tools on a **copy** or under version control. `fixindex.py` overwrites (with `.bak`), `normalizebib` and
+  `dezoterorize` write new files in the current directory.
+
+## Known limitations
+
+- Plain-text reference parsing is regular-expression based and deliberately strict. Unusual styles stay as text.
+- `doc2tex` depends on w2l; some Word/OpenOffice structures (OLE objects, index tables) are not converted.
+- Sanity rules work on single lines; multi-line constructs are not understood.
+- `deduplicate_bib.py` drops fields outside its list (see above).
+- One conversion step ("remove marked up white space and punctuation" in `getModtext`) never matches because
+  of a regex bug; fixing it would change the output (`notes/findings.md`, F19).
+- The `catalog`, `imtvault`, `services` modules of the old package are not part of this installation yet.
+
+## Tests
+
+```sh
+.venv/bin/pip install -e "new/[test]"
+.venv/bin/python -m pytest new/tests              # default suite, a few seconds
+.venv/bin/python -m pytest new/tests -m corpus -o addopts=""   # opt-in, needs test_input/ and .venv-old
+```
+
+- `new/tests/characterization`: outputs recorded from the old code (golden files). For the old code, use a
+  separate venv without `langsci` (`python -m venv .venv-old`, install pytest, Pillow, GitPython) and run
+  with `LANGSCI_TARGET=old`.
+- `new/tests/test_sanity_rules.py`: one flagged and one clean line per guideline rule.
+- `new/tests/corpus`: mass tests on a private corpus (`test_input/`, not in git), comparing old and new code.
+- Tests that need `w2l`, `soffice` skip themselves when the program is missing.

@@ -3,6 +3,7 @@ import re
 import sys
 
 from langsci.bib import bibpatterns
+from langsci.bib.bibtools import parsefields
 
 keepfields = [
     "author",
@@ -67,18 +68,13 @@ for n, s in enumerate(list_):
         pass
     try:
         key = m.group(2)
-        fields = dict(
-            (
-                tp[0].strip().lower().replace("\n", " ").replace("\t", " "),
-                tp[1].strip().replace("\n", " ").replace("\t", " "),
-            )
-            for tp in [
-                re.split(r"\s*=\s*", t, maxsplit=1)
-                for t in re.split("(?<=\\})\\s*,\\s*\n", m.group(3).strip())
-            ]
-        )
+        fields = parsefields(m.group(3))
+    except ValueError as e:
+        print(f"{key}: record left unchanged ({e})", file=sys.stderr)
+        keep(n)
+        continue
     except AttributeError:
-        # print(f"could not be parsed: {s}")
+        # not a record
         keep(n)
         continue
 

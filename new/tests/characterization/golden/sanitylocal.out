@@ -4,7 +4,7 @@ checking . with 4 files
 resolution of low.png when printed full with: 80.0. Required: 300
 
 ======================================================================
-./chapters/ch1.tex, 17possible errors found.
+./chapters/ch1.tex, 17 possible errors found.
 Suppressing 0 error codes: 
 ======================================================================
      818734398 1: … et al.… 	Please use the citation commands \citet and \citep
@@ -26,12 +26,12 @@ Suppressing 0 error codes:
      525006404 14: …s---l… 	Use -- with spaces rather than ---
 
 ======================================================================
-./localbibliography.bib, 0possible errors found.
+./localbibliography.bib, 0 possible errors found.
 Suppressing 0 error codes: 
 ======================================================================
 
 ======================================================================
-./main.tex, 0possible errors found.
+./main.tex, 0 possible errors found.
 Suppressing 0 error codes: 
 ======================================================================
 ./figures/low.png
