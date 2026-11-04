@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+.omp/
+# dangling symlink in old/ (target does not exist); replaced by the editable install
+old/textools/langsci

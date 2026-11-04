@@ -1,0 +1,208 @@
+ANALYSIS AND STRATEGY: LATEX PART (tex + bib processing)
+=========================================================
+Status: analysis only. Nothing in old/ or new/ was changed. The only artifacts
+are this file and throwaway files in /tmp.
+
+1. WHAT IS IN old/
+------------------
+Library (old/langsci), 3,713 lines of code + 14,046 lines of data:
+  bib/bibnouns.py            14,046  data only: 7 lists of proper nouns (LANGUAGENAMES alone is lines 275-12090)
+  bib/bibtools.py               888  class Record (lines 83-864, __init__ alone ~235 lines), normalize()
+  bib/bibpatterns.py            132  regexes, built from the bibnouns lists
+  bib/newbibnouns.txt         1,430  referenced by NOTHING in the copied files
+  conversion/convertertools.py  548  convert(): docx/doc/odt -> tex via soffice + w2l; class Document
+  conversion/converter_helpers.py 415 replacement tables only
+  latex/sanity.py               562  SanityDir/TexFile/BibFile/ImgFile (needs Pillow)
+  latex/asciify.py 137, indextools.py 85, delatex.py 45, texpatterns.py 42
+  latex/langscibibtex.py          0  EMPTY file
+Scripts: bibscripts/{normalizebib,deduplicate_bib,dezoterorize}.py,
+         textools/{doc2tex,autoindex,fixindex,sanitylocal,sanitygit,LaTexAccents}.py
+Not present (not copied, I assume): langsci/__init__.py, resources/,
+         langsci_tests.py, any test data. There are no tests in what I got.
+
+Verified import graph (no cycles, closed within the LATEX group):
+
+    latex.asciify, latex.delatex, latex.texpatterns, bib.bibnouns,
+    conversion.converter_helpers                      leaves
+    bib.bibpatterns      -> bib.bibnouns
+    bib.bibtools         -> latex.asciify, latex.delatex, bib.bibnouns, bib.bibpatterns
+    latex.indextools     -> latex.delatex, latex.asciify
+    conversion.convertertools -> bib.bibtools, conversion.converter_helpers
+    latex.sanity         -> PIL (third party)
+    scripts -> library only; no script imports another script
+
+Third-party / external: Pillow (sanity), GitPython (sanitygit),
+  soffice and w2l binaries (convertertools; both exist in /usr/bin here).
+Import time of every library module: 0.02-0.14 s. The .venv is Python 3.13
+and contains nothing but pip; __pycache__ shows 3.11 and 3.13 were both used.
+
+Smoke test done: old normalizebib.py on a 2-record bib (run from /tmp/smoke,
+PYTHONPATH=old): works, --restrict works, output is byte-identical across runs.
+So deterministic golden-file tests are feasible.
+
+2. FINDINGS THAT SHAPE THE STRATEGY (ranked by risk)
+----------------------------------------------------
+F1  Star imports leak names. bibscripts/deduplicate_bib.py does
+    `from langsci.bib.bibtools import *` and then uses `sys`, `re` and
+    `bibpatterns` WITHOUT importing them (sys.argv at line 29, re.* many times,
+    bibpatterns.TYPKEYFIELDS line 38). They only exist because bibtools
+    imports them. normalizebib.py has the same star import. An AST scan marks
+    sys/pprint/glob/argparse in bibtools as "unused", and so does any linter.
+    Deleting those "unused" imports would break deduplicate_bib at runtime.
+    -> Replace star imports with explicit imports FIRST, only then clean up.
+
+F2  Record has two modes with one entry point:
+    bibtexformat=True  (normalizebib: cleans real BibTeX)
+    bibtexformat=False (convertertools line 541: parses a plain-text reference
+                        via bibpatterns into BibTeX, uses .bibstring)
+    So doc2tex depends on the bib package, and both central tasks run through
+    the same 235-line __init__. This is the highest-risk code to touch and
+    needs the most test coverage before any change.
+
+F3  Non-raw regex strings: 118 "invalid escape sequence" warnings in 10 files
+    (convertertools 61, bibpatterns 22, converter_helpers 13, bibtools 5,
+    LaTexAccents 5, sanity 4, autoindex 3, deduplicate_bib 3, delatex 1,
+    texpatterns 1). Python 3.12+ emits SyntaxWarning, and it will become an
+    error. Converting to r"..." is behavior-preserving ONLY for strings
+    that have no valid escape (\n, \t, \\, \b, \f, \x.., \u..) in them;
+    convertertools mixes both kinds ("\n\n\\item" must stay as is).
+    -> Do it by script and PROVE it: parse old and new with `ast`, require
+       every string constant to be equal. No hand review of 118 sites.
+
+F4  Scripts are top-level code: no main(), module-level argparse, fixed
+    relative paths ("chapters/*tex", "sorted.bib", "temp.tex",
+    "chapter.tex", "temporig.tex", "locallanguages.txt", "indexed/").
+    They are bound to the current working directory. This is behavior; keep it.
+
+F5  Global mutable state and mutable defaults:
+    bibtools.keys (module-level dict, duplicate-key tracking, persists across
+    Record calls in one process), Record(inkeysd={}, reporting=[]),
+    normalize(inkeysd={}), indextools.ignoredic (global). Results can depend on
+    call order inside one process. Not visible when each script is one process;
+    matters for a library API and for tests. Do not change before tests exist.
+
+F6  convertertools.convert():
+    - os.chdir() inside the library function (side effect on the caller),
+      os.system with unescaped f-string paths (breaks on quotes/$/backticks).
+    - fn.replace("docx","odt") / replace("doc","odt") / replace("odt","tex")
+      replace EVERY occurrence in the whole path, e.g. /home/doctor/x.doc
+      becomes /home/odttor/x.odt. Latent bug, unrelated to refactoring.
+    - Dead assignment: WD="/home/doc2tex" immediately overwritten by WD="/tmp".
+    - Document.ziptex() uses hardcoded server paths (/home/doc2tex/skeletonbase,
+      /var/www/wlport): looks like a leftover from a web service. Is it used?
+    - os.getcwd()/print() side effects; temp files written into the cwd.
+
+F7  Data in code: bibnouns.py is 14k lines of string lists (EXCLUDES is empty;
+    newbibnouns.txt is orphaned). Cost today: 0.05 s import. The real issue
+    is maintainability (editing, diff noise, review), not speed.
+
+F8  Hygiene: empty latex/langscibibtex.py; dangling symlink
+    old/textools/langsci -> ../../langsci/ (target does not exist from here;
+    this is the symlink you want to get rid of); no .gitignore;
+    git repo has no commit yet; __pycache__ dirs inside old/ (stale, contain
+    pyc for modules that no longer exist, e.g. latex/bibtools, latex/texpatterns
+    older layout).
+
+F9  textools/LaTexAccents.py (281 lines) is third-party code by Hayk
+    Aleksanyan, imported by nothing in the copied set. Keep, move into the
+    library as-is with attribution, or leave out? (see questions)
+
+F10 No tests, no type hints, no docs beyond docstrings; sanity.py and
+    bibtools.py are 500-900 line modules with many methods but each
+    method is self-contained (OK to leave structure alone).
+
+3. STRATEGY
+-----------
+Principle: freeze behavior with tests on the OLD code first, then change in
+small steps, each step verified by the same tests. Mechanical changes are done
+by scripts that can be proven equivalent; judgment changes come last and only
+with approval.
+
+Phase 0  Baseline (no code changes)
+  0.1 Add .gitignore (__pycache__/, .venv/, *.pyc). Commit old/ as the baseline,
+      excluding __pycache__ and the dangling symlink.
+  0.2 Install deps into .venv for old-code testing: Pillow, GitPython, pytest.
+  0.3 Collect test inputs from the user (see questions): real-world bib
+      files, 1-2 docx/odt files, one tex project (chapters/, figures/,
+      main.tex), index files, locallanguages.txt/localsubjectterms.txt.
+
+Phase 1  Characterization tests against OLD code (golden files)
+  Purpose: record what the code does today, including quirks. Do NOT fix
+  anything the tests reveal. Cover:
+   - normalizebib: sorted.bib output, with and without --restrict, on real bibs
+   - Record in both modes (bibtexformat True/False) on a corpus of entries;
+     assert .bibtex() / .bibstring and the reported messages
+   - deduplicate_bib, dezoterorize: output files
+   - doc2tex: temp.tex, temporig.tex, chapter.tex from sample docx/odt
+     (needs soffice + w2l; mark as integration test, skip if missing)
+   - sanitylocal on a sample project: printed error list
+   - fixindex/indextools.processfile, autoindex: output files
+   - asciify, dediacriticize, texpatterns: unit-level table tests
+   - sanitygit: network, test only cloneorpull URL parsing, not cloning
+  Each test runs the OLD code via subprocess in a temp cwd (the way you run
+  it) and stores output. The same tests later run against the new code.
+
+Phase 2  Mechanical migration (no logic change)
+  - new/ layout from 02_structure.txt: src/langsci/{bib,latex,conversion},
+    cli/, scripts/, tests/, pyproject.toml (Python >=3.11; deps Pillow and
+    GitPython as extras so a plain install stays light).
+  - copy files; all intra-package imports absolute (3 places use relative:
+    bibtools `.bibnouns`, indextools `.delatex/.asciify`, convertertools
+    `.converter_helpers`).
+  - replace star imports with explicit imports (F1), then run tests.
+  - raw-string conversion via script + AST equality proof (F3).
+  - drop __pycache__, dangling symlink; remove or keep empty langscibibtex.py
+    per user decision.
+  Gate: Phase 1 tests pass unchanged on new code; `python -W error -c "import
+  <every module>"` passes (no more SyntaxWarning).
+
+Phase 3  Entry points (central tasks first)
+  - doc2tex and normalizebib: move top-level code into main(), same cwd-bound
+    behavior, same files, same exit/stdout behavior; register as commands.
+    Verify: --help, and identical outputs on the Phase 1 corpus.
+  - secondary scripts to scripts/ with a README index; wrap in main() only
+    where it is trivial and safe.
+
+Phase 4  Behavior-preserving cleanup, each step = one commit + tests green
+  Order (lowest risk first):
+   4.1 delete now-truly-unused imports (after F1 is fixed)
+   4.2 bibnouns -> data files (e.g. one text file per list, loaded once);
+       assert list equality old vs new in a test, and import-time not worse
+   4.3 remove dead code (WD overwrite; confirm ziptex first)
+   4.4 type hints + docstrings on public API
+   4.5 split Record.__init__ into named steps, ONLY if the corpus from Phase 1
+       is large enough to trust (otherwise leave; the risk exceeds the value)
+  Not done without explicit approval (changes behavior): F5 mutable defaults
+  and global state, F6 path-replace bug, os.chdir/os.system -> subprocess,
+  relocating output files.
+
+Phase 5  Layering and release
+  - tests/test_layering.py: latex -> {} ; bib -> latex ; conversion -> bib,
+    latex ; nothing imports a script.
+  - README, docs for the two commands, changelog.
+  - Then, once PRESS/CLDF code is analysed, decide one package vs several.
+
+4. WHAT THIS ANALYSIS DOES NOT TELL ME
+--------------------------------------
+- Who else imports these modules. texpatterns is unused inside this set, so
+  PRESS/CLDF (catalog, imtvault) or the missing langsci_tests.py must use it.
+  Same for asciify/delatex/bibtools. This decides which names are public API
+  and must keep their import path. I need the other packages' import lines
+  (or the files) for the layering decision.
+- Whether real docs go through w2l with the options in convert() today.
+- Which scripts are used in practice.
+
+5. QUESTIONS (answer in 04_behavior_changes.txt or tell me)
+-----------------------------------------------------------
+Q1 Test inputs: can you provide real bib files (the more odd entries the
+   better), one or two docx/odt, one tex project? Without them Phase 1 only
+   covers invented samples.
+Q2 Is Document.ziptex() / the hardcoded /home/doc2tex and /var/www/wlport
+   still in use (a web service), or can it go?
+Q3 langscibibtex.py (empty): delete?
+Q4 LaTexAccents.py: keep in library (with attribution), keep as separate
+   script, or drop?
+Q5 Do you want the latent path-replace bug (F6) fixed, or only listed?
+Q6 Is langsci_tests.py about this part? Please add it to old/ if so.
+Q7 Minimum Python version: 3.11 (your pycache) or newer only?
+Q8 Should bibnouns data (F7) move to data files, or stay as .py?

@@ -1,0 +1,163 @@
+TARGET PACKAGE STRUCTURE
+========================
+
+Proposed (src layout; change if you prefer a flat layout):
+
+    new/
+      pyproject.toml            # package metadata, dependencies
+      README.md
+      src/langsci/              # was old/langsci/ (single copy)
+        __init__.py
+        bib/ catalog/ conversion/ imtvault/ latex/ resources/ services/
+        cli/                    # central tasks: doc2tex.py, normalizebib.py
+      scripts/                  # secondary tasks, was old/wrapperscripts/
+        README.md               # index: one line per script (purpose, usage)
+        bibscripts/ bodtools/ exports/ imports/ imtvault/ omptools/
+        proofreadingtools/ textools/ zenodotools/   # (NO langsci/ dir here)
+      tests/                    # langsci_tests.py moves here
+
+
+ONE PACKAGE OR SEVERAL
+----------------------
+Purposes: LATEX (tex/bib), PRESS (langsci-press.org harvesting + reports),
+CLDF. Tentative mapping of today's code (module placement to be VERIFIED
+from the import graph, not from names):
+
+  LATEX  latex/, bib/, conversion/, resources/ (lgrlist, macroareas);
+         scripts: doc2tex, normalizebib, textools/*, bibscripts/*
+  PRESS  catalog/ (crawler, omp2yaml, onix, validation, titlemapping),
+         services/ (zenodo, analyzepaperhive); scripts: exports/*,
+         omptools/*, proofreadingtools/*, zenodotools/*, bodtools/*
+  CLDF   imtvault/ (11 modules, wikidata_*), scripts: imports/*,
+         imtvault/*
+  ?      services/webglottolog.py (may be used by LATEX, CLDF or both),
+         catalog/ and bib/ cross-uses, langsci_tests.py
+
+Options:
+  1. ONE distribution `langsci`, subpackages layered, optional extras
+     (default). Install the LATEX part by default; `pip install langsci[press]` and
+     `langsci[cldf]` add the heavier dependencies.
+     + one repo, one version, one venv; cheap; reversible. No import changes
+       needed later if you split.
+     - everything is released together; weak boundaries unless enforced.
+  2. SEVERAL distributions in one repo (monorepo), e.g. `langsci-latex`,
+     `langsci-press`, `langsci-cldf`. Each has its own pyproject.toml and
+     dependency list.
+     + hard boundaries; the LATEX part installs without CLDF/wikidata/crawler deps;
+       others can be versioned and released separately.
+     - all share the `langsci.` import name, which requires PEP 420 namespace
+       packages: NO `langsci/__init__.py` in any distribution (today there is
+       one). Extra tooling and release work; editable installs of 3 packages.
+  3. Separate repos: option 2 plus separate git histories. Not recommended
+     unless different people own the parts.
+
+Rule that matters in both options: DEPENDENCIES POINT ONE WAY.
+      CLDF  ->  LATEX     PRESS  ->  LATEX     (never LATEX -> PRESS/CLDF)
+      PRESS and CLDF must not import each other; if they share code, that
+      code belongs in LATEX or a small `langsci.common`.
+Enforce it with tests/test_layering.py (parse imports with `ast`, fail on
+a forbidden direction). This is the actual protection against the package
+becoming tangled again, regardless of option.
+
+Decision procedure (OMP does steps 1-2, then STOPS for the user):
+  1. Tag every module/script as LATEX, PRESS or CLDF.
+  2. Compute the cross-group import table and the third-party dependencies
+     per group (see 05_workflow.txt step 2).
+  3. Recommendation: if the table shows no upward imports (or few, fixable),
+     and the groups have clearly different third-party dependencies, option 2
+     is justified. If not, option 1, and fix the offending imports.
+Default until the user decides: option 1 with the layout below. The layout
+below places all code under one `src/langsci/`; for option 2 it would split
+into `packages/latex/`, `packages/press/`, `packages/cldf/` source trees.
+
+
+IMPORT RULES (library)
+----------------------
+The library has many relative imports between its subpackages
+(e.g. `from ..bib import bibtools`). Relative imports only work when the
+module is imported as part of a package; they fail with "attempted relative
+import with no known parent package" when a file is run directly
+(`python langsci/bib/bibtools.py`). That is the likely reason the symlinks
+were introduced.
+
+Decision (default):
+- Convert ALL relative imports in src/langsci/ to absolute imports:
+      from ..bib import bibtools        ->  from langsci.bib import bibtools
+      from .bibpatterns import X        ->  from langsci.bib.bibpatterns import X
+  Reasons: one style everywhere, greppable, works from the editable install,
+  no dependence on how deep a module sits.
+- Library modules are never run as files. If a module has an
+  `if __name__ == "__main__":` block that is used, run it as
+  `python -m langsci.bib.bibtools`, or move the logic into a script.
+- Circular imports that surface during conversion must be reported and
+  fixed (move shared code to a lower-level module), not hidden with
+  function-local imports, unless I approve it.
+- Verify by importing every module:
+      for each .py under src/langsci: `python -c "import langsci.<dotted.path>"`
+
+IMPORT RULES (scripts)
+----------------------
+- Scripts import `langsci` absolutely, like any external user would.
+- No `sys.path.insert`, no symlinks, no PYTHONPATH.
+- Script directories are NOT packages (no __init__.py), so they cannot
+  shadow `langsci.imtvault` etc.
+- Do not name a script directory `langsci`.
+- Scripts must not import each other. If two scripts share code, move that
+  code into the library (or a small `langsci/<area>/` module).
+
+
+SCRIPTS: CENTRAL vs. SECONDARY
+------------------------------
+Two tasks are central: doc2tex (old textools/doc2tex.py) and normalizebib
+(old bibscripts/normalizebib.py). All other scripts are secondary.
+(OMP has not seen these two yet; the user will supply them. Read them before
+deciding how to wrap them.)
+
+Central tasks -> installed console commands (default):
+  - The task logic lives in the package, e.g. src/langsci/cli/doc2tex.py and
+    src/langsci/cli/normalizebib.py, each with a `main()` function.
+  - pyproject.toml:
+        [project.scripts]
+        doc2tex = "langsci.cli.doc2tex:main"
+        normalizebib = "langsci.cli.normalizebib:main"
+  - After `pip install -e new/`, the commands `doc2tex` and `normalizebib`
+    work from any directory; no path to a script is needed.
+  - Command-line flags, arguments, stdin/stdout behavior and exit codes stay
+    exactly as in the old scripts. Only the wrapper (`main()` + entry point)
+    is new. Where an old script has top-level code, move it into `main()`
+    without changing logic.
+  - If either script has real logic mixed into the script file, split it:
+    logic into the matching library module (langsci/latex or langsci/bib),
+    argument parsing and I/O into cli/.
+
+Secondary tasks (31 scripts) stay plain scripts in scripts/, run with
+`python scripts/<group>/<name>.py`. With the library installed, grouping has
+NO effect on imports; it is purely organisational:
+
+  A. Grouped (default): scripts/<group>/<script>.py plus scripts/README.md.
+     + related tasks stay together; same layout you know.
+     - need to know the group to find a script.
+  B. Flat: scripts/<script>.py, 31 files, names are all unique today.
+     + one `ls` shows everything; shorter paths.
+     - group meaning is lost (`imports/extract_*` and `exports/generate_*`
+       prefixes would have to carry it).
+  C. Promote more scripts to commands later: any secondary script can follow
+     the central pattern when it becomes important; nothing blocks that.
+
+Default: central as commands, secondary grouped (A). With the central pair
+removed, grouping matters less: bibscripts/ would have 2 scripts and
+textools/ 5. Switch to B by ticking the box in 04_behavior_changes.txt.
+(Check first: if any script imports a sibling script, flattening or moving
+it changes that import; list such cases in notes/inventory.txt.)
+
+
+Other rules
+-----------
+- Package name stays `langsci` (TODO confirm).
+- Type hints on all public functions.
+- One file per module; max ~300 lines per file where practical.
+
+Development workflow (replaces the symlinks):
+    python -m venv .venv
+    .venv/bin/pip install -e new/
+    .venv/bin/python new/scripts/exports/generate_catalog.py

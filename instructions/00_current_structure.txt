@@ -1,0 +1,80 @@
+CURRENT STRUCTURE OF old/ (as provided by user, output of `tree`)
+==================================================================
+
+old/
+├── langsci/                      # the library package
+│   ├── __init__.py
+│   ├── langsci_tests.py
+│   ├── bib/           bibnouns.py bibpatterns.py bibtools.py
+│   ├── catalog/       catalogmetadata.py langscipressorg_webcrawler.py omp2yaml.py
+│   │                  onixtemplates.py titlemapping.py validation.py validation_examples.py
+│   ├── conversion/    converter_helpers.py convertertools.py
+│   ├── imtvault/      extractgll.py imtvaultconstants.py integrate_entities.py
+│   │                  interlinear.py misextractions.py named_entities.py
+│   │                  philosophicalnonsense.py transitiveclosure.py
+│   │                  wikidata_exclude.py wikidatagraph.py wikidata_ids.py
+│   ├── latex/         asciify.py delatex.py indextools.py langscibibtex.py
+│   │                  sanity.py texpatterns.py
+│   ├── resources/     lgrlist.py macroareas.py
+│   └── services/      analyzepaperhive.py webglottolog.py zenodo.py
+└── wrapperscripts/               # command-line scripts that use the library
+    ├── bibscripts/        deduplicate_bib.py dezoterorize.py normalizebib.py
+    ├── bodtools/          bodxml2.py
+    ├── exports/           generate_catalog.py generate_ebsco.py generate_ku.py
+    │                      generate_proquest.py generate_scopus.py ku_csv.py
+    ├── imports/           extract_degruyter.py extract_examples_gb4e_csv_lookback.py
+    │                      extract_john_benjamins.py extract_john_benjamins2.py
+    │                      extract_oup_jos_examples_cldf.py inel/inel2cldf.py
+    ├── imtvault/          cldf2imtvault.py cldf2imtvault_OTC.py glottolog_newick.py
+    ├── langsci/           <-- same file list as ../langsci/ (36 files); see below
+    ├── omptools/          getforthcoming.py proofreadingqueue.py refubium.py wikicite.py
+    ├── proofreadingtools/ assignproofreaders.py proofreadingdensity.py proofreading_email.py
+    ├── textools/          autoindex.py doc2tex.py fixindex.py LaTexAccents.py
+    │                      sanitygit.py sanitylocal.py
+    └── zenodotools/       registerzenodo.py
+
+(In the tree you pasted the top level was `langsci/` and `wrapperscripts/`;
+ here I assume they live under old/. Adjust if the real layout differs.)
+
+OBSERVATIONS (from the tree only; file contents not yet inspected)
+------------------------------------------------------------------
+1. wrapperscripts/langsci/ mirrors langsci/ file-for-file. Per the user it is
+   a symlink used as an import workaround. TO BE REPLACED by an editable
+   install (see 01_goal.txt). Verify with `find old -type l -ls`; other
+   symlinks may exist too.
+2. Name collisions: wrapperscripts/imtvault/ vs langsci/imtvault/, and
+   wrapperscripts/langsci/ itself, are easy to confuse. Script dirs should
+   probably not share names with library subpackages.
+3. Near-duplicate scripts that need review:
+   - imports/extract_john_benjamins.py vs extract_john_benjamins2.py
+   - imtvault/cldf2imtvault.py vs cldf2imtvault_OTC.py
+   - catalog/validation.py vs validation_examples.py
+4. langsci/langsci_tests.py sits inside the package, not in a tests/ dir.
+5. Mixed naming: LaTexAccents.py (CamelCase) vs everything else lowercase.
+   Modules with underscores and without (wikidata_ids vs wikidatagraph).
+6. imtvault/philosophicalnonsense.py and misextractions.py: purpose unclear
+   from the name; confirm before moving or deleting.
+7. No pyproject.toml / setup.py / tests/ / README in the tree.
+8. Library (langsci/) and scripts (wrapperscripts/) are in the same tree.
+   Scripts are ad-hoc task entry points (33 files, 9 groups). Two are CENTRAL:
+   textools/doc2tex.py and bibscripts/normalizebib.py (not yet seen by OMP;
+   user will supply them). The other 31 are secondary. User says there are
+   too many scripts and a flat list is also acceptable. See 02_structure.txt.
+9. Per the user, the library has many relative imports between its
+   subpackages. Convert to absolute imports; see 02_structure.txt.
+10. PURPOSES (per the user), in order of importance:
+    a. LATEX: manipulate tex files; produce tex files via converters; extract
+       information from tex and bib files.
+    b. PRESS: harvest information from langsci-press.org; build reports from
+       those data sources (accumulated over time).
+    c. CLDF: creation of CLDF files (crept into the package).
+    Whether this is one package or several is OPEN; see "ONE PACKAGE OR
+    SEVERAL" in 02_structure.txt.
+
+QUESTIONS FOR THE USER (answer in 01_goal.txt / 04_behavior_changes.txt)
+------------------------------------------------------------------------
+- (answered: symlink, to be removed; see 01_goal.txt)
+- Should scripts become console entry points (pyproject [project.scripts]),
+  or stay as plain scripts?
+- Must the import path `import langsci.xxx` keep working for outside users?
+- Which scripts are still in use? Which can be dropped?

@@ -1,0 +1,15 @@
+CODE STYLE & CONVENTIONS
+========================
+
+[DUMMY - replace with your real instructions]
+
+- Python version: 3.11+
+- Formatter: ruff format (line length 100)
+- Linter: ruff check
+- Docstrings: Google style, public API only
+- Prefer pathlib over os.path
+- Prefer dataclasses over plain dicts for structured data
+- Use logging, never print(), in library code
+- Raise specific exceptions; no bare `except:`
+- Dependencies: standard library first; add third-party only if listed here:
+    - (none yet)
