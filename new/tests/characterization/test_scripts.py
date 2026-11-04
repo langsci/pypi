@@ -60,6 +60,7 @@ def test_deduplicate_bib(run_script, workdir, golden):
     golden("deduplicate_bib.out", _report(proc, workdir))
 
 
+@_changed_in_new
 def test_fixindex(run_script, workdir, golden):
     proc = run_script("fixindex", "l", "main")
     golden("fixindex.out", _report(proc, workdir))

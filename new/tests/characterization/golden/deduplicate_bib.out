@@ -1,8 +1,9 @@
 rc=0
 --stdout--
-@book{Smith2001a, 
+@book{Smith2001, 
 	address= {Cambridge},
 	author= {Smith, John and Doe, Jane},
+	ids= {Smith2001a},
 	publisher= {Cambridge University Press},
 	title= {the grammar of english and german: a comparison},
 	year= {2001}

@@ -27,11 +27,17 @@ def test_every_unmerged_record_is_printed_and_the_rest_is_kept(tmp_path):
     assert "@@" not in out
 
 
-def test_duplicates_are_merged_into_one_record(tmp_path):
+def test_duplicates_are_merged_keeping_the_longer_value_of_each_field_and_both_keys(tmp_path):
     text = (
-        "@book{A2001,\n  author = {A, A},\n  title = {The Grammar},\n  year = {2001}\n}\n\n"
-        "@book{A2001a,\n  author = {A, A},\n  title = {The {G}rammar},\n  year = {2001},\n  publisher = {CUP}\n}\n"
+        "@book{A2001,\n  author = {A, A},\n  title = {The Grammar},\n  year = {2001},\n"
+        "  publisher = {Cambridge University Press}\n}\n\n"
+        "@book{A2001a,\n  author = {A, A},\n  title = {The {G}rammar},\n  year = {2001},\n"
+        "  publisher = {CUP},\n  address = {Cambridge},\n  ids = {Old2001}\n}\n"
     )
     out = dedup(tmp_path, text)
     assert out.count("@book{") == 1
-    assert "CUP" in out
+    assert "@book{A2001," in out
+    assert "publisher= {Cambridge University Press}" in out  # the shorter value of the later record does not win
+    assert "address= {Cambridge}" in out  # a field only the later record has is added
+    assert "title= {The {G}rammar}" in out  # the title with more braces protects capitalization
+    assert "ids= {A2001a, Old2001}" in out  # the key of the dropped record stays citable

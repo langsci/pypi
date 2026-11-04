@@ -46,6 +46,7 @@ def test_dediacriticize(golden, stripbraces):
     )
 
 
+@pytest.mark.skipif(TARGET == "old", reason="behavior changed on purpose in new/ (unparsable index lines are kept)")
 def test_processline(golden):
     lines = [
         r"\indexentry {Swahili|hyperpage}{1}",

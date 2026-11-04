@@ -25,7 +25,15 @@ keepfields = [
     "howpublished",
     "month",
     "series",
+    "ids",
 ]
+
+
+def idlist(ids):
+    """The keys in an ids field such as "{Smith2001, Smith2001a}"."""
+    return [key.strip() for key in (ids or "")[1:-1].split(",") if key.strip()]
+
+
 yeardic = defaultdict(dict)
 passthrough = []  # records which cannot be compared are printed unchanged at the end
 
@@ -156,8 +164,19 @@ for year in yeardic:
                     keeptitle = record2["title"]
                 if mergeflag:
                     for field in record2:
-                        if len(record2[field]) > len(record1.get("field", "")):
+                        if field in ("key", "typ", "ids"):
+                            continue  # the first record keeps its key and type
+                        if len(record2[field]) > len(record1.get(field, "")):
                             record1[field] = record2[field]
+                    # the key of the merged record stays usable as a citation key
+                    ids = idlist(record1.get("ids"))
+                    ids += [
+                        key
+                        for key in [record2["key"], *idlist(record2.get("ids"))]
+                        if key != record1["key"] and key not in ids
+                    ]
+                    if ids:
+                        record1["ids"] = "{" + ", ".join(ids) + "}"
                     record1["title"] = keeptitle
                     yeardic[year][creator][i] = record1
                     record2["merged"] = True

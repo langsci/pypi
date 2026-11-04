@@ -46,8 +46,8 @@ def processline(s, reported=None):
         if len(items) > 1:
             has_at = True
     except AttributeError:
-        print("%s could not be parsed" % repr(s))
-        return ""
+        print("WARNING: %s could not be parsed, left unchanged" % repr(s))
+        return s
     processedstring = asciify(dediacriticize(sortstring))
     if sortstring == processedstring:
         return s
@@ -66,7 +66,7 @@ def processline(s, reported=None):
 
 
 def processfile(filename):
-    """Read a file and write the fixed output to another file with "mod" appended to its name
+    """Fix the index file in place; the original is kept as <filename>.bak
 
     Args:
       filename (str): the path to the file
