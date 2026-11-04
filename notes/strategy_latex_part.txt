@@ -257,3 +257,24 @@ F15 Sanity rules that can never fire (found by new/tests/test_sanity_rules.py,
       "number" is never checked (pages works by accident).
     Decided with the user: SanityDir.findallfiles no longer prints (done).
     Output equivalence old/new is "functionally identical", not byte-identical.
+
+F16 convertertools output depends on PYTHONHASHSEED: odt conversions of the same
+    file differ between runs (3 of 30 files) with the OLD code too; with
+    PYTHONHASHSEED=0 old and new are identical on the 30-file subset. Likely
+    set/dict ordering of strings in the postprocessing. Not investigated.
+F17 Known issue (user): Unicode surrogates in converted text make doc2tex's
+    write fail with UnicodeEncodeError (it prints "Unicode problem ..." and
+    exits). Could be caught and repaired; not implemented, behavior kept.
+F18 w2l itself fails on some odt structures (OLE objects, indexes; Java
+    URISyntaxException for "ObjectReplacements/Object N"). Expected, not a
+    regression; the corpus tests require the same outcome in old and new.
+
+Corpus tests: new/tests/corpus (pytest -m corpus, opt-in). Corpus in test_input/
+(not in git): 1804 unique tex, 266 unique bib (duplicates removed), 310 odt
+(30-file subset by default, LANGSCI_CORPUS_ODT_LIMIT). Results: bib 268 files
+old==new (68 of the earlier set fail with KeyError 'editor', F12); tex all
+files processed, new == old plus the five fixed rules; odt subset old==new.
+NOTE: LANGSCI_TARGET=old only means old code when run in .venv-old (an installed
+langsci shadows old/langsci); earlier "old" runs made after the editable install
+tested new code. The goldens were generated before the install (checked: all pass
+against true old code in .venv-old).

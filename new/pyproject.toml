@@ -23,3 +23,5 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-m \"not corpus\""
+markers = ["corpus: mass tests on the private corpus in test_input/ (opt-in: pytest -m corpus)"]

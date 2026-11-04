@@ -1,6 +1,8 @@
 """Run one kind of corpus file through the library and write one JSON record per file.
 
-usage: python runner.py {bib,tex,odt} CORPUS_DIR OUT.json [--jobs N]
+usage: python runner.py {bib,tex,odt} CORPUS_DIR OUT.json [--jobs N] [--limit N]
+
+--limit N processes an evenly spread, deterministic subset of N files.
 
 `langsci` is imported from wherever PYTHONPATH / the venv points; the same runner is used for
 old/ (PYTHONPATH=old) and new/ (installed package), so results can be compared file by file.
@@ -73,6 +75,7 @@ def work(args):
     signal.signal(signal.SIGALRM, _alarm)
     signal.alarm(TIMEOUT)
     sys.stdout = open(os.devnull, "w")  # the library prints a lot
+    os.dup2(os.open(os.devnull, os.O_WRONLY), 2)  # so does w2l (Java stack traces)
     try:
         rec = PROCESSORS[kind](path)
         rec["status"] = "ok"
@@ -86,10 +89,17 @@ def work(args):
 
 
 def main() -> None:
+    if os.environ.get("PYTHONHASHSEED") != "0":
+        # the conversion output depends on string hash order; fix it so runs are comparable
+        os.execve(sys.executable, [sys.executable, *sys.argv[:1], *sys.argv[1:]], {**os.environ, "PYTHONHASHSEED": "0"})
     kind, corpus, out = sys.argv[1], Path(sys.argv[2]), sys.argv[3]
     jobs = int(sys.argv[sys.argv.index("--jobs") + 1]) if "--jobs" in sys.argv else os.cpu_count()
     ext = {"bib": "*.bib", "tex": "*.tex", "odt": "*.odt"}[kind]
     files = sorted(str(p) for p in (corpus / kind).rglob(ext) if p.is_file())
+    if "--limit" in sys.argv:
+        limit = int(sys.argv[sys.argv.index("--limit") + 1])
+        if limit < len(files):
+            files = [files[i * len(files) // limit] for i in range(limit)]
     with mp.Pool(jobs, maxtasksperchild=1) as pool:
         results = dict(pool.imap_unordered(work, [(kind, f) for f in files], chunksize=1))
     rel = {str(Path(k).relative_to(corpus)): v for k, v in sorted(results.items())}
