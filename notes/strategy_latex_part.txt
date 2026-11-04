@@ -206,3 +206,38 @@ Q5 Do you want the latent path-replace bug (F6) fixed, or only listed?
 Q6 Is langsci_tests.py about this part? Please add it to old/ if so.
 Q7 Minimum Python version: 3.11 (your pycache) or newer only?
 Q8 Should bibnouns data (F7) move to data files, or stay as .py?
+
+
+6. PROGRESS LOG
+---------------
+Phase 0 done (commit "Baseline"): .gitignore (also ignores the dangling
+old/textools/langsci symlink, old/ untouched); Pillow, GitPython, pytest
+installed into .venv.
+
+Phase 1 started: new/tests/characterization/ (conftest.py, test_scripts.py,
+test_library.py, data/ = invented inputs, golden/ = output of OLD code;
+`pytest --update-golden` regenerates, only ever against old/). 19 tests, all
+deterministic (run twice, and each Record test alone).
+Covered: normalizebib (plain, --restrict, --help), dezoterorize,
+deduplicate_bib, fixindex, autoindex, sanitylocal (plain, ignore codes, incl.
+a PNG low-resolution check), asciify, is_ascii, dediacriticize, processline,
+texpatterns, Record (bibtexformat True and False), normalize, TYPKEYFIELDS.
+NOT covered: doc2tex / convertertools.convert (soffice aborts here with
+std::bad_alloc, so I cannot even create an odt; needs a real docx/odt from
+you, Q1), sanitygit (network), LaTexAccents.
+
+New findings from running the old code on the samples (golden files record
+them; NOT fixed):
+F11 normalize() does not normalize the FIRST record of a file: the text
+    before the first "\n@" is treated as preamble (split_preamble=True), so a
+    bib that starts directly with "@book{...}" gets its first entry copied
+    verbatim (Smith2001 in sorted.bib is unchanged in the golden output).
+F12 normalizebib crashes (KeyError 'editor', bibtools.adaptkey line 734) on
+    any record with neither author nor editor (e.g. @misc with only title).
+    Not captured as a test; the sample bib omits such records.
+F13 deduplicate_bib prints only the LAST record per (year, creator): the
+    print block is dedented out of the inner loop, so Smith2001 (two
+    records) and any non-final records of a creator never appear in output.
+F14 normalizebib --restrict keeps Smith2001 and drops muellerZola2005 and
+    SmithDoe2001a because the key is renamed before the restrict check
+    compares against cited keys.

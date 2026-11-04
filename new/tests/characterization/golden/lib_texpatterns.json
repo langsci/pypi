@@ -1,0 +1,71 @@
+{
+ "INCLUDEPAPERP": [
+  "a",
+  "b"
+ ],
+ "BOOKAUTHORP": [
+  "A B \\and C D",
+  "Ann \\orcid{0000-0001"
+ ],
+ "LASTAND": [
+  "\\and"
+ ],
+ "CHAPTERAUTHORP": [
+  [
+   "\\author{",
+   "Ann",
+   "\\orcid{0000-0001}",
+   "0000-0001",
+   "Uni"
+  ]
+ ],
+ "ORCIDSP": [
+  [
+   "author{",
+   "Ann",
+   "0000-0001"
+  ]
+ ],
+ "TITLEP": [
+  "T"
+ ],
+ "ISBNP": [
+  "978-3-1}\\BookDOI{10.1/x}\\glottocodes{abcd1234"
+ ],
+ "DOIP": [
+  "10.1/x}\\glottocodes{abcd1234"
+ ],
+ "GLOTTOCODESP": [
+  "abcd1234"
+ ],
+ "CHAPTERKEYWORDSP": [
+  "x, y; z-w"
+ ],
+ "ABSTRACTP": [
+  "Abs"
+ ],
+ "BACKBODYP": [],
+ "KEYWORDSEPARATOR": [
+  ",",
+  ";",
+  "-",
+  "-",
+  "-",
+  "-",
+  ",",
+  "-",
+  "-",
+  "-",
+  "-"
+ ],
+ "BIBAUTHORP": [
+  "Smith, J"
+ ],
+ "BIBTITLEP": [
+  "Big Title"
+ ],
+ "PAGERANGEP": [
+  "10--20",
+  "iv--vi"
+ ]
+}

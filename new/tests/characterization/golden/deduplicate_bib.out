@@ -1,0 +1,32 @@
+rc=0
+--stdout--
+@article{mueller2005, 
+	author= {M{\"u}ller, Hans and {\'E}mile Zola},
+	doi= {10.1000/xyz123},
+	journal= {Journal of African Languages},
+	number= {3},
+	pages= {45-67},
+	title= {A study of Swahili and Quechua in Africa},
+	volume= {12},
+	year= {2005}
+}
+
+@incollection{Jones2010, 
+	address= {Oxford},
+	author= {Jones, Mary},
+	booktitle= {Handbook of Austronesian Linguistics},
+	editor= {Brown, Peter},
+	pages= {100--120},
+	publisher= {Oxford University Press},
+	title= {Verb agreement in Tagalog},
+	year= {2010}
+}
+
+@inproceedings{Lee2012, 
+	author= {Lee, Kim},
+	booktitle= {Proceedings of the 5th Conference},
+	title= {Pacific Ocean place names},
+	url= {http://example.org/lee},
+	year= {2012}
+}
+
