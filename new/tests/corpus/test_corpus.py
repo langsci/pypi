@@ -2,8 +2,10 @@
 
 The corpus (test_input/{bib,tex,odt}) is not in git. The same runner processes it with the OLD
 code (.venv-old, PYTHONPATH=old) and the NEW code (.venv); results are compared file by file.
-  bib, odt: same status and same output digest (w2l failures on OLE objects, indexes etc. are
+  odt:      same status and same output digest (w2l failures on OLE objects, indexes etc. are
             expected and must fail the same way in both)
+  bib:      every file is processed by the new code and no non-empty record is lost (the old
+            code crashed on records without author/editor and kept the first record verbatim)
   tex:      the new sanity report is the old one plus the messages of the rules that were
             fixed on purpose
 """
@@ -55,12 +57,20 @@ def both(tmp_path):
     )
 
 
-@pytest.mark.parametrize("kind", ["bib", "odt"])
-def test_same_status_and_output(kind, both):
-    old, new = both(kind)
+def test_odt_same_status_and_output(both):
+    old, new = both("odt")
     assert old.keys() == new.keys() and old
     differing = [k for k in old if (old[k]["status"], old[k]["digest"]) != (new[k]["status"], new[k]["digest"])]
     assert differing == []
+
+
+def test_bib_normalization_loses_no_record(tmp_path):
+    """The old code crashed on records without author/editor; the new code processes every file
+    and never drops a non-empty record."""
+    new = run("bib", Path(sys.executable), False, tmp_path)
+    assert new
+    assert [k for k, r in new.items() if r["status"] != "ok"] == []
+    assert [k for k, r in new.items() if r["detail"]["records_in"] != r["detail"]["records_out"]] == []
 
 
 def test_tex_sanity_differs_only_by_fixed_rules(both):

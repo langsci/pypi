@@ -15,11 +15,8 @@ from langsci.latex.asciify import asciify
 p = re.compile(r"\\indexentry \{(.*)\|(\)|\(?hyper)")
 #                                   pipe, followed by either a ")" or by "(hyper" or only "hyper"
 
-ignoredic = {}
 
-
-def processline(s):
-    global ignoredic
+def processline(s, reported=None):
     """Conform the input string to the index requirements and return the conformed string
 
   To conform the string, first LaTex diacritics like {\'{e}} are removed. Then, Unicode
@@ -27,6 +24,8 @@ def processline(s):
 
   Args:
     s (str): the input string
+    reported (set): sort strings already announced on stdout, so that each conversion is
+      printed once per file; the caller passes the same set for all lines of a file
 
   Returns:
     str:  the output string
@@ -53,9 +52,11 @@ def processline(s):
     if sortstring == processedstring:
         return s
     else:
-        if sortstring not in ignoredic:
+        if reported is None:
+            reported = set()
+        if sortstring not in reported:
             print("%s => %s" % (sortstring, processedstring))
-            ignoredic[sortstring] = True
+            reported.add(sortstring)
         if has_at:
             result = s.replace("%s@" % sortstring, "%s@" % processedstring)
             return result
@@ -79,7 +80,8 @@ def processfile(filename):
         lines = indexfile.readlines()
     print("Found %i lines" % len(lines))
     # read all lines, process them and write them to output file
-    processedlines = list(map(processline, lines))
+    reported: set[str] = set()
+    processedlines = [processline(line, reported) for line in lines]
     shutil.copy(filename, f"{filename}.bak")
     with open(filename, "w", encoding="utf-8") as out:
         out.write("".join(processedlines))

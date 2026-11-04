@@ -41,9 +41,18 @@ def digest(text: str) -> str:
 def process_bib(path: str) -> dict:
     from langsci.bib.bibtools import normalize
 
+    import re
+
+    def count_records(bib: str) -> int:
+        """records that are not empty, i.e. contain a "=" (records must never be lost)"""
+        return sum("=" in part for part in re.split("\n *@", bib.lstrip()))
+
     text = Path(path).read_text(encoding="utf-8", errors="replace")
     out = normalize(text, inkeysd={}, restrict=False)
-    return {"digest": digest(out), "detail": {"records": text.count("\n@") + 1}}
+    return {
+        "digest": digest(out),
+        "detail": {"records_in": count_records(text), "records_out": count_records(out)},
+    }
 
 
 def process_tex(path: str) -> dict:
@@ -62,7 +71,11 @@ def process_odt(path: str) -> dict:
         local = os.path.join(tmp, "in.odt")
         shutil.copy(path, local)
         doc = convert(local, tmpdir=tmp, wd=tmp)
-        parts = [doc.text, doc.modtext, doc.papertext]
+        # the IPA warning lists a set; the old code printed it in hash order, the new one sorted
+        parts = [
+            "\n".join(l for l in p.split("\n") if not l.startswith("% ATTENTION: Diacritics"))
+            for p in (doc.text, doc.modtext, doc.papertext)
+        ]
     return {"digest": digest("\0".join(parts)), "detail": {"chars": [len(p) for p in parts]}}
 
 

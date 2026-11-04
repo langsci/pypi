@@ -113,6 +113,7 @@ def test_dezoterorize_real(run_script, workdir, golden):
 def test_doc2tex_real_odt(run_script, workdir, golden):
     """odt input skips soffice; only w2l is needed."""
     proc = run_script("doc2tex", "test.odt", cwd=workdir / "real")
-    golden("real_doc2tex.out", _report(proc, workdir))
+    # w2l echoes the input path; the new code gives it an absolute path
+    golden("real_doc2tex.out", _report(proc, workdir).replace("<WORK>/real/", ""))
     for name in ("temporig.tex", "temp.tex", "chapter.tex"):
         golden(f"real_doc2tex.{name}", (workdir / "real" / name).read_text(encoding="utf-8"))

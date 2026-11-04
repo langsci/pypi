@@ -1,10 +1,11 @@
+import os
 import zipfile
 
 from langsci.conversion.convertertools import Document
 
 
-def test_ziptex_uses_configured_directories(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)  # ziptex calls os.chdir; monkeypatch restores the cwd
+def test_ziptex_uses_configured_directories(tmp_path):
+    cwd = os.getcwd()
     skeleton = tmp_path / "skeleton_src"
     skeleton.mkdir()
     for name in ("localcommands.tex", "localpackages.tex", "localcounters.tex"):
@@ -26,3 +27,4 @@ def test_ziptex_uses_configured_directories(tmp_path, monkeypatch):
         assert "\\newenvironment{b}" in commands
         assert z.read("chapters/filenameorig.tex").decode("utf-8") == "Some text."
     assert not list(work.glob("*.zip"))
+    assert os.getcwd() == cwd

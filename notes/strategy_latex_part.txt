@@ -304,3 +304,35 @@ Not now: style grammars, external taggers (AnyStyle/GROBID), Crossref lookup,
 LLMs. Keep the contract Record(text).bibstring so a backend could replace it later.
 Cheap thing to check first: whether \textit{} from w2l survives into the
 references block (italics mark title/journal).
+
+FINDINGS WORKED ON (on the user's instruction; rule: never delete a bibtex record, only
+completely empty ones, i.e. without "=")
+F11 FIXED  normalize() normalizes the first record (it was copied as "preamble").
+F12 FIXED  records without author/editor are processed (Record.adaptkey used .get).
+F13 FIXED  deduplicate_bib prints every unmerged record; the old code also printed
+           "@@type" for the first record. Records it cannot compare (crossref, no
+           year/title/author, @string, ...) are now printed unchanged at the end
+           instead of vanishing.
+F14 FIXED  --restrict compares the cited keys with the current key AND the former
+           keys kept in ids (the key had been renamed before the comparison).
+F5  FIXED  Record(..., inkeysd/reporting) mutable defaults removed; duplicate-key
+           tracking is per normalize() call (the module-level dict was never filled
+           because of an indentation bug, so duplicates were never reported);
+           indextools.ignoredic global replaced by a per-file set.
+    NEW    normalize(): records whose fields cannot be parsed and non-entry records
+           (@string, @comment, @preamble) are kept verbatim; only text without "=" is
+           dropped. Bib corpus: all 266 files processed (69 crashed before) and no
+           non-empty record is lost (tests/corpus).
+F6  FIXED  convertertools.convert(): no os.chdir (process cwd untouched), subprocess
+           argument lists instead of os.system with f-strings (quotes, $, backticks in
+           file names), odt/tex names via Path.suffix (the old str.replace changed
+           every "doc"/"odt" in the whole path), odt written by soffice is looked up in
+           tmpdir; Document.ziptex() no longer chdirs either; dead WD assignment gone.
+           docx/doc via the real soffice give output identical to the old code.
+F16 FIXED  the IPA warning in convert() lists a sorted set; output no longer depends on
+           PYTHONHASHSEED.
+STILL OPEN deduplicate_bib: record1.get("field", "") should be record1.get(field, "");
+           as written a merged record takes the key and every non-empty field of the
+           later record. Merging duplicates deletes one record; merged keys are not
+           kept in ids. indextools.processline returns "" (drops the line) for an
+           index line it cannot parse. Not changed.

@@ -5,6 +5,7 @@ Tools for the conversion of docx/odt into tex
 import re
 import os
 import shutil
+import subprocess
 import uuid
 import codecs
 from pathlib import Path
@@ -19,7 +20,6 @@ from langsci.conversion.converter_helpers import (
     bogus_styles,
 )
 
-WD = "/home/doc2tex"
 WD = "/tmp"
 lspskeletond = "/home/doc2tex/skeletonbase"
 wwwdir = "/var/www/wlport"
@@ -61,32 +61,27 @@ def unescape_w2l_unicode(text: str) -> str:
 # pylint: disable=anomalous-backslash-in-string,consider-using-f-string
 def convert(fn, wd=WD, tmpdir=False):
     """
-    Convert a file in docx or odt format to tex
-    """
+    Convert a file in docx, doc or odt format to tex
 
-    odtfn = False
-    os.chdir(wd)
+    The working directory of the calling process is not changed. soffice (docx, doc) runs in tmpdir,
+    which defaults to the directory of fn, and writes the odt there; w2l runs in wd. The tex file is
+    written next to the odt.
+    """
+    source = Path(fn)
     if tmpdir is False:
-        tmpdir = Path(fn).parent.absolute()
-    if fn.endswith("docx"):
-        os.chdir(tmpdir)
-        syscall = f"""soffice --convert-to odt --outdir "{tmpdir}" "{fn}"   """
-        print(syscall)
-        os.system(syscall)
-        odtfn = fn.replace("docx", "odt")
-    elif fn.endswith("doc"):
-        os.chdir(tmpdir)
-        syscall = f"""soffice --convert-to odt --outdir "{tmpdir}" "{fn}"   """
-        os.system(syscall)
-        odtfn = fn.replace("doc", "odt")
-    elif fn.endswith("odt"):
-        odtfn = fn
+        tmpdir = source.parent.absolute()
+    if source.suffix in (".docx", ".doc"):
+        subprocess.run(
+            ["soffice", "--convert-to", "odt", "--outdir", str(tmpdir), str(source)],
+            cwd=tmpdir,
+            check=False,
+        )
+        odtfn = Path(tmpdir) / (source.stem + ".odt")
+    elif source.suffix == ".odt":
+        odtfn = Path(wd) / source
     else:
         raise ValueError
-    if odtfn is False:
-        return False
-    os.chdir(wd)
-    texfn = odtfn.replace("odt", "tex")
+    texfn = odtfn.with_suffix(".tex")
     w2loptions = (
         "-clean",
         "-wrap_lines_after=0",
@@ -97,7 +92,7 @@ def convert(fn, wd=WD, tmpdir=False):
         "-float_tables=false",
         "-float_figures=false",
         "-use_caption=true",
-        '-image_options="width=\\textwidth"',
+        r"-image_options=width=\textwidth",
         # "use_colortbl=true",
         # "original_image_size=true",
         # input
@@ -113,18 +108,17 @@ def convert(fn, wd=WD, tmpdir=False):
         "-use_hyperref=true",
         # "-no_preamble=true"
     )
-    syscall = """w2l {} "{}" "{}" """.format(" ".join(w2loptions), odtfn, texfn)
-    os.system(syscall)
+    subprocess.run(["w2l", *w2loptions, str(odtfn), str(texfn)], cwd=wd, check=False)
     with open(texfn, encoding="utf-8") as w2l:
         w2lcontent = w2l.read()
     ipacharcodes = "251 25B 26A 254 28A? 259 268 289".split()
     ipaset = [r"\[%s\?\]" % char for char in ipacharcodes]
     IPACHARS = re.compile(f"({'|'.join(ipaset)})")
-    found_ipa_chars = set(IPACHARS.findall(w2lcontent))
+    found_ipa_chars = sorted(set(IPACHARS.findall(w2lcontent)))  # sorted: reproducible output
     warning = ""
     if found_ipa_chars:
         warning = f"% ATTENTION: Diacritics on the following phonetic\
- characters might have been lost during conversion: {found_ipa_chars}\n"
+ characters might have been lost during conversion: {{{', '.join(map(repr, found_ipa_chars))}}}\n"
     preamble, text = w2lcontent.split(r"\begin{document}")
     text = warning + text.split(r"\end{document}")[0]
     preamble = preamble.split("\n")
@@ -210,28 +204,27 @@ class Document:
         except OSError:
             pass
         shutil.copytree(skeletondir, localskeletond)
-        os.chdir(localskeletond)
-        try:
-            os.mkdir("./chapters")
-        except OSError:
-            pass
-        with codecs.open("localcommands.tex", "a", encoding="utf-8") as localcommands:
+        os.makedirs(os.path.join(localskeletond, "chapters"), exist_ok=True)
+
+        def skeletonfile(name):
+            return os.path.join(localskeletond, name)
+
+        with codecs.open(skeletonfile("localcommands.tex"), "a", encoding="utf-8") as localcommands:
             localcommands.write(self.commands)
             localcommands.write(self.environments)
-        with codecs.open("localpackages.tex", "a", encoding="utf-8") as localpackages:
+        with codecs.open(skeletonfile("localpackages.tex"), "a", encoding="utf-8") as localpackages:
             localpackages.write(self.packages)
-        with codecs.open("localcounters.tex", "a", encoding="utf-8") as localcounters:
+        with codecs.open(skeletonfile("localcounters.tex"), "a", encoding="utf-8") as localcounters:
             localcounters.write(self.counters)
-        with codecs.open("chapters/filename.tex", "w", encoding="utf-8") as content:
+        with codecs.open(skeletonfile("chapters/filename.tex"), "w", encoding="utf-8") as content:
             content.write(self.modtext)
         with codecs.open(
-            "chapters/filenameorig.tex", "w", encoding="utf-8"
+            skeletonfile("chapters/filenameorig.tex"), "w", encoding="utf-8"
         ) as contentorig:
             contentorig.write(self.text)
-        os.chdir(workdir)
         zipfn = str(uuid.uuid4())
-        shutil.make_archive(zipfn, "zip", localskeletond)
-        shutil.move(zipfn + ".zip", outdir)
+        archive = shutil.make_archive(os.path.join(workdir, zipfn), "zip", localskeletond)
+        shutil.move(archive, outdir)
         self.zipfn = zipfn
 
     def getModtext(self):
