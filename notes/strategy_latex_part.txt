@@ -262,14 +262,19 @@ F16 convertertools output depends on PYTHONHASHSEED: odt conversions of the same
     file differ between runs (3 of 30 files) with the OLD code too; with
     PYTHONHASHSEED=0 old and new are identical on the 30-file subset. Likely
     set/dict ordering of strings in the postprocessing. Not investigated.
-F17 Unicode surrogates (known issue, FIXED in new/ on the user's instruction): w2l
-    writes characters outside the BMP as surrogate halves ("[D83D?][DE00?]");
-    unescaping them gave lone surrogates, and doc2tex aborted at the first one
-    while writing temp.tex (it printed "Unicode problem ..." and exited; a file
-    usually has several). convertertools.replace_surrogates() now replaces EVERY
-    surrogate in Document.modtext by UNICODESURROGATE876534 (one marker per half,
-    so an emoji gives two); the abort branch in cli/doc2tex.py is gone.
-    Reproduced with the old code on a handcrafted odt (tests/test_surrogates.py).
+F17 Unicode surrogates (known issue, FIXED in new/): ROOT CAUSE was in convertertools,
+    not in w2l: w2l writes characters outside the BMP as two UTF-16 units
+    ("[D83D?][DE00?]"), and Document.getModtext turned each unit separately into
+    "\uD83D" via bytes.decode("unicode_escape"), producing lone surrogates; doc2tex
+    then aborted at the first one when writing temp.tex (a file usually has several).
+    Now convertertools.unescape_w2l_unicode() joins a high+low pair into the real
+    character, and a genuinely lone half becomes UNICODESURROGATE<hex code>
+    (e.g. UNICODESURROGATED83D) so each occurrence is distinguishable and
+    searchable. A separate surrogate-replacement pass is not needed and was removed.
+    Checked: for all other codes ([000?]..[FFFF?] minus D800-DFFF, 3 and 4 digit,
+    PUA E000-FFFF left escaped) old and new modtext are identical (sha1 of the
+    result of the old and new Document on one string with every code).
+    Reproduced with old code on handcrafted odts (tests/test_surrogates.py).
 F18 w2l itself fails on some odt structures (OLE objects, indexes; Java
     URISyntaxException for "ObjectReplacements/Object N"). Expected, not a
     regression; the corpus tests require the same outcome in old and new.

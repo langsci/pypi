@@ -24,18 +24,38 @@ WD = "/tmp"
 lspskeletond = "/home/doc2tex/skeletonbase"
 wwwdir = "/var/www/wlport"
 
-SURROGATE_MARKER = "UNICODESURROGATE876534"
-SURROGATES = re.compile("[\ud800-\udfff]")
+SURROGATE_MARKER = "UNICODESURROGATE"
+
+# w2l writes characters it cannot represent as [XXX?] or [XXXX?] (hex code point or UTF-16 unit).
+# A character outside the BMP is written as two such units, a high (D800-DBFF) followed by
+# a low (DC00-DFFF) surrogate.
+_W2L_ESCAPE = re.compile(
+    r"\[(?P<high>[Dd][89ABab][0-9A-Fa-f]{2})\?\]\[(?P<low>[Dd][C-Fc-f][0-9A-Fa-f]{2})\?\]"
+    r"|\[(?P<code>[0-9A-Fa-f]{3,4})\?\]"
+)
 
 
-def replace_surrogates(text: str) -> str:
-    """Replace every lone Unicode surrogate (U+D800..U+DFFF) in text by SURROGATE_MARKER.
+def _unescape_w2l(m: re.Match) -> str:
+    if m.group("high"):
+        high, low = int(m.group("high"), 16), int(m.group("low"), 16)
+        return chr(0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00))
+    code = m.group("code")
+    if len(code) == 4 and code[0] in "EeFf":
+        return m.group(0)  # private use area is left alone on purpose
+    if 0xD800 <= int(code, 16) <= 0xDFFF:
+        # a lone surrogate cannot be encoded; mark it with its code so it can be found and fixed
+        return SURROGATE_MARKER + code.upper()
+    return chr(int(code, 16))
 
-    Surrogates cannot be encoded as UTF-8; w2l writes characters outside the BMP as
-    surrogate halves ("[D83D?]"), and unescaping them yields such lone surrogates.
-    The marker can be searched for in the output to repair the passage by hand.
+
+def unescape_w2l_unicode(text: str) -> str:
+    """Replace w2l's [XXXX?] escapes by the characters they stand for.
+
+    A high and a low surrogate in a row become the one character outside the BMP they encode.
+    A lone surrogate half is replaced by SURROGATE_MARKER followed by its code,
+    e.g. UNICODESURROGATED83D.
     """
-    return SURROGATES.sub(SURROGATE_MARKER, text)
+    return _W2L_ESCAPE.sub(_unescape_w2l, text)
 
 
 # pylint: disable=anomalous-backslash-in-string,consider-using-f-string
@@ -224,22 +244,7 @@ class Document:
 
         for y in yanks:
             modtext = modtext.replace(y, "")
-        # unescape w2l unicode
-        w2lunicodep3 = re.compile(r"(\[[0-9A-Fa-f]{3}\?\])")
-        w2lunicodep4 = re.compile(
-            r"(\[[0-9A-Da-d][0-9A-Fa-f]{3}\?\])"
-        )  # intentionally leaving out PUA
-        byteprefix3 = br"\u0"  # pylint: disable=anomalous-unicode-escape-in-string
-        byteprefix4 = br"\u"  # pylint: disable=anomalous-unicode-escape-in-string
-        for m in w2lunicodep3.findall(modtext):
-            modtext = modtext.replace(
-                m, (byteprefix3 + m[1:-2].encode("utf-8")).decode("unicode_escape")
-            )
-        for m in w2lunicodep4.findall(modtext):
-            modtext = modtext.replace(
-                m, (byteprefix4 + m[1:-2].encode("utf-8")).decode("unicode_escape")
-            )
-        modtext = replace_surrogates(modtext)
+        modtext = unescape_w2l_unicode(modtext)
         # remove marked up white space and punctuation
         modtext = re.sub("\\text(it|bf|sc)\\{([ \\.,]*)\\}", "\2", modtext)
         # remove explicit table widths
