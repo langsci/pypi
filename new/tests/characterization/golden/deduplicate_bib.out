@@ -1,5 +1,13 @@
 rc=0
 --stdout--
+@book{Smith2001a, 
+	address= {Cambridge},
+	author= {Smith, John and Doe, Jane},
+	publisher= {Cambridge University Press},
+	title= {the grammar of english and german: a comparison},
+	year= {2001}
+}
+
 @article{mueller2005, 
 	author= {M{\"u}ller, Hans and {\'E}mile Zola},
 	doi= {10.1000/xyz123},

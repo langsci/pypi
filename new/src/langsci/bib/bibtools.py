@@ -1,7 +1,6 @@
 """Conform BibTeX files and repair common errors
 
 Attributes:
-  keys: a dictionary of all BibTeX keys of the type "Smith2001", used for checking for duplicates
   excludefields: fields which not be output in the normalized file
 """
 
@@ -30,8 +29,6 @@ from langsci.bib.bibnouns import (
 from langsci.latex.delatex import dediacriticize
 from langsci.bib import bibpatterns
 
-
-keys = {}  # store for all bibtex keys
 
 # The following fields will not be included in the normalizedfile
 excludefields = [
@@ -89,7 +86,9 @@ class Record:
 
     """
 
-    def __init__(self, s, bibtexformat=False, inkeysd={}, restrict=False, reporting=[]):
+    def __init__(
+        self, s, bibtexformat=False, inkeysd=None, restrict=False, reporting=None, keys=None
+    ):
         """
         :param s: the bibtexrecord as a string
         :type s: string or unicode
@@ -97,16 +96,31 @@ class Record:
         :type inkeys: list of strings
         :param restrict: whether the output bibfile should be restricted to inkeys
         :type restrict: Boolean
+        :param keys: the keys of the records seen so far, used to detect duplicates; the caller
+                     passes the same dict for all records of one file
+        :type keys: dict
         """
         self.errors = []  # accumulates all error messages
+        self.unparsed = False  # True for a record whose fields could not be parsed
         self.reporting = []
         if bibtexformat:  # get record from a file
+            self.orig = s
+            self.fields = {}
             m = re.match(bibpatterns.TYPKEYFIELDS, s)
             try:
                 self.typ = m.group(1).lower()
             except AttributeError:
                 return
             self.key = m.group(2)
+            # store keys
+            self.inkeysd = {} if inkeysd is None else inkeysd
+            self.restrict = restrict
+            self.reporting = [] if reporting is None else reporting
+            if keys is None:
+                keys = {}
+            if self.key in keys:
+                self.errors.append("duplicate key %s" % self.key)
+            keys[self.key] = True
 
             # analyze remainder
             try:
@@ -132,14 +146,10 @@ class Record:
                         del self.fields[old]
 
             except IndexError:
-                print(s)
-            # store keys
-            self.inkeysd = inkeysd
-            self.restrict = restrict
-            self.reporting = reporting
-            if self.key in keys:
-                self.errors.append("duplicate key %s" % self.key)
-                keys[self.key] = True
+                # a field without "=": keep the record as it is rather than guess
+                print("could not parse record, leaving it unchanged:", s)
+                self.unparsed = True
+                return
         else:  # get record from a one-line string
             s = s.strip()
             self.orig = s
@@ -360,7 +370,7 @@ class Record:
         """
         try:
             if len(self.errors) > 0:
-                if self.restrict == False or self.inkeysd.get(self.key):
+                if self.restrict == False or self.cited():
                     print(self.key, "\n  ".join(["  "] + self.errors))
         except AttributeError:
             pass
@@ -728,10 +738,7 @@ class Record:
             self.addsortname(auth)
 
     def adaptkey(self):
-        try:
-            creators = self.fields["author"]
-        except KeyError:
-            creators = self.fields["editor"]
+        creators = self.fields.get("author", self.fields.get("editor"))
         try:
             creator_list = creators[1:-1].split(" and ")
         except TypeError:
@@ -843,10 +850,13 @@ class Record:
         try:
             self.typ
         except AttributeError:
-            print("skipping phantom record, probably a comment")
+            # not a regular entry (@string, @comment, @preamble, a malformed head).
+            # Records are never deleted unless they are completely empty (no "=").
+            return "@" + self.orig if "=" in self.orig else ""
+        if self.restrict and not self.cited():
             return ""
-        if self.restrict and self.key not in self.inkeysd:
-            return ""
+        if self.unparsed:
+            return "@" + self.orig
         s = """@%s{%s,\n\t%s\n}""" % (
             self.typ,
             self.key,
@@ -861,24 +871,42 @@ class Record:
         s = s.replace(",,", ",")
         return s
 
+    def cited(self):
+        """Whether the record, under its current key or a former one (ids), is to be kept"""
+        ids = self.fields.get("ids", "")[1:-1].split(",")
+        return any(key.strip() in self.inkeysd for key in [self.key, *ids])
 
-def normalize(s, inkeysd={}, restrict=False, split_preamble=True):
-    preamble = ''
+
+def normalize(s, inkeysd=None, restrict=False, split_preamble=True):
+    inkeysd = {} if inkeysd is None else inkeysd
+    preamble = ""
     records = re.split("\n *@", s)
     if split_preamble:
-        # split preamble (if any) from records
-        preamble = records[0]
-        records_to_process = records[1:]
+        first = records[0]
+        if first.lstrip().startswith("@"):
+            # the file starts directly with a record: there is no preamble
+            records[0] = first.lstrip()[1:]
+            records_to_process = records
+        else:
+            # split preamble (if any) from records
+            preamble = first
+            records_to_process = records[1:]
     else:
         records_to_process = records
     # sort and reverse in order to get the order of edited volumes and incollection right
     records_to_process.sort()
     records_to_process = records_to_process[::-1]
 
-    # create the new bibtex records
+    # create the new bibtex records; the keys seen so far detect duplicates within this file
+    seenkeys = {}
     bibtexs = [
         Record(
-            record, bibtexformat=True, inkeysd=inkeysd, restrict=restrict, reporting=[]
+            record,
+            bibtexformat=True,
+            inkeysd=inkeysd,
+            restrict=restrict,
+            reporting=[],
+            keys=seenkeys,
         ).bibtex()
         for record in records_to_process
     ]

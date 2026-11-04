@@ -4,6 +4,8 @@ import json
 
 import pytest
 
+from conftest import TARGET
+
 from langsci.bib import bibpatterns
 from langsci.bib.bibtools import Record, normalize
 from langsci.latex import asciify as asciify_mod
@@ -104,6 +106,7 @@ def test_record_plain(golden):
     golden("lib_record_plain.json", dump(out))
 
 
+@pytest.mark.skipif(TARGET == "old", reason="behavior changed on purpose in new/ (first record is normalized)")
 def test_normalize(golden):
     golden("lib_normalize.bib", normalize("\n\n".join(BIBTEX_ENTRIES), inkeysd={}, restrict=False))
     golden(

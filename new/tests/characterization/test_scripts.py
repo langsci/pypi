@@ -8,6 +8,12 @@ import pytest
 from conftest import DATA, TARGET
 
 
+# Behavior changed on purpose in new/ (sanity rules that never fired, bib normalization keeping the
+# first record / authorless / unparsable records, deduplicate_bib printing every record). The goldens
+# of these tests come from the new code, reviewed against the old output, and do not apply to old/.
+_changed_in_new = pytest.mark.skipif(TARGET == "old", reason="behavior changed on purpose in new/")
+
+
 def _report(proc, workdir) -> str:
     # temp dir differs per run
     return f"rc={proc.returncode}\n--stdout--\n{proc.stdout}".replace(str(workdir), "<WORK>")
@@ -21,12 +27,14 @@ def _without_file_lists(report: str) -> str:
     )
 
 
+@_changed_in_new
 def test_normalizebib(run_script, workdir, golden):
     proc = run_script("normalizebib", "sample.bib")
     golden("normalizebib.out", _report(proc, workdir))
     golden("normalizebib.sorted.bib", (workdir / "sorted.bib").read_text(encoding="utf-8"))
 
 
+@_changed_in_new
 def test_normalizebib_restrict(run_script, workdir, golden):
     proc = run_script("normalizebib", "sample.bib", "--restrict")
     golden("normalizebib_restrict.out", _report(proc, workdir))
@@ -46,6 +54,7 @@ def test_dezoterorize(run_script, workdir, golden):
     golden("dezoterorize.new_zotero.bib", (workdir / "new_zotero.bib").read_text(encoding="utf-8"))
 
 
+@_changed_in_new
 def test_deduplicate_bib(run_script, workdir, golden):
     proc = run_script("deduplicate_bib", "sample.bib")
     golden("deduplicate_bib.out", _report(proc, workdir))
@@ -67,29 +76,26 @@ def test_autoindex(run_script, workdir, golden):
         golden(f"autoindex.{name}", (workdir / "indexed" / name).read_text(encoding="utf-8"))
 
 
-# sanity rules were fixed on purpose in new/ (dead regexes for \\footnote, section \\label, nested tabular,
-# \\textipa); these goldens come from the fixed code and do not apply to old/
-_new_rules = pytest.mark.skipif(TARGET == "old", reason="sanity rules fixed in new/")
-
-
-@_new_rules
+@_changed_in_new
 def test_sanitylocal(run_script, workdir, golden):
     proc = run_script("sanitylocal", ".", cwd=workdir / "sanity")
     golden("sanitylocal.out", _without_file_lists(_report(proc, workdir)))
 
 
-@_new_rules
+@_changed_in_new
 def test_sanitylocal_ignorecodes(run_script, workdir, golden):
     proc = run_script("sanitylocal", ".", "818734398", "126435714", cwd=workdir / "sanity")
     golden("sanitylocal_ignore.out", _without_file_lists(_report(proc, workdir)))
 
 
+@_changed_in_new
 def test_normalizebib_real(run_script, workdir, golden):
     proc = run_script("normalizebib", "real/test.bib")
     golden("real_normalizebib.out", _report(proc, workdir))
     golden("real_normalizebib.sorted.bib", (workdir / "sorted.bib").read_text(encoding="utf-8"))
 
 
+@_changed_in_new
 def test_deduplicate_bib_real(run_script, workdir, golden):
     proc = run_script("deduplicate_bib", "real/test.bib")
     golden("real_deduplicate_bib.out", _report(proc, workdir))

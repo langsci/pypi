@@ -27,11 +27,26 @@ keepfields = [
     "series",
 ]
 yeardic = defaultdict(dict)
+passthrough = []  # records which cannot be compared are printed unchanged at the end
 
 bibfilestring = open(sys.argv[1]).read()
 list_ = bibfilestring.split("\n@")
+has_preamble = not list_[0].lstrip().startswith("@")
+if not has_preamble:  # the file starts directly with a record
+    list_[0] = list_[0].lstrip()[1:]
+# the text of each record as it is in the file, for records which are not touched
+verbatim = ["@" + s for s in list_]
+if has_preamble:
+    verbatim[0] = list_[0]
 
-for s in list_:
+
+def keep(n):
+    """Records are never deleted: output record n unchanged (unless it is empty, i.e. has no "=")"""
+    if "=" in list_[n]:
+        passthrough.append(verbatim[n])
+
+
+for n, s in enumerate(list_):
     s = s.replace(
         """
 		  """,
@@ -56,6 +71,7 @@ for s in list_:
         )
     except AttributeError:
         # print(f"could not be parsed: {s}")
+        keep(n)
         continue
 
     fieldaliases = (
@@ -68,14 +84,17 @@ for s in list_:
             fields[new] = fields[old]
             del fields[old]
     if "crossref" in fields.keys():
+        keep(n)
         continue
     try:
         year = fields["year"]
     except KeyError:
+        keep(n)
         continue
     try:
         year = fields["title"]
     except KeyError:
+        keep(n)
         continue
     try:
         year = re.search(r"(\d+)", fields["year"]).group(1)
@@ -87,6 +106,7 @@ for s in list_:
         try:
             creator = fields["editor"]
         except KeyError:
+            keep(n)
             continue
     newfields = {}
     for k in fields.keys():
@@ -143,20 +163,24 @@ for year in yeardic:
                     record2["merged"] = True
                     yeardic[year][creator][j] = record2
                     # print("merged")
-        if record1.get("merged"):
-            continue
+            if record1.get("merged"):
+                continue
 
-        print("@%s{%s, " % (record1["typ"], record1["key"]))
-        print("\t", end="")
-        print(
-            ",\n\t".join(
-                sorted(
-                    [
-                        field + "= " + record1[field]
-                        for field in record1
-                        if field not in ("key", "typ")
-                    ]
-                )
-            ).replace(",,", ",")
-        )
-        print("}\n")
+            print("@%s{%s, " % (record1["typ"], record1["key"]))
+            print("\t", end="")
+            print(
+                ",\n\t".join(
+                    sorted(
+                        [
+                            field + "= " + record1[field]
+                            for field in record1
+                            if field not in ("key", "typ")
+                        ]
+                    )
+                ).replace(",,", ",")
+            )
+            print("}\n")
+
+for text in passthrough:
+    print(text.rstrip())
+    print()
