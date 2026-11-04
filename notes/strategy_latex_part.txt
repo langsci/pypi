@@ -288,3 +288,19 @@ NOTE: LANGSCI_TARGET=old only means old code when run in .venv-old (an installed
 langsci shadows old/langsci); earlier "old" runs made after the editable install
 tested new code. The goldens were generated before the install (checked: all pass
 against true old code in .venv-old).
+
+LONG-TERM: plain-text references -> BibTeX (Record(text, bibtexformat=False))
+Constraint (user): users deliver wild input; being too permissive garbles data;
+keep the code manageable, so no big new machinery.
+Decision: keep the regex cascade in bibpatterns.py; reject rather than guess
+(text that does not match stays text, as today). Cheap guards, if wanted later:
+ 1. plausibility check on a parse (year range, ascending pages, author and title
+    present, no leftover "In " in the title), ~20 lines;
+ 2. token accounting: the parsed fields must account for the input tokens
+    (punctuation/whitespace aside), ~15 lines; otherwise reject.
+ 3. A labeled gold set as TESTS, not code: lines from testtxt.bib with expected
+    fields or "expected unparsed". Garbled output = failure, rejection = allowed.
+Not now: style grammars, external taggers (AnyStyle/GROBID), Crossref lookup,
+LLMs. Keep the contract Record(text).bibstring so a backend could replace it later.
+Cheap thing to check first: whether \textit{} from w2l survives into the
+references block (italics mark title/journal).
