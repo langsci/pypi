@@ -163,14 +163,20 @@ class Document:
 \\end{document}"""
         self.papertext = paperpreamble + self.modtext + paperpostamble
 
-    def ziptex(self):
-        """prepare a zip archive which includes all the necessary files to compile the project"""
-        localskeletond = os.path.join(WD, "skeleton")
+    def ziptex(self, skeletondir=lspskeletond, outdir=wwwdir, workdir=WD):
+        """prepare a zip archive which includes all the necessary files to compile the project
+
+        Args:
+          skeletondir (str): directory with the skeleton project to be copied and filled
+          outdir (str): directory the finished zip archive is moved to (e.g. where Overleaf fetches it)
+          workdir (str): scratch directory; the skeleton copy is made in workdir/skeleton
+        """
+        localskeletond = os.path.join(workdir, "skeleton")
         try:
             shutil.rmtree(localskeletond)
         except OSError:
             pass
-        shutil.copytree(lspskeletond, localskeletond)
+        shutil.copytree(skeletondir, localskeletond)
         os.chdir(localskeletond)
         try:
             os.mkdir("./chapters")
@@ -189,10 +195,10 @@ class Document:
             "chapters/filenameorig.tex", "w", encoding="utf-8"
         ) as contentorig:
             contentorig.write(self.text)
-        os.chdir(WD)
+        os.chdir(workdir)
         zipfn = str(uuid.uuid4())
         shutil.make_archive(zipfn, "zip", localskeletond)
-        shutil.move(zipfn + ".zip", wwwdir)
+        shutil.move(zipfn + ".zip", outdir)
         self.zipfn = zipfn
 
     def getModtext(self):
