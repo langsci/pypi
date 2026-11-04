@@ -243,7 +243,10 @@ F14 normalizebib --restrict keeps Smith2001 and drops muellerZola2005 and
     renamed before the restrict check compares it with the cited keys].
 
 F15 Sanity rules that can never fire (found by new/tests/test_sanity_rules.py,
-    strict-xfail tests record them; NOT fixed, fixing changes what users see):
+    FIXED in new/ on the user's instruction (also the \label negative pattern,
+    r"\label", which is an invalid regex escape and would have raised re.error
+    once the section rule could fire). Tests in test_sanity_rules.py cover them.
+    The original defects were:
     - TexFile " \footnote": plain string, "\f" is a form feed. Rule dead.
     - TexFile r"\[sub]*section\{" + \label: escaped "[" instead of "\\", so the
       "section without \label" rule never fires on real input.
