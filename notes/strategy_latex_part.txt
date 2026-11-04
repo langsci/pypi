@@ -241,3 +241,16 @@ F13 deduplicate_bib prints only the LAST record per (year, creator): the
 F14 normalizebib --restrict keeps Smith2001 and drops muellerZola2005 and
     SmithDoe2001a [INFERENCE, cause not checked in code: probably the key is
     renamed before the restrict check compares it with the cited keys].
+
+F15 Sanity rules that can never fire (found by new/tests/test_sanity_rules.py,
+    strict-xfail tests record them; NOT fixed, fixing changes what users see):
+    - TexFile " \footnote": plain string, "\f" is a form feed. Rule dead.
+    - TexFile r"\[sub]*section\{" + \label: escaped "[" instead of "\\", so the
+      "section without \label" rule never fires on real input.
+    - TexFile nested tabular r"\\begin\{tabular\}[c]\{l\}": [c] is a character
+      class; the real line \begin{tabular}[c]{l} is not flagged.
+    - TexFile r"\\texttipa": \textipa (the real tipa command) is not flagged.
+    - BibFile field-ends rule: "[Nn}umber|[Pp]" is one character class, so
+      "number" is never checked (pages works by accident).
+    Decided with the user: SanityDir.findallfiles no longer prints (done).
+    Output equivalence old/new is "functionally identical", not byte-identical.
