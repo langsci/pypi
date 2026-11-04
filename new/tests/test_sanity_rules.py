@@ -2,10 +2,7 @@
 
 The tables are keyed by the rule's pattern, and test_every_rule_has_examples fails
 when a rule is added to (or removed from) TexFile/BibFile without a matching row.
-`flagged` is a line the rule must report (None: the rule cannot report anything today, see
-TEX_BUGS), `clean` a line it must not report. The BUG tables hold the intended input of rules
-whose regex is broken; they are strict xfails, so fixing a regex makes the test fail until the
-entry is moved into the main table.
+`flagged` is a line the rule must report, `clean` a line it must not report.
 """
 
 import pytest
@@ -17,7 +14,7 @@ TEX_ANTI = {
     r"setfont": (r"\setfont{x}", r"\textbf{x}"),
     r"\\(small|scriptsize|footnotesize)": (r"\small text", "a small text"),
     r"([Tt]able|[Ff]igure|[Ss]ection|[Pp]art|[Cc]hapter\() *\\ref": (r"see Table \ref{t}", r"see \tabref{t}"),
-    " \\footnote": (None, "text\\footnote{a}"),
+    r" \\footnote": ("text \\footnote{a}", "text\\footnote{a}"),
     r"\[[0-9]+,[0-9]+\]": ("see [12,34]", "see [12, 34]"),
     r"\([^)]+\\cite[pt][^)]+\)": (r"(see \citet{a} here)", r"see \citet{a} here"),
     "([0-9]+-[0-9]+)": ("pages 12-14", "pages 12--14"),
@@ -35,10 +32,10 @@ TEX_ANTI = {
     r"\\textsuperscript\{w\}": (r"\textsuperscript{w}", r"\textsuperscript{2}"),
     r"\\textsuperscript\{j\}": (r"\textsuperscript{j}", r"\textsuperscript{2}"),
     r"\\textsuperscript\{h\}": (r"\textsuperscript{h}", r"\textsuperscript{2}"),
-    r"\\texttipa": (r"\texttipa{a}", "a"),
+    r"\\textipa": (r"\textipa{a}", r"\textbf{a}"),
     r"\\(underline|uline|ul)\{": (r"\underline{x}", r"\emph{x}"),
     "QUOTE": ("\\begin{quote} 'Hello'", "\\begin{quote}Hello"),
-    r"\\begin\{tabular\}[c]\{l\}": (None, r"\begin{tabular}{l}"),
+    r"\\begin\{tabular\}\[c\]\{l\}": (r"\begin{tabular}[c]{l}", r"\begin{tabular}{l}"),
     r"\\begin\{minipage\}": (r"\begin{minipage}{5cm}", r"\begin{center}"),
     r"\\vspace": (r"\vspace{2mm}", "space"),
     r"\\hspace": (r"\hspace{2mm}", "space"),
@@ -50,20 +47,8 @@ TEX_ANTI = {
     r"\\centering": (r"\centering", "centered"),
 }
 
-# BUG rows (flagged is None above): the regex does not match the construct its message is about.
-#  - " \footnote" is a normal string, so \f is a form feed and the rule never fires
-#  - r"\[sub]*section\{" starts with an escaped "[", so section lines without \label are never reported
-#  - the nested-table pattern [c] is a character class matching "c", not the optional argument "[c]"
-#  - \texttipa is not a tipa command (it is \textipa)
-TEX_BUGS = {
-    " \\footnote": "text \\footnote{a}",
-    r"\\begin\{tabular\}[c]\{l\}": r"\begin{tabular}[c]{l}",
-    r"\\texttipa": r"\textipa{a}",
-    (r"\[sub]*section\{", r"\label"): r"\section{Intro}",
-}
-
 TEX_POSNEG = {
-    (r"\[sub]*section\{", r"\label"): (None, r"\section{Intro}\label{s:intro}"),
+    (r"\\[sub]*section\{", r"\\label"): (r"\section{Intro}", r"\section{Intro}\label{s:intro}"),
     (r"\\gll\W+[A-Z]", r"[\.?!][ }]*\\\\ *$"): (r"\gll Das ist gut \\", r"\gll Das ist gut. \\"),
     (r"\\glt\W+[A-Z]", r"[\.?!][}\\]*['’”ʼ]"): (r"\glt `Good'", r"\glt `Good.'"),
 }
@@ -106,16 +91,12 @@ BIB_ANTI = {
         "title = {Grammar of Swahili:},",
         "title = {Grammar of Swahili},",
     ),
-    r"([Vv]olume|[Nn}umber|[Pp]ages|[Yy]ear|[Aa]ddress|[Pp]ublisher|[Ss]chool|[Aa]uthor|[Ee]ditor|[Tt]ype|[Hh]owpublished|[Nn]ote|[Aa]ddendum)\s*=\s*[\"\{].*[,:;\-–—]\s*[\"\}]\s*,?\s*$": (
+    r"([Vv]olume|[Nn]umber|[Pp]ages|[Yy]ear|[Aa]ddress|[Pp]ublisher|[Ss]chool|[Aa]uthor|[Ee]ditor|[Tt]ype|[Hh]owpublished|[Nn]ote|[Aa]ddendum)\s*=\s*[\"\{].*[,:;\-–—]\s*[\"\}]\s*,?\s*$": (
         "publisher = {Brill,},",
         "publisher = {Brill},",
     ),
 }
 
-# BUG: "[Nn}umber|[Pp]" is one character class, so a trailing separator in number = {..} is
-# not reported (pages works only because the class contains "p").
-_NUMBER_RULE = next(p for p, _ in BibFile.antipatterns if p.startswith("([Vv]olume|[Nn}umber"))
-BIB_ANTI_BUGS = {_NUMBER_RULE: "number = {12;},"}
 
 # the quote rule has a long character class; take its key from the class instead of copying it
 _QUOTE = next(p for p, _ in TexFile.antipatterns if p.startswith("quote}"))
@@ -152,29 +133,8 @@ RULE_CASES = [
 
 @pytest.mark.parametrize("cls,flagged,clean,msg", RULE_CASES)
 def test_rule_flags_and_spares(cls, flagged, clean, msg, tmp_path):
-    if flagged is not None:
-        assert msg in reported(cls, tmp_path, flagged)
+    assert msg in reported(cls, tmp_path, flagged)
     assert msg not in reported(cls, tmp_path, clean)
-
-
-def _tex_msg(key):
-    for rule in (*TexFile.antipatterns, *TexFile.posnegpatterns):
-        if (rule[0] if len(rule) == 2 else rule[:2]) == key:
-            return rule[-1]
-    raise KeyError(key)
-
-
-@pytest.mark.xfail(strict=True, reason="BUG: regex does not match the construct its message is about")
-@pytest.mark.parametrize("key,line", TEX_BUGS.items(), ids=str)
-def test_tex_rule_bugs(key, line, tmp_path):
-    assert _tex_msg(key) in reported(TexFile, tmp_path, line)
-
-
-@pytest.mark.xfail(strict=True, reason="BUG: broken character class, number is never checked")
-@pytest.mark.parametrize("pattern,line", BIB_ANTI_BUGS.items())
-def test_bib_rule_bugs(pattern, line, tmp_path):
-    msg = dict(BibFile.antipatterns)[pattern]
-    assert msg in reported(BibFile, tmp_path, line)
 
 
 def test_chk_marks_line_as_correct(tmp_path):
@@ -186,3 +146,9 @@ def test_comments_are_not_checked(tmp_path):
     assert r"Please consider whether changing font sizes manually is really a good idea here" in reported(
         TexFile, tmp_path, r"fine \% \small text"
     )
+
+
+def test_bib_number_field_is_checked(tmp_path):
+    msg = dict(BibFile.antipatterns)[next(p for p, _ in BibFile.antipatterns if "[Nn]umber" in p)]
+    assert msg in reported(BibFile, tmp_path, "number = {12;},")
+    assert msg not in reported(BibFile, tmp_path, "number = {12},")

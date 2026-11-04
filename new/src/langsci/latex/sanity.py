@@ -199,7 +199,7 @@ class TexFile(SanityFile):
         ),  # no \ref
         # ("",""),      #\ea\label
         # ("",""),      #\section\label
-        (" \\footnote", "Footnotes should not be preceded by a space"),
+        (r" \\footnote", "Footnotes should not be preceded by a space"),
         # ("",""),      #footnotes end with .
         (
             r"\[[0-9]+,[0-9]+\]",
@@ -251,7 +251,7 @@ class TexFile(SanityFile):
             "Please use Unicode ʰ for aspiration instead of superscript h",
         ),
         (
-            r"\\texttipa",
+            r"\\textipa",
             "Do not use the tipa package. Use Unicode or the package langsci-textipa",
         ),
         (
@@ -263,7 +263,7 @@ class TexFile(SanityFile):
             "Please do not use quotation marks for indented quotes",
         ),
         (
-            r"\\begin\{tabular\}[c]\{l\}",
+            r"\\begin\{tabular\}\[c\]\{l\}",
             "Please do not use nested tables. Get in touch with support",
         ),
         (
@@ -309,8 +309,8 @@ class TexFile(SanityFile):
 
     posnegpatterns = (
         (
-            r"\[sub]*section\{",
-            r"\label",
+            r"\\[sub]*section\{",
+            r"\\label",
             "All sections should have a \\label. This is not necessary for subexamples.",
         ),
         # (r"\\ea.*",r"\label","All examples should have a \\label"),
@@ -417,7 +417,7 @@ class BibFile(SanityFile):
             "Title should not end with comma, colon, semicolon, or dash"
         ),
         (
-            r"([Vv]olume|[Nn}umber|[Pp]ages|[Yy]ear|[Aa]ddress|[Pp]ublisher|[Ss]chool|[Aa]uthor|[Ee]ditor|[Tt]ype|[Hh]owpublished|[Nn]ote|[Aa]ddendum)\s*=\s*[\"\{].*[,:;\-–—]\s*[\"\}]\s*,?\s*$",
+            r"([Vv]olume|[Nn]umber|[Pp]ages|[Yy]ear|[Aa]ddress|[Pp]ublisher|[Ss]chool|[Aa]uthor|[Ee]ditor|[Tt]ype|[Hh]owpublished|[Nn]ote|[Aa]ddendum)\s*=\s*[\"\{].*[,:;\-–—]\s*[\"\}]\s*,?\s*$",
             "Field should not end with comma, colon, semicolon, or dash"
         ),
     )

@@ -4,12 +4,13 @@ checking . with 4 files
 resolution of low.png when printed full with: 80.0. Required: 300
 
 ======================================================================
-./chapters/ch1.tex, 15possible errors found.
+./chapters/ch1.tex, 17possible errors found.
 Suppressing 2 error codes: 818734398,126435714
 ======================================================================
      570715618 1: …(see \citet{Smith2001})… 	In order to avoid double parentheses, it can be a good idea to use \citealt instead of \citet or \citep
      231199711 1: …12-14… 	Please use -- for ranges instead of -
      193055928 2: …\section{Methods And Data}… 	Only capitalize this if it is a proper noun
+     576965416 2: …\section{… 	All sections should have a \label. This is not necessary for subexamples.
      118869837 3: …{figure}[h]… 	All figure positioning will be done during final typesetting. [h] and [H] will be removed then. There is no way to make sure that this figure will be positioned exactly here.
      379602504 4: …\centering… 	Floats are automatically centered in LangSci books, so this command is probably redundant
      809635328 6: …\vspace… 	Please do not manually adjust vertical spacing.            This will be done during final typesetting by the LangSci office
@@ -19,6 +20,7 @@ Suppressing 2 error codes: 818734398,126435714
      332567634 13: …\small… 	Please consider whether changing font sizes manually is really a good idea here
      083200854 13: …Table \ref… 	It is often advisable to use the more specialized commands \tabref,\figref, \sectref, and \REF for examples
      789722757 13: …\hline… 	Use \midrule rather than \hline in tables
+     430202399 14: … \footnote… 	Footnotes should not be preceded by a space
      525006404 14: …s---l… 	Use -- with spaces rather than ---
 
 ======================================================================

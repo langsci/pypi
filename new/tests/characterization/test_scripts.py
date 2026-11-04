@@ -5,7 +5,7 @@ import shutil
 
 import pytest
 
-from conftest import DATA
+from conftest import DATA, TARGET
 
 
 def _report(proc, workdir) -> str:
@@ -67,11 +67,18 @@ def test_autoindex(run_script, workdir, golden):
         golden(f"autoindex.{name}", (workdir / "indexed" / name).read_text(encoding="utf-8"))
 
 
+# sanity rules were fixed on purpose in new/ (dead regexes for \\footnote, section \\label, nested tabular,
+# \\textipa); these goldens come from the fixed code and do not apply to old/
+_new_rules = pytest.mark.skipif(TARGET == "old", reason="sanity rules fixed in new/")
+
+
+@_new_rules
 def test_sanitylocal(run_script, workdir, golden):
     proc = run_script("sanitylocal", ".", cwd=workdir / "sanity")
     golden("sanitylocal.out", _without_file_lists(_report(proc, workdir)))
 
 
+@_new_rules
 def test_sanitylocal_ignorecodes(run_script, workdir, golden):
     proc = run_script("sanitylocal", ".", "818734398", "126435714", cwd=workdir / "sanity")
     golden("sanitylocal_ignore.out", _without_file_lists(_report(proc, workdir)))
