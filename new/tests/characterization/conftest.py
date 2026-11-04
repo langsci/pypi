@@ -18,6 +18,7 @@ import pytest
 HERE = Path(__file__).parent
 REPO = HERE.parents[2]
 OLD = REPO / "old"
+NEW_SCRIPTS = REPO / "new" / "scripts"
 DATA = HERE / "data"
 GOLDEN = HERE / "golden"
 
@@ -25,7 +26,7 @@ GOLDEN = HERE / "golden"
 # "new": library imported from the installed package (.venv, pip install -e new/)
 TARGET = os.environ.get("LANGSCI_TARGET", "old")
 
-# script name -> path below old/
+# script name -> path below old/ (old layout) or new/scripts/ (same relative path for secondary scripts)
 OLD_SCRIPTS = {
     "normalizebib": "bibscripts/normalizebib.py",
     "doc2tex": "textools/doc2tex.py",
@@ -67,7 +68,8 @@ def run_script(workdir):
             # the installed console command, as a user would call it
             cmd = [str(Path(sys.executable).parent / name)]
         else:
-            cmd = [sys.executable, "-W", "ignore", str(OLD / OLD_SCRIPTS[name])]
+            base = NEW_SCRIPTS if TARGET == "new" else OLD
+            cmd = [sys.executable, "-W", "ignore", str(base / OLD_SCRIPTS[name])]
         proc = subprocess.run(
             [*cmd, *args],
             cwd=cwd or workdir,
