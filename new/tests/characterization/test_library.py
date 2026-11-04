@@ -120,3 +120,16 @@ def test_bibpatterns_typkeyfields(golden):
         m = re.match(bibpatterns.TYPKEYFIELDS, entry)
         out.append(list(m.groups()) if m else None)
     golden("lib_typkeyfields.json", dump(out))
+
+
+def test_record_plain_real_references(golden):
+    """Every line of a real reference list; failures are part of the recorded behavior."""
+    from conftest import DATA
+
+    out = []
+    for line in (DATA / "real/testtxt.bib").read_text(encoding="utf-8").split("\n"):
+        try:
+            out.append({"in": line, "bibstring": Record(line).bibstring})
+        except Exception as e:  # noqa: BLE001 - recording what the old code does
+            out.append({"in": line, "error": type(e).__name__})
+    golden("lib_record_plain_real.json", dump(out))

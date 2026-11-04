@@ -1,6 +1,9 @@
 """Scripts run as subprocesses in a temp copy of data/; stdout, exit code and written files are golden."""
 
 import re
+import shutil
+
+import pytest
 
 from conftest import DATA
 
@@ -64,3 +67,31 @@ def test_sanitylocal(run_script, workdir, golden):
 def test_sanitylocal_ignorecodes(run_script, workdir, golden):
     proc = run_script("sanitylocal", ".", "818734398", "126435714", cwd=workdir / "sanity")
     golden("sanitylocal_ignore.out", _report(proc, workdir))
+
+
+def test_normalizebib_real(run_script, workdir, golden):
+    proc = run_script("normalizebib", "real/test.bib")
+    golden("real_normalizebib.out", _report(proc, workdir))
+    golden("real_normalizebib.sorted.bib", (workdir / "sorted.bib").read_text(encoding="utf-8"))
+
+
+def test_deduplicate_bib_real(run_script, workdir, golden):
+    proc = run_script("deduplicate_bib", "real/test.bib")
+    golden("real_deduplicate_bib.out", _report(proc, workdir))
+
+
+def test_dezoterorize_real(run_script, workdir, golden):
+    # the script writes new_<argument>, so the argument must not contain a directory
+    proc = run_script("dezoterorize", "test.bib", cwd=workdir / "real")
+    golden("real_dezoterorize.out", _report(proc, workdir))
+    golden("real_dezoterorize.new.bib", (workdir / "real/new.bib").read_text(encoding="utf-8"))
+    golden("real_dezoterorize.new_test.bib", (workdir / "real/new_test.bib").read_text(encoding="utf-8"))
+
+
+@pytest.mark.skipif(shutil.which("w2l") is None, reason="w2l not installed")
+def test_doc2tex_real_odt(run_script, workdir, golden):
+    """odt input skips soffice; only w2l is needed."""
+    proc = run_script("doc2tex", "test.odt", cwd=workdir / "real")
+    golden("real_doc2tex.out", _report(proc, workdir))
+    for name in ("temporig.tex", "temp.tex", "chapter.tex"):
+        golden(f"real_doc2tex.{name}", (workdir / "real" / name).read_text(encoding="utf-8"))

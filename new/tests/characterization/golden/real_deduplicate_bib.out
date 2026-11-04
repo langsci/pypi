@@ -1,0 +1,315 @@
+rc=0
+--stdout--
+@@phdthesis{Barry1987Joola, 
+	address= {London},
+	author= {Barry, Abdoulaye},
+	pages= {345},
+	title= {The Joola Languages: Subgrouping and Reconstruction},
+	year= {1987}
+}
+
+@misc{BastinEtAl2002BLR3, 
+	address= {Tervuren},
+	editor= {Bastin, Yvonne and Coupez, Andr{\'e} and Mumba, Evariste and Schadeberg, Thilo C.},
+	howpublished= {Online database},
+	publisher= {Royal Museum for Central Africa},
+	title= {Bantu Lexical Reconstructions 3 / Reconstructions lexicales bantoues 3},
+	url= {https://www.africamuseum.be/en/research/discover/human_sciences/culture_society/blr},
+	year= {2002}
+}
+
+@article{RingeWarnowTaylor2002Cladistics, 
+	author= {Ringe, Don and Warnow, Tandy and Taylor, Ann},
+	doi= {10.1111/1467-968X.00091},
+	journal= {Transactions of the Philological Society},
+	number= {1},
+	pages= {59--129},
+	title= {Indo-European and Computational Cladistics},
+	volume= {100},
+	year= {2002}
+}
+
+@book{Segerer2002Bijogo, 
+	address= {Louvain},
+	author= {Segerer, Guillaume},
+	pages= {310},
+	publisher= {Peeters},
+	title= {La langue bijogo de Bubaque (Guin{\'e}e Bissau)},
+	year= {2002}
+}
+
+@article{BennettSterk1977SouthCentralNigerCongo, 
+	author= {Bennett, Patrick R. and Sterk, Jan P.},
+	journal= {Studies in African Linguistics},
+	number= {3},
+	pages= {241--273},
+	title= {South Central Niger-Congo: A Reclassification},
+	volume= {8},
+	year= {1977}
+}
+
+@book{Childs2003IntroductionAfricanLanguages, 
+	address= {Amsterdam and Philadelphia},
+	author= {Childs, G. Tucker},
+	doi= {10.1075/z.121},
+	publisher= {John Benjamins},
+	title= {An Introduction to African Languages},
+	year= {2003}
+}
+
+@article{Dalby1965MelLanguages, 
+	author= {Dalby, David},
+	journal= {African Language Studies},
+	pages= {1--17},
+	title= {The Mel Languages: A Reclassification of Southern ``West Atlantic''},
+	volume= {6},
+	year= {1965}
+}
+
+@book{DeVaan2008LatinItalic, 
+	address= {Leiden and Boston},
+	author= {de Vaan, Michiel},
+	publisher= {Brill},
+	series= {Leiden Indo-European Etymological Dictionary Series},
+	title= {Etymological Dictionary of Latin and the Other Italic Languages},
+	volume= {7},
+	year= {2008}
+}
+
+@article{Dimmendaal2008LanguageEcology, 
+	author= {Dimmendaal, Gerrit J.},
+	doi= {10.1111/j.1749-818X.2008.00085.x},
+	journal= {Language and Linguistics Compass},
+	number= {5},
+	pages= {840--858},
+	title= {Language Ecology and Linguistic Diversity on the African Continent},
+	volume= {2},
+	year= {2008}
+}
+
+@book{DeWolf1971ProtoBenueCongo, 
+	address= {The Hague and Paris},
+	author= {de Wolf, Paul P.},
+	pages= {200},
+	publisher= {Mouton},
+	series= {Janua Linguarum. Series Practica},
+	title= {The Noun-Class System of Proto-Benue-Congo},
+	volume= {167},
+	year= {1971}
+}
+
+@incollection{Sapir1971WestAtlantic, 
+	address= {The Hague and Paris},
+	author= {Sapir, J. David},
+	booktitle= {Current Trends in Linguistics, Volume 7: Linguistics in Sub-Saharan Africa},
+	editor= {Sebeok, Thomas A.},
+	pages= {45--112},
+	publisher= {Mouton},
+	title= {West Atlantic: An Inventory of the Languages, Their Noun Class Systems and Consonant Alternation},
+	year= {1971}
+}
+
+@book{Doneux1975LexiqueManjaku, 
+	address= {Dakar},
+	author= {Doneux, Jean L{\'e}once},
+	pages= {132},
+	publisher= {Centre de Linguistique Appliqu{\'e}e de Dakar},
+	series= {Les Langues Africaines au S{\'e}n{\'e}gal},
+	title= {Lexique manjaku},
+	volume= {63},
+	year= {1975}
+}
+
+@phdthesis{Doneux1991Buy, 
+	address= {Bruxelles},
+	author= {Doneux, Jean L{\'e}once},
+	title= {La place de la langue buy dans le groupe atlantique de la famille Kongo-Kordofan},
+	year= {1991}
+}
+
+@book{Greenberg1963LanguagesAfrica, 
+	address= {Bloomington},
+	author= {Greenberg, Joseph H.},
+	number= {1, Part 2},
+	publisher= {Indiana University Research Center in Anthropology, Folklore, and Linguistics},
+	series= {International Journal of American Linguistics},
+	title= {The Languages of Africa},
+	volume= {29},
+	year= {1963}
+}
+
+@incollection{Gueldemann2018HistoricalLinguisticsAfrica, 
+	address= {Berlin and Boston},
+	author= {G{\"u}ldemann, Tom},
+	booktitle= {The Languages and Linguistics of Africa},
+	doi= {10.1515/9783110421668-002},
+	editor= {G{\"u}ldemann, Tom},
+	pages= {58--444},
+	publisher= {De Gruyter Mouton},
+	series= {The World of Linguistics},
+	title= {Historical Linguistics and Genealogical Language Classification in Africa},
+	volume= {11},
+	year= {2018}
+}
+
+@phdthesis{Merrill2018AtlanticMutation, 
+	address= {Berkeley, CA},
+	author= {Merrill, John Thomas Mayfield},
+	pages= {489},
+	title= {The Historical Origin of Consonant Mutation in the Atlantic Languages},
+	url= {https://escholarship.org/uc/item/34n2t9pr},
+	year= {2018}
+}
+
+@book{Guthrie1967ComparativeBantu, 
+	address= {Farnborough},
+	author= {Guthrie, Malcolm},
+	publisher= {Gregg International},
+	title= {Comparative Bantu: An Introduction to the Comparative Linguistics and Prehistory of the Bantu Languages. Volumes 3--4: A Catalogue of Common Bantu with Commentary},
+	year= {1967}
+}
+
+@misc{HammarstromEtAl2025Glottolog52, 
+	address= {Leipzig},
+	author= {Hammarstr{\"o}m, Harald and Forkel, Robert and Haspelmath, Martin and Bank, Sebastian},
+	doi= {10.5281/zenodo.15525265},
+	howpublished= {Online database},
+	publisher= {Max Planck Institute for Evolutionary Anthropology},
+	title= {Glottolog 5.2},
+	url= {https://glottolog.org},
+	year= {2025}
+}
+
+@phdthesis{HepburnGray2020NigerCongoNounClasses, 
+	address= {Buffalo, NY},
+	author= {Hepburn-Gray, Robert},
+	title= {Niger-Congo Noun Classes: Reconstruction, Historical Implications, and Morphosyntactic Theory},
+	year= {2020}
+}
+
+@article{Klamer2019AustronesianDispersal, 
+	author= {Klamer, Marian},
+	doi= {10.1111/lnc3.12325},
+	journal= {Language and Linguistics Compass},
+	number= {4},
+	pages= {e12325},
+	title= {The Dispersal of Austronesian Languages in Island South East Asia: Current Findings and Debates},
+	volume= {13},
+	year= {2019}
+}
+
+@book{Kroonen2013ProtoGermanic, 
+	address= {Leiden and Boston},
+	author= {Kroonen, Guus},
+	publisher= {Brill},
+	series= {Leiden Indo-European Etymological Dictionary Series},
+	title= {Etymological Dictionary of Proto-Germanic},
+	volume= {11},
+	year= {2013}
+}
+
+@misc{Matisoff2015STEDT, 
+	address= {Berkeley},
+	author= {Matisoff, James A.},
+	howpublished= {Online database},
+	publisher= {University of California},
+	title= {The Sino-Tibetan Etymological Dictionary and Thesaurus},
+	url= {https://stedt.johnblowe.com/},
+	year= {2015}
+}
+
+@book{Merrill2023Cangin, 
+	address= {Leiden and Boston},
+	author= {Merrill, John T. M.},
+	publisher= {Brill},
+	series= {Brill's Studies in Historical Linguistics},
+	title= {The Cangin Languages: Phonological and Morphological Reconstruction and Diachrony},
+	volume= {21},
+	year= {2023}
+}
+
+@incollection{Nichols2001MeThee, 
+	address= {Amsterdam and Philadelphia},
+	author= {Nichols, Johanna},
+	booktitle= {Historical Linguistics 1999: Selected Papers from the 14th International Conference on Historical Linguistics, Vancouver, 9--13 August 1999},
+	editor= {Brinton, Laurel J.},
+	pages= {253--276},
+	publisher= {John Benjamins},
+	series= {Current Issues in Linguistic Theory},
+	title= {Why ``me'' and ``thee''?},
+	volume= {215},
+	year= {2001}
+}
+
+@book{Pozdniakov2022ProtoFulaSereer, 
+	address= {Berlin},
+	author= {Pozdniakov, Konstantin},
+	doi= {10.5281/zenodo.5820515},
+	publisher= {Language Science Press},
+	series= {Niger-Congo Comparative Studies},
+	title= {Proto-Fula--Sereer: Lexicon, Morphophonology, and Noun Classes},
+	volume= {3},
+	year= {2022}
+}
+
+@incollection{PozdniakovSegerer2024AtlanticClassification, 
+	address= {Oxford},
+	author= {Pozdniakov, Konstantin and Segerer, Guillaume},
+	booktitle= {The Oxford Guide to the Atlantic Languages of West Africa},
+	doi= {10.1093/oso/9780198736516.003.0002},
+	editor= {L{\"u}pke, Friederike},
+	pages= {16--47},
+	publisher= {Oxford University Press},
+	title= {A Genealogical Classification of Atlantic Languages},
+	year= {2024}
+}
+
+@article{Westermann1928Westatlantische, 
+	author= {Westermann, Diedrich H.},
+	journal= {Mitteilungen des Seminars f{\"u}r Orientalische Sprachen},
+	number= {3},
+	pages= {63--86},
+	title= {Die westatlantische Gruppe der Sudansprachen},
+	volume= {31},
+	year= {1928}
+}
+
+@book{Williamson1973BenueCongoWordlist, 
+	address= {Ibadan},
+	editor= {Williamson, Kay},
+	publisher= {West African Linguistic Society},
+	title= {Benue-Congo Comparative Wordlist},
+	volume= {2},
+	year= {1973}
+}
+
+@incollection{Williamson1989NigerCongoOverview, 
+	address= {Lanham, MD},
+	author= {Williamson, Kay},
+	booktitle= {The Niger-Congo Languages: A Classification and Description of Africa's Largest Language Family},
+	editor= {Bendor-Samuel, John},
+	pages= {3--45},
+	publisher= {University Press of America},
+	title= {Niger-Congo Overview},
+	year= {1989}
+}
+
+@incollection{Wilson1989Atlantic, 
+	address= {Lanham, MD},
+	author= {Wilson, William A. A.},
+	booktitle= {The Niger-Congo Languages: A Classification and Description of Africa's Largest Language Family},
+	editor= {Bendor-Samuel, John},
+	pages= {81--104},
+	publisher= {University Press of America},
+	title= {Atlantic},
+	year= {1989}
+}
+
+@misc{Wilson1990Bijago, 
+	author= {Wilson, William Andr{\'e} Auquier},
+	howpublished= {Manuscript},
+	pages= {42},
+	title= {An Outline of the Bijag{\'o} Language},
+	year= {1990}
+}
+

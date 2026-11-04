@@ -28,6 +28,7 @@ TARGET = os.environ.get("LANGSCI_TARGET", "old")
 # script name -> path below old/
 OLD_SCRIPTS = {
     "normalizebib": "bibscripts/normalizebib.py",
+    "doc2tex": "textools/doc2tex.py",
     "dezoterorize": "bibscripts/dezoterorize.py",
     "deduplicate_bib": "bibscripts/deduplicate_bib.py",
     "fixindex": "textools/fixindex.py",
