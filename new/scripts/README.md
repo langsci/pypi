@@ -4,6 +4,9 @@ Plain scripts; they import the installed `langsci` package (`pip install -e new/
 work on files in the current directory. The central tasks are installed commands
 instead: `doc2tex` and `normalizebib` (see `src/langsci/cli/`).
 
+`textools/sanitylocal.py` needs Pillow and `textools/sanitygit.py` needs GitPython:
+`pip install -e "new/[sanity,git]"`.
+
 | Script | Purpose |
 | --- | --- |
 | `bibscripts/deduplicate_bib.py FILE.bib` | Print a bib file with duplicate records (same author, year, similar title) merged |
