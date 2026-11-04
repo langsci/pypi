@@ -7,7 +7,8 @@ Read this first in a new session. Then `notes/findings.md` (status, findings F1-
 State at the end of the last session (see `git log` for HEAD): working tree clean except the untracked
 `old/langsci/catalog/`, `old/langsci/imtvault/`, `old/langsci_tests.py`, `old/wrapperscripts/`
 (deliberately not committed: `old/wrapperscripts` is still 589 MB of data, 3,474 files, after the user deleted
-part of the ProQuest xml files; 579 MB of it is `imports/`).
+part of the ProQuest xml files; 579 MB of it is `imports/inel/`, which the user said to **ignore**: INEL corpus data
+(csv, exs, exb, xml), not part of the refactoring).
 
 ## 1. Task and rules
 
@@ -108,13 +109,14 @@ Known problems in the unmigrated code:
 - `old/wrapperscripts/bibscripts/*` are identical to `old/bibscripts/*` (already migrated).
 
 `old/wrapperscripts/` (not yet looked at in detail): 18 Python scripts, 3,164 lines, plus data
-(`imports/`: 1,871 csv, 267 exs, 266 xml, 266 exb = 579 MB; `exports/`: 632 ProQuest xml left of 1,538, 7 xlsx/xslx;
-`catalog.csv`). Re-count before relying on these numbers: the user is deleting data files. Groups and their needs:
+(`imports/inel/`: 1,871 csv, 267 exs, 266 xml, 266 exb = 579 MB, **ignore** (user decision); `exports/`: 632 ProQuest
+xml left of 1,538, 7 xlsx/xslx; `catalog.csv`). Re-count before relying on these numbers: the user is deleting data
+files. Groups and their needs:
 
 | Directory | Scripts | Imports / extra dependencies |
 |---|---|---|
 | `exports/` | `generate_catalog`, `generate_ebsco`, `generate_ku`, `generate_proquest` (792 lines), `generate_scopus`, `ku_csv` | `catalog.*`; openpyxl, xlrd, xlsxwriter, requests, yaml |
-| `imports/` | `extract_degruyter` (519) | pymupdf / fitz |
+| `imports/` | `extract_degruyter` (519); the sibling directory `inel/` is data and out of scope | pymupdf / fitz |
 | `omptools/` | `getforthcoming`, `proofreadingqueue`, `refubium`, `wikicite` | `catalog.langscipressorg_webcrawler`; bs4, requests |
 | `proofreadingtools/` | `assignproofreaders`, `proofreadingdensity`, `proofreading_email` | `catalog.*`; matplotlib, numpy, pypdf, requests |
 | `zenodotools/` | `registerzenodo` | `services.zenodo` |
@@ -125,7 +127,7 @@ Proposed steps (same method as for the LATEX part; each step one commit):
 
 1. Write the inventory the workflow asks for (`notes/inventory.txt`, step 2 of `instructions/05_workflow.txt`)
    only as far as it is new: the table above is the result for the package; script-level details are open.
-2. Add `.gitignore` entries for the data in `old/wrapperscripts` (or the whole directory) before any `git add`.
+2. Add `.gitignore` entries for the data in `old/wrapperscripts` (at least `imports/inel/`, `exports/proquest/`, `*.xlsx`) before any `git add`.
 3. Copy `catalog`, `services` into `new/src/langsci/`, absolute imports, raw-string fixes (AST-proven identical),
    replace the `zenodo` star import, add extras in `new/pyproject.toml` (for example `press` = bs4, requests,
    lxml, langdetect, sqlalchemy, pyyaml) and note them in the user guide.
