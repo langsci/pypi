@@ -59,7 +59,7 @@ sample data took 0.2 s instead of a few seconds; the plots are the slow part (ab
 - The month of the rankings was the current calendar month (for which nothing exists yet); now the latest month with figures. The "last 12 months" are calendar months, not the last 12 months in which the book has a figure.
 - Plots: the colour and marker of a book no longer change from run to run (the old script used the randomised `hash()`); the plots of all books use the months of all books, not of book 16;
   a later edition gets a copy of the first edition's plot only if that exists; books are not drawn twice.
-- Not changed, on purpose: OAPEN rows with the same book and month replace each other instead of adding up (this may be a mistake; it cannot be seen without a case); the figure taken from the Zenodo page
+- Not changed, on purpose: OAPEN rows with the same book and month **replace** each other, they do not add up (confirmed by the maintainer); the figure taken from the Zenodo page
   is the *unique downloads of all versions*.
 
 `titlemapping.py` of the old directory was an input file: its data are now `titles.csv`, `title_aliases.csv` and `second_editions.csv` (`langsci/catalog/data/`; the tiers are dropped);

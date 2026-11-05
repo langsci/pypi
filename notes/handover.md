@@ -190,7 +190,12 @@ Not done, and why:
 - `langsci.downloads` + `new/scripts/statstools/downloadstats.py` (monthly, local computer; manual `new/docs/downloadstats.md`; finding F60). Tests `tests/test_downloads.py`.
 - `old/titlemapping.py` is an input file: converted to CSV (`catalog/data/titles.csv`, `title_aliases.csv`, `second_editions.csv`); `langsci.catalog.titlemapping` loads it. Sample data are in `old/` (`downloads.db`, `statistics-2026*.csv`, `OAPEN_*.csv`, `monthly_requests_per_title.csv`, `langscidownloads_*.csv`): not copied into the repository (20 MB database).
 - `zenodostats.py` stays on the server (F59); the HPSG² (478) / HPSG (259) shared DOI rule is data (`downloads/data/zenodo_shared_records.csv`).
-- Open: the unmatched title `语言学奥林匹克竞赛` (a Chinese edition of the Linguistics Olympiad?) needs an alias; whether OAPEN rows of one title/month should add up instead of replace.
+- Decided by the user: OAPEN rows of one book and month replace each other (do not add up); `语言学奥林匹克竞赛` is book 598 (alias added); 372 is "A grammar of Ulwa (Papua New Guinea)" (the parentheses belong to the title). Open: how `generate_catalog` and `titlemapping` are integrated (see 5.7).
+
+### 5.7 generate_catalog and titlemapping (analysis, 2026-11-05; not implemented)
+
+- Gaps now: `books.csv` has IDs 77, 297, 401, 513 that have no row in `titles.csv`; `books.csv` `superseded_by` and `second_editions.csv` agree except 109 -> 513 (only in `books.csv`) and 295 -> 549 (only in `second_editions.csv`); `titles.csv` marks 7 books "Superseded:" while `books.csv` knows 18.
+- Idea: the catalog (`generate_catalog` -> `catalog.csv`: ID, title, superseded, ...) is the authority for which books exist and their current titles; `titles.csv` is the history (an ID may have several rows, the last is the current title; all are found by `title_to_ID`) and `title_aliases.csv` the spellings of reports; the edition groups come from `books.csv` `superseded_by`.
 
 ## 6. Working style that the user expects
 
