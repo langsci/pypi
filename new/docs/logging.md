@@ -1,7 +1,7 @@
 # Logging and reporting strategy for the web services
 
-Status: **implemented** (event log, report, logrotate example, cron lines); the retention periods and the recipient of the reports are
-proposals for the LangSci office to confirm.
+Status: **implemented** (event log, report, logrotate example, cron lines). Decided by the LangSci office: reports to `info@langsci-press.org`, no uptime
+monitor, the retention periods below.
 
 ## What the logs are for
 
@@ -61,7 +61,7 @@ The summary shows requests per page and status, worker outcomes per task with me
 refusals, form submissions per day and the problems (crashes, time-outs) with their references. Cron lines (`new/deploy/cron/langsci-web`):
 
 ```
-MAILTO=office@example.org
+MAILTO=info@langsci-press.org
 0 7 * * *  langsciweb  /opt/langsci-web/venv/bin/python -m langsci.web.report /var/lib/langsci-web/logs/events.jsonl --since 1d --alerts-only
 0 7 * * 1  langsciweb  /opt/langsci-web/venv/bin/python -m langsci.web.report /var/lib/langsci-web/logs/events.jsonl --since 7d
 ```
@@ -96,12 +96,7 @@ Expected load is about a dozen requests a day, so the aim is *noticing breakage*
 | 4 | Apache `mod_status` or logwatch on `error.log` | low | worker/Apache problems the application cannot see | more mail to read |
 | 5 | Prometheus/Grafana, Sentry, ELK | high | dashboards, stack traces | far more than a dozen hits a day justify; the JSON event lines can feed them later |
 
-**Proposal: 1 + 2 + 3.** The first two are implemented; 3 is one cron line once somebody chooses the recipient (and either an external ping service or a
-second machine that polls `/health`). Keep the event log long (52 weeks, no personal data) and the Apache access log short (14 days, has addresses).
-Also worth deciding: whether the weekly numbers (uploads per tool) should be shared with the press team, since the event log has no personal data and can be quoted.
-
-## Decisions for the office
-
-1. Retention: 14 days for the Apache access log is a proposal (data-protection default); the event log may be kept as long as you want statistics.
-2. Who receives the cron mails (`MAILTO`).
-3. Option 3 (an external ping or a polling machine) or only mails from the server itself.
+**Decided (2026-11-05): options 1 + 2.** Option 3 is not wanted. Mails go to `info@langsci-press.org` for the time being (`MAILTO` in the cron file).
+Retention as proposed: event log 52 weeks (no personal data), Apache access log 14 days (has addresses), Apache error log 30 days, job directories 24 h,
+repository checkouts six months. The weekly numbers (uploads per tool) may be shared with the press team: the event log has no personal data.
+Known blind spot of this choice: if Apache or the whole machine is down, no mail is sent; users will notice before the logs do.

@@ -182,7 +182,7 @@ Not done, and why:
   and the canonical/stale verdict: `notes/webapp_review.md`; findings F52-F55.
 - Verified with a private Apache 2.4.69 + mod_wsgi 5.0.2 (`apt-get download libapache2-mod-wsgi-py3`, `dpkg -x`, no root needed). The system-wide install (a2enmod, user, cron, logrotate) is untested.
 - Placeholders `/eaf2cldf`, `/flex2cldf` (501): the CLDF code will come from the package `eldpy`, to be reviewed. Pandoc may replace soffice/w2l (task function `doc2tex` in `worker.py` is the only place).
-- Open: F55 (skeleton class vs TeX Live 2026), retention periods and mail recipient (`logging.md`), sandbox adoption in production, authentication/rate limiting (Apache).
+- Decided: logging/monitoring (`logging.md`): mails to info@langsci-press.org, no uptime monitor, retention as proposed. Open: F55 (skeleton class vs TeX Live 2026), sandbox adoption in production, authentication/rate limiting (Apache).
 
 ## 6. Working style that the user expects
 

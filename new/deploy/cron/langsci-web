@@ -1,5 +1,5 @@
 # /etc/cron.d/langsci-web -- maintenance and reports of the LangSci web services (strategy: new/docs/logging.md)
-MAILTO=office@example.org
+MAILTO=info@langsci-press.org
 # delete expired jobs and repository caches
 17 * * * *  langsciweb  LANGSCI_WEB_CONFIG=/etc/langsci-web/langsci_web.cfg /opt/langsci-web/venv/bin/python -m langsci.web.cleanup
 # crashes and time-outs of the last day: mail only if there are any
