@@ -142,10 +142,10 @@ def test_get_soup_reports_missing_book(monkeypatch):
 # --- title mapping ---------------------------------------------------------------------------
 
 
-def test_title_to_id_strips_and_reports_unknown_titles(capsys):
+def test_title_to_id_strips_surrounding_and_doubled_blanks_and_gives_minus_one_for_unknown_titles():
     assert titlemapping.title_to_ID("  Language change for the worse ") == 292
+    assert titlemapping.title_to_ID("Grammatical  theory, 2nd revised edition") == 195
     assert titlemapping.title_to_ID("There is no such book") == -1
-    assert "not found" in capsys.readouterr().out
 
 
 def test_title_aliases_point_to_listed_books():

@@ -183,6 +183,14 @@ Not done, and why:
 - Verified with a private Apache 2.4.69 + mod_wsgi 5.0.2 (`apt-get download libapache2-mod-wsgi-py3`, `dpkg -x`, no root needed). The system-wide install (a2enmod, user, cron, logrotate) is untested.
 - Placeholders `/eaf2cldf`, `/flex2cldf` (501): the CLDF code will come from the package `eldpy`, to be reviewed. Pandoc may replace soffice/w2l (task function `doc2tex` in `worker.py` is the only place).
 - Decided: logging/monitoring (`logging.md`): mails to info@langsci-press.org, no uptime monitor, retention as proposed; **no authentication and no rate limiting** (open service, not a target). Open: F55 (skeleton class vs TeX Live 2026), sandbox adoption in production.
+- **Future: the web service will require the package `eldpy`** (to be reviewed and converted, as for CLDF): then a dependency of the `webapp` extra in `pyproject.toml`, and the converted code goes into `langsci`'s own layering (`tests/test_layering.py`) or stays an external dependency, to be decided with the user.
+
+### 5.6 Download statistics (state after 2026-11-05)
+
+- `langsci.downloads` + `new/scripts/statstools/downloadstats.py` (monthly, local computer; manual `new/docs/downloadstats.md`; finding F60). Tests `tests/test_downloads.py`.
+- `old/titlemapping.py` is an input file: converted to CSV (`catalog/data/titles.csv`, `title_aliases.csv`, `second_editions.csv`); `langsci.catalog.titlemapping` loads it. Sample data are in `old/` (`downloads.db`, `statistics-2026*.csv`, `OAPEN_*.csv`, `monthly_requests_per_title.csv`, `langscidownloads_*.csv`): not copied into the repository (20 MB database).
+- `zenodostats.py` stays on the server (F59); the HPSG² (478) / HPSG (259) shared DOI rule is data (`downloads/data/zenodo_shared_records.csv`).
+- Open: the unmatched title `语言学奥林匹克竞赛` (a Chinese edition of the Linguistics Olympiad?) needs an alias; whether OAPEN rows of one title/month should add up instead of replace.
 
 ## 6. Working style that the user expects
 

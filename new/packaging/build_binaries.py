@@ -131,6 +131,7 @@ DESCRIPTIONS = {
     "deduplicate_bib": "prints a bib file with duplicate records merged (FILE.bib)",
     "dezoterorize": "turns Zotero keys into LangSci keys (FILE.bib)",
     "doc2tex": "converts odt/docx/doc to LaTeX (FILE); needs w2l, and soffice for docx/doc",
+    "downloadstats": "adds up the download reports (OMP, OAPEN, Zenodo, history) and writes plots and tables (--dir DIR)",
     "extractgll": "extracts interlinear glossed examples from the tex files of the books into JSON",
     "fixindex": "fixes the sorting of the XeLaTeX index files main.adx/.ldx/.sdx in place",
     "generate_catalog": "tab-separated catalog table of the books (--chapters adds chapter rows)",

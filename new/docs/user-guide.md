@@ -29,6 +29,7 @@ python -m venv .venv
 | `web` | requests, beautifulsoup4: `langsci.catalog`, `langsci.services`, `langsci.imtvault`, and most press scripts |
 | `wikidata` | wptools: `langsci.imtvault.wikidatagraph` |
 | `exports`, `proofreading`, `bod` | extra packages of single press scripts, see `new/scripts/README.md` |
+| `stats` | matplotlib: the plots of `downloadstats` (`langsci.downloads`), see `new/docs/downloadstats.md` |
 | `webapp` | Flask, Pillow: the web services `langsci.web` (doc2tex, txt2bib, normalizebib, guideline checks) behind Apache + mod_wsgi; see `new/docs/webapp.md`, logging `new/docs/logging.md` |
 | `test` | pytest and the above, to run the tests |
 

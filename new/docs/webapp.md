@@ -100,4 +100,4 @@ the placeholders, the real conversion of an odt (needs `w2l`), the bubblewrap sa
 - **pandoc** might replace `soffice` and `w2l` for the document conversion. Only the task function `doc2tex` in `worker.py` (and `UPLOAD_SUFFIXES`, `validate_odt`)
   would change: the worker interface is `request.json` -> `result.json`, so a different converter does not touch the views, the sandbox or the limits.
   Pandoc reads `docx` as well as `odt`; `docx` uploads would then need their own structure check (zip with `[Content_Types].xml`) next to `validate_odt`.
-- **CLDF** (`eaf2cldf`, `flex2cldf`) will come from the package `eldpy` (to be reviewed): add it as an optional extra, import it inside the task function in `worker.py`, never in `views.py`.
+- **CLDF** (`eaf2cldf`, `flex2cldf`) will come from the package `eldpy` (to be reviewed and converted). **The web service will eventually require `eldpy`**: it then becomes a normal dependency of the `webapp` extra (not an optional one), the installer needs no further step (`pip` installs it), and the code that uses it is imported inside the task function in `worker.py`, never in `views.py`.
