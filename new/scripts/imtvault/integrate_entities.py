@@ -1,8 +1,20 @@
-import json
-import glob
-import pprint
+"""Add the Wikidata entities and their ancestors to the example JSON, and the fields the Lucene store links on.
 
-basefiles = glob.glob("langscijson/*json")
+usage: python integrate_entities.py
+
+Reads `langscijson/*.json` (output of `python -m langsci.imtvault.extractgll`) and, for each, the file with the same name
+in `closurejson/`: a JSON object `{example ID: {"entities": {wikidata ID: label}, "parententities": {wikidata ID: label}}}`.
+Writes `fulljson/<name>.json`. Per example it replaces `entities` and `parententities` by lists of `{"wdid", "label"}`
+and adds `book_URL`, `language` (Glottolog URL or null) and `label` (the source words); the result passes
+`langsci.imtvault.schema.validate_integrated`. Examples without an entry in the closure file are left out (with a message).
+With `ld = True` the JSON-LD (LIGT) keys are added as well.
+"""
+
+import glob
+import json
+import os
+
+from langsci.catalog.books import metalanguage
 
 ld = False
 
@@ -22,13 +34,26 @@ if ld:
         "category": "http://purl.org/dc/terms/hasPart",
     }
 
+# glottocode of the metalanguage of a book (`book_metalanguage`) -> language tag of the glosses
+IMT_LANGUAGE_TAGS = {
+    metalanguage(iso).glottocode: tag
+    for iso, tag in {
+        "eng": "en-x-lgr",
+        "fra": "fr-x-lgr",
+        "spa": "es-x-lgr",
+        "por": "pt-x-lgr",
+        "deu": "de-x-lgr",
+        "cmn": "zh-x-lgr",
+    }.items()
+}
+
 
 def process_entities(d):
     l = [{"wdid": key, "label": d[key]} for key in d]
     return l
 
 
-def ld_words(srcwords, imtwords, ex_ID, lg, imtlg):
+def ld_words(srcwords, imtwords, ID, lg, imtlg):
     result = []
     assert len(srcwords) == len(imtwords)
     length = len(srcwords)
@@ -46,41 +71,21 @@ def ld_words(srcwords, imtwords, ex_ID, lg, imtlg):
     return result
 
 
-for filename in basefiles:
-    closurefilename = filename.replace("langscijson", "closurejson")
-    outfilename = filename.replace("langscijson", "fulljson")
-    with open(filename) as base:
-        based = json.loads(base.read())
-    try:
-        with open(closurefilename) as closure:
-            closured = json.loads(closure.read())
-    except FileNotFoundError:
-        print(f"{closurefilename} not found")
-        continue
+def integrate(examples, closured, name=""):
+    """The examples (list of dicts) with entities from `closured`; the dicts are changed in place."""
     outd = {}
-    for ex in based:
-        imtlg = "en-x-lgr"
-        if ex["book_metalanguage"] == "fra":
-            imtlg = "fr-x-lgr"
-        if ex["book_metalanguage"] == "spa":
-            imtlg = "es-x-lgr"
-        if ex["book_metalanguage"] == "por":
-            imtlg = "pt-x-lgr"
-        if ex["book_metalanguage"] == "deu":
-            imtlg = "de-x-lgr"
-        if ex["book_metalanguage"] == "cmn":
-            imtlg = "zh-x-lgr"
+    for ex in examples:
+        imtlg = IMT_LANGUAGE_TAGS.get(ex["book_metalanguage"], "en-x-lgr")
         ID = ex["ID"]
-        # print(filename, closurefilename, ID)
         try:
             ex["entities"] = process_entities(closured[ID]["entities"])
             ex["parententities"] = process_entities(
                 closured[ID].get("parententities", {})
             )
         except KeyError:
-            print(f"Example {ID} not found in {closurefilename}")
+            print(f"Example {ID} not found in {name}")
             continue
-        ex["book_URL"] = f"https://langsci-press.org/catalog/book/{ex['book_ID']}"
+        ex["book_URL"] = f"https://langsci-press.org/catalog/book/{ex['doc_ID']}"
         ex["language"] = None
         if ex.get("language_glottocode", "und") != "und":
             ex[
@@ -108,14 +113,31 @@ for filename in basefiles:
                     ex["srcwordsbare"],
                     ex["imtwordsbare"],
                     ex["ID"],
-                    ex["language_glottocode"],
+                    ex.get("language_glottocode"),
                     imtlg,
                 ),
             }
-        outd[ex["ID"]] = ex
-    with open(outfilename, "w") as out:
-        out.write(
-            json.dumps(
-                [outd[k] for k in outd], indent=4, sort_keys=True, ensure_ascii=False
-            )
-        )
+        outd[ID] = ex
+    return list(outd.values())
+
+
+def main():
+    os.makedirs("fulljson", exist_ok=True)
+    for filename in glob.glob("langscijson/*json"):
+        closurefilename = filename.replace("langscijson", "closurejson")
+        outfilename = filename.replace("langscijson", "fulljson")
+        with open(filename, encoding="utf-8") as base:
+            based = json.load(base)
+        try:
+            with open(closurefilename, encoding="utf-8") as closure:
+                closured = json.load(closure)
+        except FileNotFoundError:
+            print(f"{closurefilename} not found")
+            continue
+        result = integrate(based, closured, closurefilename)
+        with open(outfilename, "w", encoding="utf-8") as out:
+            out.write(json.dumps(result, indent=4, sort_keys=True, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

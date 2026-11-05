@@ -12,22 +12,28 @@ dependencies = []
 [project.scripts]
 doc2tex = "langsci.cli.doc2tex:main"
 normalizebib = "langsci.cli.normalizebib:main"
+extractgll = "langsci.imtvault.extractgll:main"
+wikidatagraph = "langsci.imtvault.wikidatagraph:main"
+transitiveclosure = "langsci.imtvault.transitiveclosure:main"
 
 [project.optional-dependencies]
 sanity = ["Pillow"]
 git = ["GitPython"]
 web = ["requests", "beautifulsoup4"]
 wikidata = ["requests", "wptools"]
-exports = ["requests", "beautifulsoup4", "xlrd", "xlsxwriter"]
+exports = ["requests", "beautifulsoup4", "openpyxl"]
 proofreading = ["requests", "beautifulsoup4", "pypdf", "numpy", "matplotlib"]
 bod = ["requests", "beautifulsoup4", "pyyaml", "PyPDF2<3"]
-test = ["pytest", "Pillow", "GitPython", "requests", "beautifulsoup4"]
+test = ["pytest", "Pillow", "GitPython", "requests", "beautifulsoup4", "openpyxl"]
+# everything the scripts need; for building the binaries (new/packaging/build_binaries.py)
+all = ["Pillow", "GitPython", "requests", "beautifulsoup4", "wptools", "openpyxl", "pypdf", "numpy", "matplotlib", "pyyaml", "PyPDF2<3"]
+build = ["pyinstaller"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-"langsci.catalog" = ["data/*.toml"]
+"langsci.catalog" = ["data/*.csv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

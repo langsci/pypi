@@ -17,8 +17,8 @@ instead: `doc2tex` and `normalizebib` (see `src/langsci/cli/`).
 | `textools/sanitygit.py URL [TOKEN]` | Clone/pull a GitHub or Overleaf repository and run the sanity checks (needs network, GitPython) |
 
 Press scripts (they use `langsci.catalog` and `langsci.services`, i.e. the `web` extra: `pip install -e "new/[web]"`).
-The crawler parses langsci-press.org, which currently renders incorrectly: the scripts then print
-`could not retrieve citeinfo` or fail. Network is needed for all of them.
+The crawler reads langsci-press.org; its HTML is unstable (the "Cite as" block is to return), so these scripts depend on
+the site's current layout and are not tested live. Network is needed for all of them.
 
 | Script | Purpose | Extra |
 | --- | --- | --- |
@@ -26,22 +26,35 @@ The crawler parses langsci-press.org, which currently renders incorrectly: the s
 | `omptools/proofreadingqueue.py ID...` | Print the HTML list item of each book for the proofreading page | `web` |
 | `omptools/refubium.py ID...` | Print title, series, creators, DOI and URL of each book (Refubium deposit) | `web` |
 | `omptools/wikicite.py ID` | Print a Wikipedia `{{Cite book}}` reference for a book | `web` |
-| `exports/generate_catalog.py [--chapters]` | Tab-separated catalog of all books, written to `catalog.csv` (`catalog_chapters.csv` with `--chapters`) | `web` |
-| `exports/generate_ebsco.py` | Fill `ebsco_langsci.xlsx` from the template `EBSCO_MDSS_v19.2_Master.xlsx` (reads both from the current directory; fetches pdfs) | `exports` |
-| `exports/ku_csv.py` | KU catalog as csv | `web` |
+| `exports/generate_catalog.py` | see "Distributor exports" below | |
 | `proofreadingtools/assignproofreaders.py GITHUBID AUTHOR` | Template e-mails for community proofreaders from `chapternames` and `assignments` | none |
 | `proofreadingtools/proofreadingdensity.py ID` | PaperHive comments per page of a book: `ID.tsv` and a plot | `proofreading` |
 | `proofreadingtools/proofreading_email.py` | Print the e-mail asking proofreaders to take chapters, built from the catalog entry, `localmetadata.tex`, `main.pdf` and `main.toc` | `proofreading` |
 | `zenodotools/registerzenodo.py [OFFSET [COMMUNITIES]]` | Register a book and its chapters with Zenodo. Reads the token from `zenodo.token` in the current directory (never commit it) | `web` |
 | `bodtools/bodxml2.py ID [EDITION]` | Book-on-demand ordering files: `bod/<ISBN>_MasteringOrder.xml` and a zip per softcover/hardcover (needs `Bookblock.pdf`, cover pdfs, optional `colorpages`) | `bod` |
 | `paperhivetools/analyzepaperhive.py` | PaperHive comment statistics for book IDs 16-349; writes `paperhive.json` | `web` |
-| `imtvault/integrate_entities.py` | Merge `langscijson/*.json` with `closurejson/*.json` into `fulljson/*.json` (see F30 in `notes/findings.md`) | none |
+| `imtvault/integrate_entities.py` | Merge `langscijson/*.json` with `closurejson/*.json` into `fulljson/*.json` (entities, `book_URL`, `language`, `label`); the result passes `langsci.imtvault.schema.validate_integrated` | none |
 
-Not migrated (maintainer's priorities, 2026-11-05): the ONIX generators (`generate_proquest`, `generate_scopus`,
-`onixtemplates`), `omp2yaml` (stays in `old/`), `imports/` (degruyter, OUP, CUP, INEL), and
-`exports/generate_ku.py`, which imports `get_download_url`, a function that no longer exists
-(F39). The library modules `langsci.imtvault.{wikidatagraph,transitiveclosure,extractgll}` run with
-`python -m langsci.imtvault.<name>`.
+Distributor exports (EBSCO, KU, ProQuest, Scopus, VLB, catalog table), built from one `BookRecord` per book; they replace
+the old `generate_*` scripts and `ku_csv.py`. All take book IDs and `--source crawler` (default, langsci-press.org),
+`--source toy FILE` or `--source csv FILE` (a catalog CSV, see the user guide):
+
+| Script | Purpose | Extra |
+| --- | --- | --- |
+| `exports/generate_ebsco.py` | EBSCO eBooks template filled from the book data (`--template`) | `exports` |
+| `exports/generate_ku.py` | KU xlsx (default) or csv (`--format csv`) | `exports` |
+| `exports/generate_proquest.py` | ONIX 3.0 (default) or 2.1 per book (`--onix 2.1`) for ProQuest | `exports` |
+| `exports/generate_scopus.py` | ONIX 3.0 per book for Scopus | `exports` |
+| `exports/generate_vlb.py` | ONIX (short tags) per book for the VLB, written to `vlb_onix/` | `exports` |
+| `exports/generate_catalog.py [--chapters]` | Tab-separated catalog table; `--chapters` adds chapter rows | `exports` |
+
+Not migrated: `omp2yaml` (stays in `old/`), `onixtemplates` (replaced by `langsci.catalog.export.onix`) and `imports/`
+(degruyter, OUP, CUP, INEL; low priority). The library modules `langsci.imtvault.{wikidatagraph,transitiveclosure,extractgll}`
+run with `python -m langsci.imtvault.<name>`.
 
 `LaTexAccents.py` (third-party, by Hayk Aleksanyan, unmodified) is no longer a script: it moved to
 `src/langsci/_vendor/LaTexAccents.py` and is used by `langsci.imtvault`.
+
+**Binaries**: one single-file Linux binary per command and per script (named like the script, without `.py`):
+`python new/packaging/build_binaries.py --list | --outdir dist/bin | --smoke` (needs `pip install -e "new/[all,build]"`),
+see `notes/binaries_strategy.md`.
