@@ -55,8 +55,8 @@ Legend: **fixed** = changed in `new/` and covered by tests; **kept** = behaviour
 | F26 | `langscipressorg_webcrawler.get_wiki_citation` used undefined names (`citeinfo`, `book_ID`, ...): always `NameError`. `wrapperscripts/omptools/wikicite.py` has the working version inline. | removed in `new/`. |
 | F27 | `get_ISBN_digital/softcover/hardcover(soup, drophyphens=...)` ignore the argument (always `True`). | open, kept. |
 | F28 | `titlemapping`: the titles "Einführung in die grammatische Beschreibung des Deutschen" and "Analyzing meaning" belong to two IDs each; `title_to_ID` returns the last one. IDs 157, 195, 255 are listed under several categories of `booklist`. | open, data question. |
-| F29 | `catalogmetadata.ONE_LANGUAGE_BOOKS[483]` has an empty ISO code and the name `'Celtic '`. `imtvaultconstants.ONE_LANGUAGE_BOOKS` (23 entries) and `SUPERSEDED` (7 IDs) are stale second copies of the data in `catalogmetadata` (61 entries; 18 IDs); entries in both agree. | open: `imtvault` should import the `catalog` tables once the maintainer confirms. |
-| F30 | `imtvault.extractgll` cannot run: `gll(..., parent_entities=True)` is not a parameter (`extract_parent_entities`), `thisgll.book_ID` does not exist (`gll` sets `doc_ID`), the language *name* from `\ili{}` is passed as `glottocode`, the abbreviations read from `abbreviations.tex` are never passed on, after a `UnicodeDecodeError` the previous file's text is used. `integrate_entities.py` expects `book_ID` in the JSON. The JSON specification for the Lucene import is not in the repository. | **open, blocked**: needs the specification of the JSON. |
+| F29 | `catalogmetadata.ONE_LANGUAGE_BOOKS[483]` had an empty ISO code and the name `'Celtic '`. `imtvaultconstants` had stale copies of `ONE_LANGUAGE_BOOKS` (23 entries; 287 was a typo for 297), `SUPERSEDED` (7 IDs) and the metalanguage lists. | fixed: one place, `catalog/data/books.csv` (`langsci.catalog.books`); 483 has no ISO code (family level glottocode). |
+| F30 | `imtvault.extractgll` could not run: wrong kwarg `parent_entities`, `thisgll.book_ID` did not exist (`gll` sets `doc_ID`), the language *name* from `\ili{}` was passed as `glottocode`, the abbreviations from `abbreviations.tex` were never passed on, after a `UnicodeDecodeError` the previous file's text was used; `gll` lacked `ancestors`, `coords`, `countries`, `macroareas`, `rightsholder`. | fixed against the user's sample `tests/data/imtvault/cldfexampleslangsci98.json` (`imtvault/schema.py`, golden round trip over all 196 examples); `rightsholder` comes from `rightsholders.csv`. Remainder: F42. |
 | F31 | `named_entities.get_title` called `wptools` which was never imported; the bare `except` hid the `NameError`, so an uncached ID always got the label `None` (and the `None` was cached). `get_parent_entities`: `parent not in entities` compares an ID with a list of dicts, so it is always true; the default exclusion list is `misextractions`. | kept (explicit, documented in the code); open. |
 | F32 | `wikidatagraph` imported `nonsense` from `philosophicalnonsense.py`, a name that file does not define (`excludelist`): `ImportError`. | fixed: uses `wikidata_exclude.excludelist`; `philosophicalnonsense.py` (byte-identical copy) is not migrated. |
 | F33 | `wikidata_ids` has 7,069 entries but 2,949 distinct IDs; `misextractions` 1,897 / 1,553; `wikidata_exclude` 1,518 / 1,500. The crawl does not skip an ID that was already crawled earlier in the same initial list. | open (duplicate network requests). |
@@ -65,8 +65,16 @@ Legend: **fixed** = changed in `new/` and covered by tests; **kept** = behaviour
 | F36 | `interlinear.striptex`: `re.sub(r"\footnote{...}")` read `\f` as form feed; footnotes were never removed. | fixed (same class as F15). |
 | F37 | `omp2yaml.py` opens a MySQL connection with user and password at import time. | stays in `old/` (maintainer); never copy the credentials into `new/`. |
 | F38 | `LaTexAccents.py` (third-party, unmodified) has invalid escape sequences (`SyntaxWarning`; a `SyntaxError` in a future Python); it has no licence header. | open; the file now lives in `langsci/_vendor/`. |
-| F39 | `exports/generate_ku.py` imports `get_download_url` from the crawler; no such function exists. `exports/ku_csv.py` imported from `langsci.langscipressorg_webcrawler` (missing `catalog.`). | `generate_ku.py` not migrated (blocked: what `get_download_url` returned is unknown); `ku_csv.py` import fixed. |
-| F40 | `Record("Bailey, Guy & Ross, Garry. 1988. ...")`: for plain-text references with two authors the second author is put into the key twice (`BaileyRossRoss1988`, with `BaileyRoss1988` in `ids`). `Record.__init__` already appends the second creator, then `conform()` -> `adaptkey()` appends it again. Same in the old code; the old `langsci_tests.py` (written before `adaptkey`) fails on it. Affects `doc2tex` and the web application. | **open**; fixing changes keys in the output. The 6 cases are an `expectedFailure` test in `tests/test_legacy_langsci_tests.py`. |
+| F39 | `exports/generate_ku.py` imports `get_download_url` from the crawler; no such function exists. `exports/ku_csv.py` imported from `langsci.langscipressorg_webcrawler` (missing `catalog.`). | fixed: `generate_ku.py` is rewritten on `BookRecord` (the column holds the open-access PDF URL, see F47); `ku_csv.py` is replaced by `generate_ku.py --format csv`. |
+| F40 | `Record("Bailey, Guy & Ross, Garry. 1988. ...")`: for plain-text references with two authors the second author was put into the key twice (`BaileyRossRoss1988`, with `BaileyRoss1988` in `ids`): `Record.__init__` appended the second creator, then `conform()` -> `adaptkey()` did it again. Same in the old code. | fixed (maintainer: `BaileyRoss1988` is correct): `adaptkey` skips keys that were built from the text; no `ids` entry. Goldens `lib_record_plain_real.json` and `real_doc2tex.*` regenerated after reviewing the diff (only the doubled names and the debug prints disappeared). |
+| F41 | `resources/macroareas.py` (country -> Glottolog macroarea): `KE` (Kenya) is "Eurasia"; `CR` (Costa Rica) and `CU` (Cuba) are "South America" (Glottolog: Africa / North America). The user's sample JSON (Ik, KE+UG) has `['Eurasia','Africa']`, i.e. it was produced with this table, and the golden test keeps it. | **open**: needs the maintainer's decision (fixing changes exported data). |
+| F42 | Sample JSON: `abbrkey` is `{}` for 2 examples and misses `ACC` in `(he:ACC)` for a third; the rule behind this is unknown. The 10-hex part of `ID` is not reproducible for the 145 sample examples whose source words are non-ASCII (hash input unknown; only the 51 ASCII ones match). | open. |
+| F43 | Plausibility check against the book pages (read by hand, 2026-11-05): 141 is the first edition of 297 (both "The Verb in Nyakyusa"; now both one-language books, 141 -> 297); 287 -> 380 (page: "a new version is at 380"); 109 -> 513; 251 -> 410; 382 is a book about Italian written in English, its ISO code `deu` was wrong (now `ita`); 472 "Papua Malay" is spelled "Papuan Malay" like book 78 (same glottocode). Books 241, 350, 358, 376, 387 are marked superseded in the old table but their pages name no successor. | applied in `books.csv` (notes column); the five unconfirmed ones are open. |
+| F44 | `catalogmetadata.ROMANCE` is not used anywhere, its purpose is undocumented, and it has duplicates (358, 369 twice). | open, kept. |
+| F45 | The old KU, ProQuest, Scopus and EBSCO scripts looked up `METALANGUAGE.get(book_ID)` with a string ID, so the metalanguage was always `eng`; `bodxml2.py` too. Also: KU cover URL contained a literal `{ID}`, collection name hardcoded to the year, authors joined by `&`; `ku_csv.py` BISAC typo `LAN9000`; `generate_proquest` hardcoded `CollectionSequenceNumber` 9; `generate_catalog --chapters` header lacked the chapter columns; the old "ONIX 2.1" output was the 3.0 structure under the 2.1 namespace, the `onix3` variant mixed upper and lower case tags, scopus had a malformed `ProductForm` and `Date`. | fixed in `langsci.catalog.export` (record + schema-ordered builders). |
+| F46 | VLB template (`vlb-onix-langsci.xml`): product form BB (hardback, 18x24.5 cm) but the identifier is the digital ISBN. Probably a bug; kept as in the user's file. | open, user decision. |
+| F47 | Series number, PDF URL, page count, ORCID and edition number are not provided by the crawler functions (the "Cite as" block has no series number in the current layout). The KU "Link to download title" file name cannot be derived reliably (`Kašćelan` stays Unicode, `Feldmüller` becomes `Feldmueller`, 3+ authors `EtAl`), so `BookRecord.pdf_url` is filled by the CSV source only. | open. |
+| F48 | langsci-press.org HTML is unstable (user): no parser was written against the current layout, no page was saved as fixture; the crawler remains cite-as based and is tested only on a synthetic page. | by decision. |
 
 ## 3. Intentional behaviour changes (old -> new)
 
@@ -95,14 +103,22 @@ For users of the old scripts and for the web application:
 11. Press code (2026-11-05): `imtvault` reads its cache files on first use, not on import; `wikidatagraph` uses
     `wikidata_exclude.excludelist` (F32); an unknown ontology loop raises `OntologyLoopError` (F35); footnotes are removed
     in `interlinear.striptex` (F36); `named_entities.get_title` no longer pretends to query Wikidata (F31);
-    `get_wiki_citation` is gone (F26); `ku_csv.py` import fixed (F39). `onixtemplates`, `generate_ku`, `generate_proquest`,
-    `generate_scopus`, `omp2yaml` and `imports/` are not migrated.
+    `get_wiki_citation` is gone (F26).
+12. Keys of two-author plain-text references: `BaileyRoss1988`, not `BaileyRossRoss1988` (F40).
+13. Per-book data (metalanguage, one-language books, editions, license) is in `catalog/data/books.csv`; the dicts
+    `METALANGUAGE`, `ONE_LANGUAGE_BOOKS`, `SUPERSEDED`, `LICENSES` are gone. Default license string is `CC-BY 4.0` (the old
+    scripts used `CC-BY`, `CC-BY  4.0` and `CC-BY 4.0`). Corrections from the site (F43).
+14. Distributor exports (F45): metalanguage now really reaches EBSCO/KU/ONIX; ISO 639-3 is written as 639-2/B (`ger`,
+    `fre`, `chi`) where the formats want it; KU authors `Last, First;`; ONIX 2.1 is a real 2.1 message; books without a digital
+    ISBN are skipped and reported; PDF download is opt-in. The scripts take IDs and `--source crawler|toy|csv`.
+15. `extractgll` output: one file per book (`langscijson/cldfexamples<provider><ID>.json`), IDs `<provider><doc_ID>-<hash>`,
+    `rightsholder` from `rightsholders.csv`, parent entities opt-in (`--parents`), Glottolog errors are no longer swallowed (F30).
 
 ## 4. Open items and decisions
 
-- **F19, F20, F21, F24** above.
-- **One package: decided** (one distribution `langsci`, extras for the heavy dependencies). Still to do:
-  migrate `catalog`, `services`, `imtvault`, the press scripts; see `notes/handover.md`.
+- **F19, F20, F21, F24, F27, F28, F31, F33, F38, F41-F47** above.
+- **One package: decided** (one distribution `langsci`, extras for the heavy dependencies). `catalog`, `services`, `imtvault`,
+  the press scripts and the distributor exports are migrated; see `notes/handover.md` for what is left.
 - **Phase 4**: 4.1 (unused imports) done; open: `bibnouns` as data files (Q8), dead code, type hints,
   splitting `Record.__init__`.
 - **Pandoc** is to replace w2l in the long run; "good output" has to be defined first. The tests are written

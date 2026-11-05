@@ -243,7 +243,49 @@ Install with `pip install -e "new/[web]"` (`wikidata` adds `wptools`). None of t
     for the starting IDs, classes they are instances of) in `superclasses.json`. IDs in `wikidata_exclude` are not followed.
   - `transitiveclosure` (`python -m langsci.imtvault.transitiveclosure`): `superclasses.json` -> `closure.csv`.
     The ontology has loops; the known ones are skipped (`KNOWN_LOOPS`), any other loop stops with `OntologyLoopError`.
-  - `extractgll`: see Known limitations.
+  - `extractgll` (`extractgll DIR`): see "Example JSON" below.
+
+### Per-book data: metalanguage, one-language books, editions, license
+
+`langsci/catalog/data/books.csv` (UTF-8 CSV, edit it in a spreadsheet) lists the books that differ from the defaults
+(English, no single object language, not superseded, CC-BY 4.0); `metalanguages.csv` gives glottocode and name of each
+metalanguage. Columns: `metalanguage` (ISO 639-3), `object_iso`/`object_glottocode`/`object_name` (**only** for books
+that treat exactly one language, e.g. "A grammar of Turkish": all examples are assumed to be in that language),
+`superseded` / `superseded_by` (second editions), `license`, `note`. Python: `langsci.catalog.books.book(ID)`.
+
+### Example JSON for the Lucene/CLDF store
+
+    extractgll DIR [--out langscijson] [--rightsholders FILE] [--no-entities] [--parents]
+
+DIR holds one directory per book ID with its tex files (and optionally `abbreviations.tex`) and a file
+`rightsholders.csv` (columns `id,rightsholder`; the citation of the book, e.g. "Schrock, Terrill (ed.) 2017. The Ik
+language: ... Berlin: Language Science Press."). Writes `langscijson/cldfexamples<provider><ID>.json` per book.
+Superseded and non-CC-BY books are skipped. `book_metalanguage` is a glottocode from the book data. The language of an
+example is the `\ili{}` name looked up in Glottolog; in a book about one language every example is assumed to be in that
+language unless `\ili{}` names another language that Glottolog resolves. NERD (GROBID, localhost:8090) provides the
+entities. `integrate_entities.py` then adds the Wikidata ancestors from `closurejson/`. The shape of an example is
+`langsci.imtvault.schema` (`validate(example)`), derived from the sample `tests/data/imtvault/cldfexampleslangsci98.json`.
+
+### Distributor exports (EBSCO, KU, ProQuest, Scopus, VLB, catalog table)
+
+Built from one record per book (`langsci.catalog.record.BookRecord`), filled from langsci-press.org (`--source crawler`,
+default) or from a CSV catalog (`--source csv FILE`; `--source toy FILE` is the same, used for the invented test books):
+`FILE` has one book per row, `FILE_creators.csv` the authors and editors in order, optional `FILE_chapters.csv`; the columns
+are listed in `langsci/catalog/recordsources.py`, an example is `tests/data/toy_catalog.csv`. Metalanguage (written as ISO 639-2/B
+in the exports), license and editions come from `books.csv`.
+
+    generate_ku --source toy catalog.csv                  KU_Language_Science_Press.xlsx (`--format csv` for csv)
+    generate_ebsco --template EBSCO_MDSS_v19.2_Master.xlsx 16 17      ebsco_langsci.xlsx
+    generate_proquest --onix 2.1 16 17                    proquest_onix2/<isbn>.xml
+    generate_vlb 16 17                                    vlb_onix/<isbn>.xml
+
+Books without a digital ISBN are skipped (and listed); superseded books are exported like the others. Not on the website, hence
+empty with the crawler source: PDF URL, page count, ORCID, series number, funding.
+
+### Standalone binaries
+
+`python new/packaging/build_binaries.py --outdir dist/bin` builds one Linux binary per command and script, `--package dist/download`
+collects them with `README.txt`, `SHA256SUMS` and a tar.gz for download (see `new/scripts/README.md`).
 
 ## Rules of thumb
 
@@ -263,10 +305,9 @@ Install with `pip install -e "new/[web]"` (`wikidata` adds `wptools`). None of t
 - `deduplicate_bib.py` drops fields outside its list (see above).
 - One conversion step ("remove marked up white space and punctuation" in `getModtext`) never matches because
   of a regex bug; fixing it would change the output (`notes/findings.md`, F19).
-- The press modules (`catalog`, `services`, `imtvault`) are only as good as their inputs: langsci-press.org
-  currently renders incorrectly, so the crawler reports `could not retrieve citeinfo`. `imtvault.extractgll`
-  does not run in its present form (F30), the ONIX generators and `omp2yaml` are not migrated
-  (`notes/findings.md`).
+- The press modules (`catalog`, `services`, `imtvault`) are only as good as their inputs. The crawler reads
+  langsci-press.org, whose HTML is unstable (the "Cite as" block is to return); it is tested on a synthetic page only.
+  `omp2yaml` is not migrated (`notes/findings.md`).
 
 ## Tests
 

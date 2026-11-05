@@ -82,11 +82,21 @@ LANGSCI_TARGET=old .venv-old/bin/python -m pytest -o addopts="" -m "not corpus" 
 - `catalog` parses langsci-press.org. The site currently has a rendering problem and its HTML is not as expected:
   crawler tests must run on saved/fixture HTML, never against the live site, and a failing live crawl is not a regression.
 - Binaries (Linux only is sufficient) are wanted for the `wrapperscripts` tools: strategy in `notes/binaries_strategy.md`.
-- The Lucene store is **not** part of this project; imtvault only has to produce JSON in the specified shape (section 4a).
-  **The specification itself is not in the repository**; ask the user for it before touching the JSON fields (F30).
-- Priorities (2026-11-05): ONIX is **deprioritized** (`onixtemplates` not migrated, `generate_proquest` and other ONIX
-  generators later); `omp2yaml.py` **stays in `old/` as is** (reference, not needed); the `degruyter`/`oup`/`cup`/`inel`
-  import scripts (`wrapperscripts/imports/`) are **low priority**.
+- The Lucene store is **not** part of this project; imtvault only has to produce JSON in the shape of the sample
+  `new/tests/data/imtvault/cldfexampleslangsci98.json` (user's real sample of book 98; this replaces "the specification is missing", F30).
+- Priorities (2026-11-05): `omp2yaml.py` **stays in `old/` as is** (reference, not needed); the `degruyter`/`oup`/`cup`/`inel`
+  import scripts (`wrapperscripts/imports/`) are **low priority**. ONIX was deprioritized, then (later the same day) the user
+  asked for toy catalog entries (author, title, year, ISBN, ...) to test generation of the xlsx and ONIX files.
+- `BaileyRoss1988` is the correct key of a two-author reference (F40, fixed: the second author is named once).
+- **Binaries: several, one per function** (not one multi-call binary).
+- **Per-book data lives in CSV, not TOML**: `new/src/langsci/catalog/data/books.csv` (+ `metalanguages.csv`), API `langsci.catalog.books`.
+  It holds metalanguage (default English), "one language book" (object language: all examples are in that language),
+  superseded/second edition (`superseded_by`), license. These replace the makeshift dicts (`METALANGUAGE`,
+  `ONE_LANGUAGE_BOOKS`, `SUPERSEDED`, `LICENSES`, and the stale copies in `imtvaultconstants`). Use CSV for new data files.
+- **langsci-press.org: the HTML is extremely unstable (user, 2026-11-05). Do NOT write parsers against the current pages, do not
+  save pages as test fixtures.** The "Cite as" block will return next week; the crawler stays as it is (cite-as based).
+  The URL pattern `https://langsci-press.org/catalog/book/<ID>` may be *read by hand* to check data plausibility
+  (done for 141, 297, 287, 109, 251, 382, 241, 350, 358, 376, 387; see `books.csv` notes).
 
 ## 4a. Domain background (user, 2026-11-05): what the press code is for
 
@@ -114,30 +124,27 @@ Use this for every manual, docstring and guide section about `catalog`, `service
 
 ### 5.1 PRESS / CLDF part: state after the 2026-11-05 session
 
-Done (tests: 186 passed, 1 expected failure, 3 corpus tests opt-in):
+Done (tests: 282+ passed, 3 corpus tests opt-in):
 
-- `langsci.catalog` (`catalogmetadata`, `langscipressorg_webcrawler`, `titlemapping`, `validation`), `langsci.services`
-  (`webglottolog`, `zenodo`), `langsci.resources` (`lgrlist`, `macroareas`), `langsci.imtvault` (`imtvaultconstants`,
-  `interlinear`, `named_entities`, `extractgll`, `wikidatagraph`, `transitiveclosure`, data: `misextractions`,
-  `wikidata_exclude`, `wikidata_ids`), `langsci._vendor.LaTexAccents` (third-party, unmodified, moved from `scripts/textools`).
-- Layering test (`tests/test_layering.py`), offline tests (`test_catalog.py`, `test_imtvault.py`: blacklist,
-  NERD filtering, Wikidata crawl with a fake fetcher, closure and loops), `langsci_tests.py` ported to
-  `tests/test_legacy_langsci_tests.py` (6 cases are an expected failure, F40).
-- Scripts in `new/scripts/`: `omptools/*`, `proofreadingtools/*`, `zenodotools/registerzenodo`, `exports/{generate_catalog,generate_ebsco,ku_csv}`,
-  `bodtools/bodxml2`, `paperhivetools/analyzepaperhive`, `imtvault/integrate_entities`. Only imports were fixed (verified by
-  `pyflakes`, `py_compile`, `generate_catalog --help`, live runs of the Glottolog and Wikidata code; the crawler cannot
-  be checked against the broken site).
-- Extras in `pyproject.toml`: `web`, `wikidata`, `exports`, `proofreading`, `bod`. Findings F25-F40.
-- Strategy for Linux binaries: `notes/binaries_strategy.md` (PyInstaller spike done for 3 binaries).
+- Packages: `langsci.catalog` (`books` + `data/books.csv`, `record`, `recordsources`, `export/*`, crawler, `titlemapping`,
+  `catalogmetadata`, `validation`), `langsci.services` (`webglottolog` incl. ancestors, `zenodo`), `langsci.resources`,
+  `langsci.imtvault` (`schema`, `interlinear`, `named_entities`, `extractgll`, `wikidatagraph`, `transitiveclosure`, data modules),
+  `langsci._vendor.LaTexAccents`.
+- JSON for the Lucene/CLDF store: shape = the user's sample (`tests/data/imtvault/cldfexampleslangsci98.json`), encoded in
+  `imtvault/schema.py`; golden round trip over all 196 examples; remainder F42.
+- Per-book data in CSV (`books.csv`), plausibility-checked against the site by hand (F43).
+- Distributor exports (EBSCO, KU, ProQuest, Scopus, VLB, catalog table) from `BookRecord`, tested on the toy catalog
+  (`tests/data/toy_catalog*.csv`, books 9001-9008). Not validated against the ONIX XSDs; the crawler source is untested live.
+- Scripts in `new/scripts/` (README lists them); extras `web`, `wikidata`, `exports`, `proofreading`, `bod`, `all`, `build`.
+- Standalone binaries, one per command/script (28), `new/packaging/build_binaries.py`, `notes/binaries_strategy.md`;
+  `dist/` (git-ignored) has the build and the download package.
+- F40 fixed (`BaileyRoss1988`). Findings F25-F48.
 
 Not done, and why:
 
-- **JSON for the Lucene store**: the specification is not in the repository; `extractgll` cannot run (F30). Ask the user
-  for the specification, then fix `extractgll`/`interlinear`/`integrate_entities` against it and add a schema test.
-- `exports/generate_ku.py` (needs `get_download_url`, F39), ONIX generators (`generate_proquest`, `generate_scopus`,
-  `onixtemplates`; deprioritized), `omp2yaml` (stays in `old/`), `wrapperscripts/imports/` (low priority).
-- Data modules as data files (Q8, with `bibnouns`); `imtvault` still has stale copies of `ONE_LANGUAGE_BOOKS` and
-  `SUPERSEDED` (F29).
+- `omp2yaml` (stays in `old/`), `wrapperscripts/imports/` (degruyter, OUP, CUP, INEL; low priority).
+- Decisions waiting for the user: F41 (macroareas: KE, CR, CU), F44, F46 (VLB product form), F43 (five books marked superseded without a successor).
+- Data modules as data files (Q8, with `bibnouns`).
 - `old/wrapperscripts/` data (579 MB INEL, ProQuest xml, xlsx) was never copied and is not in git (old additions stay untracked).
 - Step 9 of `instructions/05_workflow.txt` (final checks) was not run as a whole.
 
