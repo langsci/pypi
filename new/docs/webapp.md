@@ -42,7 +42,7 @@ browser --POST--> Flask view --checks--> job directory --subprocess--> worker --
   are checked **before** the converter sees the file. Pasted text and tex/bib uploads must be UTF-8 without NUL bytes.
 - Repository checks: strict URL parsing (organisation `langsci`, number `[0-9]{2,}a?`; Overleaf 24 hex digits), shallow `git clone`/`fetch` with hooks, submodules and all
   protocols but https switched off. **The checkout is kept** in `DATA_DIR/repos/<kind>-<id>/` (so that checking again, as authors do repeatedly, only fetches what changed: 1.0 s instead of
-  2.3 s for `langsci/50`; unused ones are deleted after `REPO_TTL_SECONDS`, 30 days); the checker works on a copy that is stripped of `.git` and **all symbolic links** (a link to
+  2.3 s for `langsci/50`; unused ones are deleted after `REPO_TTL_SECONDS`, six months); the checker works on a copy that is stripped of `.git` and **all symbolic links** (a link to
   `/etc/passwd` named `main.tex` would show its contents in the error excerpts) and deleted again. A checkout over `MAX_REPO_BYTES` is removed. Two requests for the same
   repository are serialised by a lock. In the sandbox only the cache of the requested repository is writable. The Overleaf token is never in a command line, URL, log or clone:
   `GIT_ASKPASS` reads the token file. (Overleaf projects can be private manuscripts: shorten `REPO_TTL_SECONDS` if that matters.)

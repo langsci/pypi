@@ -71,7 +71,7 @@ cron mails output only when there is some: nothing arrives on quiet days.
 ## Operation
 
 - logrotate: `new/deploy/logrotate/langsci-web` (weekly, 52 rotations, `missingok`, no `copytruncate` needed because the file is reopened for every line).
-- Disk: `DATA_DIR/repos` (checked repositories, 30 days unused) and `jobs` are the only things that grow; `python -m langsci.web.cleanup` (cron) removes expired ones and
+- Disk: `DATA_DIR/repos` (checked repositories, six months unused) and `jobs` (24 h) are the only things that grow; `python -m langsci.web.cleanup` (cron) removes expired ones and
   logs a `cleanup` event.
 - Capacity signals to watch in the report: many `user_error:503` (raise `MAX_JOBS` or `SLOT_WAIT_SECONDS`, or add cores), median seconds of `doc2tex` rising
   (large files, slow machine), `user_error:504` (time-outs: raise `TIMEOUTS` or find the document that causes them via the reference and the worker log).

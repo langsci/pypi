@@ -34,8 +34,8 @@ DEFAULTS = {
     "SLOT_WAIT_SECONDS": 15,  # a request waits this long for a free slot before it gets "busy, try again" (503)
     "JOB_TTL_SECONDS": 24 * 3600,  # jobs (results, zips) older than this are deleted
     # Repositories that were checked stay on the server, so that a repeated check only fetches what changed. Unused ones are deleted
-    # after this time. (Overleaf projects may be private manuscripts: keep it short if that matters.)
-    "REPO_TTL_SECONDS": 30 * 24 * 3600,
+    # after this time (six months). Overleaf projects may be private manuscripts: keep it short if that matters.
+    "REPO_TTL_SECONDS": 183 * 24 * 3600,
     "TIMEOUTS": {"doc2tex": 300, "sanity": 120, "txt2bib": 60, "normalizebib": 60, "repo": 240},  # seconds, wall clock
     "CPU_SECONDS": 600,  # RLIMIT_CPU of a worker (the Java converter counts)
     "MAX_FILE_BYTES": 1024 * 1024 * 1024,  # RLIMIT_FSIZE of a worker
