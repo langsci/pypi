@@ -15,7 +15,7 @@ from langsci.catalog.langscipressorg_webcrawler import (
     biosketches2names,
     get_title_subtitle,
 )
-from langsci.catalog.catalogmetadata import METALANGUAGE
+from langsci.catalog.books import book
 
 
 book_ID = sys.argv[1]
@@ -79,7 +79,7 @@ isbnhardcover = isbns.get("hardcover")
 # europrice = ''
 # gbprice = ''
 # usdprice = ''
-booklanguage = METALANGUAGE.get(book_ID, "eng")
+booklanguage = book(book_ID).metalanguage
 
 bisac = "LAN009000"
 if series == "Translation and Multilingual Natural Language Processing":

@@ -161,6 +161,7 @@ class Record:
         """
         self.errors = []  # accumulates all error messages
         self.unparsed = False  # True for a record whose fields could not be parsed
+        self.key_has_creators = False  # True if the key was built from the creators of a one-line string
         self.reporting = []
         if bibtexformat:  # get record from a file
             self.orig = s
@@ -368,6 +369,7 @@ class Record:
                 else:
                     creatorpart += secondcreator
             self.key = creatorpart + yearpart
+            self.key_has_creators = True
             self.fields = d
         self.conform()
         self.report()
@@ -785,6 +787,8 @@ class Record:
             self.addsortname(auth)
 
     def adaptkey(self):
+        if self.key_has_creators:  # a key built from the text already names the second creator / EtAl
+            return
         creators = self.fields.get("author", self.fields.get("editor"))
         try:
             creator_list = creators[1:-1].split(" and ")

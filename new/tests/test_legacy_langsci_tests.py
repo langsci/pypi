@@ -176,11 +176,8 @@ class TestBibConversion(unittest.TestCase):
                 record = bibtools.Record(s)
                 self.assertEqual(record.bibstring, expected)
 
-    @unittest.expectedFailure
     def test_record_two_authors(self):
-        """Known failure, notes/findings.md F40: the old code, too, puts the second author into the key twice
-        (`BaileyRossRoss1988`, with `BaileyRoss1988` in `ids`); the expected keys below are the ones the
-        authors of these tests wrote down. Remove the decorator when F40 is decided."""
+        """The key of a one-line reference names the second author once (F40; the old code named it twice)."""
         bibtests = (
             (
                 """Bailey, Guy & Ross, Garry. 1988. The shape of the superstrate: Morphosyntactic features of Ship English. English World-Wide. 9(2). 193-212.""",

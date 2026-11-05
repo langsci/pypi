@@ -26,6 +26,9 @@ test = ["pytest", "Pillow", "GitPython", "requests", "beautifulsoup4"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"langsci.catalog" = ["data/*.toml"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-m \"not corpus\""

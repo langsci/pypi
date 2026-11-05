@@ -161,12 +161,6 @@ def test_series_issns_are_well_formed():
         assert re.fullmatch(r"[0-9]{4}-[0-9]{3}[0-9X]", issn), (series, issn)
 
 
-def test_one_language_books_have_glottocodes():
-    for book_id, (iso, glottocode, name) in catalogmetadata.ONE_LANGUAGE_BOOKS.items():
-        assert re.fullmatch(r"[a-z]{4}[0-9]{4}", glottocode), (book_id, glottocode)
-        assert name.strip(), book_id
-
-
 # --- glottolog (canned HTML; the real site is not contacted) -------------------------------
 
 

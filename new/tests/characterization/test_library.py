@@ -126,6 +126,7 @@ def test_bibpatterns_typkeyfields(golden):
     golden("lib_typkeyfields.json", dump(out))
 
 
+@pytest.mark.skipif(TARGET == "old", reason="keys of two-author references changed on purpose (F40)")
 def test_record_plain_real_references(golden):
     """Every line of a real reference list; failures are part of the recorded behavior."""
     from conftest import DATA

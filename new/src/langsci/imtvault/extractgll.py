@@ -13,17 +13,8 @@ import glob
 import json
 import sys
 
-from langsci.imtvault.imtvaultconstants import (
-    CHINESE,
-    FRENCH,
-    GERMAN,
-    GLL,
-    NON_CCBY_LIST,
-    ONE_LANGUAGE_BOOKS,
-    PORTUGUESE,
-    SPANISH,
-    SUPERSEDED,
-)
+from langsci.catalog.books import book as bookinfo
+from langsci.imtvault.imtvaultconstants import GLL
 from langsci.imtvault.interlinear import gll
 
 
@@ -70,7 +61,7 @@ def extract_examples(
                 provider=None,
                 nercache={},
             )
-            if thisgll.book_ID in NON_CCBY_LIST:
+            if not bookinfo(thisgll.doc_ID).cc_by:
                 continue
         except AssertionError:
             continue
@@ -103,20 +94,11 @@ def langsciextract(directory):
     # books = glob.glob(f"{directory}/16")
     for book in books:
         book_ID = int(book.split("/")[-1])
-        if book_ID in SUPERSEDED:
+        info = bookinfo(book_ID)
+        if info.superseded:
             continue
-        book_metalanguage = "eng"
-        if book_ID in PORTUGUESE:
-            book_metalanguage = "por"
-        if book_ID in GERMAN:
-            book_metalanguage = "deu"
-        if book_ID in FRENCH:
-            book_metalanguage = "fra"
-        if book_ID in SPANISH:
-            book_metalanguage = "spa"
-        if book_ID in CHINESE:
-            book_metalanguage = "cmn"
-        book_language = ONE_LANGUAGE_BOOKS.get(int(book_ID), False)
+        book_metalanguage = info.metalanguage
+        book_language = info.object_language or False
         abbrkey = {}
         try:
             with open(f"{directory}/{book_ID}/abbreviations.tex") as abbrin:

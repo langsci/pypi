@@ -110,6 +110,7 @@ def test_dezoterorize_real(run_script, workdir, golden):
     golden("real_dezoterorize.new_test.bib", (workdir / "real/new_test.bib").read_text(encoding="utf-8"))
 
 
+@_changed_in_new  # keys of two-author references (F40)
 @pytest.mark.skipif(shutil.which("w2l") is None, reason="w2l not installed")
 def test_doc2tex_real_odt(run_script, workdir, golden):
     """odt input skips soffice; only w2l is needed."""

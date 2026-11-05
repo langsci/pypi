@@ -5,7 +5,7 @@
  },
  {
   "in": "Akumbu, Pius, and Evelyn Fogwe. 2012. A pedagogic grammar of Babanki. Cologne: Köppe.",
-  "bibstring": "@book{AkumbuFogweFogw2012,\n\taddress = {Cologne},\n\tauthor = {Akumbu, Pius, and Evelyn Fogwe},\n\tids = {{AkumbuFogwe2012}},\n\tpublisher = {Köppe},\n\ttitle = {A pedagogic grammar of {Babanki}},\n\tyear = {2012}\n}\n"
+  "bibstring": "@book{AkumbuFogwe2012,\n\taddress = {Cologne},\n\tauthor = {Akumbu, Pius, and Evelyn Fogwe},\n\tpublisher = {Köppe},\n\ttitle = {A pedagogic grammar of {Babanki}},\n\tyear = {2012}\n}\n"
  },
  {
   "in": "Barreteau, Daniel, and Hermann Jungraithmayr. 1982. Le verb en sibine. In Hermann Jungraithmayr (ed.), The Chad languages in the Hamitosemitic-Nigritic border area (papers of the Marburg Symposion, 1979). Berlin: Reimer, 1982.",
@@ -21,7 +21,7 @@
  },
  {
   "in": "Bostoen, Koen, and Jean-Pierre Donzo Bunza Yugia. 2013. Bantu-Ubangi Language Contact and the Origin of Labial-Velar Stops in Lingombe (Bantu, C41, DRC). Diachronica 30(4): 435–468. DOI: 10.1075/dia.30.4.01bos.",
-  "bibstring": "@article{BostoenYugiaYugi2013,\n\tauthor = {Bostoen, Koen, and Jean-Pierre Donzo Bunza Yugia},\n\tids = {{BostoenYugia2013}},\n\tjournal = {Diachronica},\n\tnote = {. DOI: 10.1075/dia.30.4.01bos.},\n\tnumber = {4},\n\tpages = {435–468},\n\ttitle = {{{Bantu}}-Ubangi Language Contact and the Origin of Labial-Velar Stops in {Lingombe} ({{Bantu}}, C41, {DRC})},\n\tvolume = {30},\n\tyear = {2013}\n}\n"
+  "bibstring": "@article{BostoenYugia2013,\n\tauthor = {Bostoen, Koen, and Jean-Pierre Donzo Bunza Yugia},\n\tjournal = {Diachronica},\n\tnote = {. DOI: 10.1075/dia.30.4.01bos.},\n\tnumber = {4},\n\tpages = {435–468},\n\ttitle = {{{Bantu}}-Ubangi Language Contact and the Origin of Labial-Velar Stops in {Lingombe} ({{Bantu}}, C41, {DRC})},\n\tvolume = {30},\n\tyear = {2013}\n}\n"
  },
  {
   "in": "Boyeldieu, Pascal. 1985. La Langue lua ('niellim'), groupe boua, Moyen-Chari, Tchad: phonologie, morphologie, dérivation verbale. Paris: SELAF.",
@@ -49,7 +49,7 @@
  },
  {
   "in": "Boyeldieu, Pascal, and Christian Seignobos. 1975. Contribution à l'étude du pays niellim (Moyen-Chari, Tchad). In: L'homme et son milieu, Aspects du développement au Tchad. N'djaména, “Annales de l'Université du Tchad”, Série ‘Lettres, Langues vivantes et Sciences humaines’ 3: 67-98.",
-  "bibstring": "@article{BoyeldieuSeignobosSeignobo1975,\n\tauthor = {Boyeldieu, Pascal, and Christian Seignobos},\n\tids = {{BoyeldieuSeignobos1975}},\n\tjournal = {In: L'homme et son milieu, Aspects du développement au Tchad. N'djaména, “Annales de l'Université du Tchad”, Série ‘Lettres, Langues vivantes et Sciences humaines’},\n\tpages = {67--98},\n\ttitle = {Contribution à l'étude du pays niellim (Moyen-Chari, Tchad)},\n\tvolume = {3},\n\tyear = {1975}\n}\n"
+  "bibstring": "@article{BoyeldieuSeignobos1975,\n\tauthor = {Boyeldieu, Pascal, and Christian Seignobos},\n\tjournal = {In: L'homme et son milieu, Aspects du développement au Tchad. N'djaména, “Annales de l'Université du Tchad”, Série ‘Lettres, Langues vivantes et Sciences humaines’},\n\tpages = {67--98},\n\ttitle = {Contribution à l'étude du pays niellim (Moyen-Chari, Tchad)},\n\tvolume = {3},\n\tyear = {1975}\n}\n"
  },
  {
   "in": "Boyeldieu, Pascal, Raimund Kastenholz, Ulrich Kleinewillinghöferm and Florian Lionnet. 2018. The Bua Group languages (Chad, Adamawa 13): A comparative perspective. In Raija Kramer and Roland Kießling (eds.), Current approaches to Adamawa and Gur languages, 53-126. Cologne: Rüdiger Köppe",
@@ -109,7 +109,7 @@
  },
  {
   "in": "Faytak, Matthew, and John Merrill. 2015. Bantu Spirantization is a reflex of vowel spirantization. Slides of a presentation given at the 46th Annual Conference on African Linguistics, 26-28 March 2015, University of Oregon.",
-  "bibstring": "@misc{FaytakMerrillMerril2015,\n\tauthor = {Faytak, Matthew, and John Merrill},\n\tids = {{FaytakMerrill2015}},\n\tnote = {Slides of a presentation given at the 46th Annual Conference on African Linguistics, 26-28 March 2015, University of Oregon.},\n\ttitle = {{Bantu} Spirantization is a reflex of vowel spirantization},\n\tyear = {2015}\n}\n"
+  "bibstring": "@misc{FaytakMerrill2015,\n\tauthor = {Faytak, Matthew, and John Merrill},\n\tnote = {Slides of a presentation given at the 46th Annual Conference on African Linguistics, 26-28 March 2015, University of Oregon.},\n\ttitle = {{Bantu} Spirantization is a reflex of vowel spirantization},\n\tyear = {2015}\n}\n"
  },
  {
   "in": "Greenberg, Joseph H. 1951. Vowel and Nasal Harmony in Bantu Languages. Zaïre: revue congolaise 5(8): 813–820.",
@@ -117,7 +117,7 @@
  },
  {
   "in": "Grollemund, Rebecca, Simon Branford, Koen Bostoen, Andrew Meade, Chris Venditti, and Mark Pagel. 2015.  Bantu expansion shows habitat alters the route and pace of human dispersals. Proceedings of the National Academy of Sciences (PNAS), 112(43): 13296-13301.",
-  "bibstring": "@article{GrollemundPagelPage2015,\n\tauthor = {Grollemund, Rebecca, Simon Branford, Koen Bostoen, Andrew Meade, Chris Venditti, and Mark Pagel},\n\tids = {{GrollemundPagel2015}},\n\tjournal = {Proceedings of the National Academy of Sciences (PNAS)},\n\tnumber = {43},\n\tpages = {13296--13301},\n\ttitle = { {Bantu} expansion shows habitat alters the route and pace of human dispersals},\n\tvolume = {112},\n\tyear = {2015}\n}\n"
+  "bibstring": "@article{GrollemundPagel2015,\n\tauthor = {Grollemund, Rebecca, Simon Branford, Koen Bostoen, Andrew Meade, Chris Venditti, and Mark Pagel},\n\tjournal = {Proceedings of the National Academy of Sciences (PNAS)},\n\tnumber = {43},\n\tpages = {13296--13301},\n\ttitle = { {Bantu} expansion shows habitat alters the route and pace of human dispersals},\n\tvolume = {112},\n\tyear = {2015}\n}\n"
  },
  {
   "in": "Güldemann, Tom. 2003. Logophoricity in Africa: An attempt to explain and evaluate the significance of its modern distribution. Sprachtypologie und Universalienforschung 56(4): 366–387.",
@@ -145,7 +145,7 @@
  },
  {
   "in": "Idiatov, Dmitry & Mark Van de Velde. 2021. The lexical distribution of labial-velar stops is a window into the linguistic prehistory of Northern Sub-Saharan Africa. Language 97(1): 72-107.",
-  "bibstring": "@article{IdiatovVeldeVeld2021,\n\tauthor = {Idiatov, Dmitry and Mark Van de Velde},\n\tids = {{IdiatovVelde2021}},\n\tjournal = {Language},\n\tnumber = {1},\n\tpages = {72--107},\n\ttitle = {The lexical distribution of labial-velar stops is a window into the linguistic prehistory of {Northern} Sub-{Saharan} {Africa}},\n\tvolume = {97},\n\tyear = {2021}\n}\n"
+  "bibstring": "@article{IdiatovVelde2021,\n\tauthor = {Idiatov, Dmitry and Mark Van de Velde},\n\tjournal = {Language},\n\tnumber = {1},\n\tpages = {72--107},\n\ttitle = {The lexical distribution of labial-velar stops is a window into the linguistic prehistory of {Northern} Sub-{Saharan} {Africa}},\n\tvolume = {97},\n\tyear = {2021}\n}\n"
  },
  {
   "in": "Jouannet, Francis 1982. Le Kanembou de Ngaldoukou, langue Saharienne parlée sur les rives septentrionales du Lac Tchad: Phonématique et prosodie. Paris: SELAF.",
@@ -197,7 +197,7 @@
  },
  {
   "in": "Nangone, Jacob Chata, Simeon Mbayrem Djimadoum, and John M. Keegan. 2015. Petit Dictionnaire de la Langue Ngambaye. (The Sara-Bagirmi Languages Project.) Cuenca: Morkeg Books. 158pp.",
-  "bibstring": "@book{NangoneKeeganKeega2015,\n\taddress = {(The Sara-Bagirmi Languages Project.) Cuenca},\n\tauthor = {Nangone, Jacob Chata, Simeon Mbayrem Djimadoum, and John M. Keegan},\n\tids = {{NangoneKeegan2015}},\n\tnote = {158pp.},\n\tpublisher = {Morkeg Books},\n\ttitle = {Petit Dictionnaire de la Langue Ngambaye},\n\tyear = {2015}\n}\n"
+  "bibstring": "@book{NangoneKeegan2015,\n\taddress = {(The Sara-Bagirmi Languages Project.) Cuenca},\n\tauthor = {Nangone, Jacob Chata, Simeon Mbayrem Djimadoum, and John M. Keegan},\n\tnote = {158pp.},\n\tpublisher = {Morkeg Books},\n\ttitle = {Petit Dictionnaire de la Langue Ngambaye},\n\tyear = {2015}\n}\n"
  },
  {
   "in": "Nougayrol, Pierre. 1990. La langue des Aiki dits Rounga (Tchad, République centrafricaine): esquisse descriptive et lexique. (Publications du Département Langues et parole en Afrique centrale.) Paris: Geuthner.",
@@ -213,7 +213,7 @@
  },
  {
   "in": "Pakendorf, Brigitte, Koen Bostoen, and Cesare de Filippo. 2011. Molecular Perspectives on the Bantu Expansion: A Synthesis. Language Dynamics and Change 1: 50-88.",
-  "bibstring": "@article{PakendorfFilippoFilipp2011,\n\tauthor = {Pakendorf, Brigitte, Koen Bostoen, and Cesare de Filippo},\n\tids = {{PakendorfFilippo2011}},\n\tjournal = {Language Dynamics and Change},\n\tpages = {50--88},\n\ttitle = {Molecular Perspectives on the {Bantu} Expansion: {{A}} Synthesis},\n\tvolume = {1},\n\tyear = {2011}\n}\n"
+  "bibstring": "@article{PakendorfFilippo2011,\n\tauthor = {Pakendorf, Brigitte, Koen Bostoen, and Cesare de Filippo},\n\tjournal = {Language Dynamics and Change},\n\tpages = {50--88},\n\ttitle = {Molecular Perspectives on the {Bantu} Expansion: {{A}} Synthesis},\n\tvolume = {1},\n\tyear = {2011}\n}\n"
  },
  {
   "in": "Palayer, Pierre. 1975a. Esquisse phonologique de la langue tounia. In Les langues du groupe boua : Etudes phonologiques. N’Djaména: INSH (Etudes et documents tchadiens, Série C, Linguistique, n° 2). 131–195.",
@@ -237,7 +237,7 @@
  },
  {
   "in": "Persson, Andrew M. and Persson, Janet R. 1991. Mödö-English dictionary with grammar. (Bilingual Dictionaries of Sudan, 1.) Nairobi: Summer Institute of Linguistics – Sudan.",
-  "bibstring": "@book{PerssonPerssonPersson1991,\n\taddress = {(Bilingual Dictionaries of Sudan, 1.) Nairobi},\n\tauthor = {Persson, Andrew M. and Persson, Janet R.},\n\tids = {{PerssonPersson1991}},\n\tpublisher = {Summer Institute of Linguistics – Sudan},\n\ttitle = {Mödö-{English} dictionary with grammar},\n\tyear = {1991}\n}\n"
+  "bibstring": "@book{PerssonPersson1991,\n\taddress = {(Bilingual Dictionaries of Sudan, 1.) Nairobi},\n\tauthor = {Persson, Andrew M. and Persson, Janet R.},\n\tpublisher = {Summer Institute of Linguistics – Sudan},\n\ttitle = {Mödö-{English} dictionary with grammar},\n\tyear = {1991}\n}\n"
  },
  {
   "in": "Przezdziecki, Marek A. 2005. Vowel harmony and coarticulation in three dialects of Yoruba: Phonetics determining phonology. Ph.D. dissertation. Cornell University.",
@@ -245,7 +245,7 @@
  },
  {
   "in": "Rolle, Nicholas, Florian Lionnet, and Matthew Faytak. 2020. Areal patterns in the vowel systems of the Macro-Sudan Belt. Linguistic Typology 24(1): 113-179. DOI: 10.1515/lingty-2019-0028.",
-  "bibstring": "@article{RolleFaytakFayta2020,\n\tauthor = {Rolle, Nicholas, Florian Lionnet, and Matthew Faytak},\n\tids = {{RolleFaytak2020}},\n\tjournal = {Linguistic Typology},\n\tnote = {. DOI: 10.1515/lingty-2019-0028.},\n\tnumber = {1},\n\tpages = {113--179},\n\ttitle = {Areal patterns in the vowel systems of the Macro-{Sudan} Belt},\n\tvolume = {24},\n\tyear = {2020}\n}\n"
+  "bibstring": "@article{RolleFaytak2020,\n\tauthor = {Rolle, Nicholas, Florian Lionnet, and Matthew Faytak},\n\tjournal = {Linguistic Typology},\n\tnote = {. DOI: 10.1515/lingty-2019-0028.},\n\tnumber = {1},\n\tpages = {113--179},\n\ttitle = {Areal patterns in the vowel systems of the Macro-{Sudan} Belt},\n\tvolume = {24},\n\tyear = {2020}\n}\n"
  },
  {
   "in": "Rose, Sharon. 2018. ATR Vowel Harmony: new patterns and diagnostics. In Gillian Gallagher, Maria Gouskova and Sora Yin (eds.), Proceedings of the 2017 Annual Meeting on Phonology. Washington, DC: Linguistic Society of America DOI: 10.3765/amp.v5i0.4254.",

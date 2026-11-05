@@ -1,101 +1,9 @@
-ONE_LANGUAGE_BOOKS = {
-    #   ID  ISO6393 Glottocode   Name
-    17: ("sje", "pite1240", "Pite Saami"),
-    66: ("ybh", "yakk1236", "Yakkha"),
-    67: ("mhl", "mauw1238", "Mauwake"),
-    78: ("pmy", "papu1250", "Papuan Malay"),
-    82: ("phl", "phal1254", "Palula"),
-    85: ("fpe", "fern1234", "Pichi"),
-    118: ("mlw", "molo1266", "Moloko"),
-    124: ("rap", "rapa1244", "Rapa Nui"),
-    212: ("tci", "wara1294", "Komnzo"),
-    250: ("dar", "sanz1248", "Sanzhi Dargwa"),  #      (Iso is not precise here)
-    298: ("gyi", "gyel1242", "Gyeli"),
-    295: ("jya", "japh1234", "Japhug"),  # (Iso is not precise here)
-    308: ("roh", "surs1245", "Tuatschin"),  # (Iso is not precise here)
-    245: ("dga", "sout2789", "Dagaare"),
-    98: ("ikx", "ikkk1242", "Ik"),
-    326: ("ruc", "ruul1235", "Ruruuli"),
-    297: ("nyy", "nyak1261", "Nyakyusa"),
-    109: ("nru", "yong1288", "Yongning Na"),
-    225: ("dar", "mege1234", "Mehweb"),
-    228: ("aaz", "amar1273", "Amarasi"),
-    150: ("rus", "russ1263", "Russian"),
-    329: ("swe", "swed1254", "Swedish"),
-    16: ("ita", "ital1282", "Italian"),
-    351: ("fwe", "fwee1238", "Fwe"),
-    346: ("eng", "stan1293", "English"),
-    344: ("kgv", "kara1499", "Kalamang"),
-    324: ("tcu", "sout2972", "Rarámuri"),
-    354: ("hye", "nucl1235", "Armenian"),
-    372: ("yla", "yaul1241", "Ulwa"),
-    374: ("deu", "stan1295", "German"),
-    382: ("deu", "ital1282", "Italian"),
-    401: ("fra", "stan1290", "French"),
-    400: ("pnk", "paun1241", "Paunaka"),
-    398: ("cay", "cayu1261", "Gayogo̱hó:nǫˀ"),
-    385: ("hye", "arme1241", "Armenian"),
-    403: ("bun", "sher1258", "Sherbro"),
-    413: ("mul", "mata1289", "Mataguayan"),
-    414: ("txe", "toto1304", "Totoli"),
-    431: ("gmh", "midd1343", "Mittelhochdeutsch"),
-    443: ("cgc", "kaga1256", "Kagayanen"),
-    445: ("mkt", "vama1243", "Vamale"),
-    446: ("mhq", "mand1446", "Mandan"),
-    542: ("mqo", "modo1249", "Modole"),
-    531: ("hac", "hawr1243", "Hewramî"),
-    483: ("", "celt1248", "Celtic "),
-    537: ("jaa", "jara1276", "Jarawara"),
-    474: ("bul", "bulg1262", "Bulgarian"),
-    528: ("ana", "anda1286", "Andaki"),
-    532: ("deu", "stan1295", "German"),
-    490: ("deu", "stan1295", "German"),
-    472: ("pmy", "papu1250", "Papua Malay"),
-    513: ("nru", "yong1288", "Yongning Na"),
-    521: ("kts", "sout2940", "Muyu"),
-    459: ("bbl", "bats1242", "Tsova-Tush"),
-     51: ("hac", "hawr1243", "Hewramî"),
-    470: ("nor", "norw1258", "North American Norwegian"),
-    403: ("bun", "sher1258", "Sherbro"),
-    541: ("end", "ende1246", "Ende"),
-    508: ("hat", "hait1244", "Haitian Creole"),
-    475: ("deu", "stan1295", "German"),
-    480: ("tci", "wara1294", "Komnzo"),
-    461: ("ell", "mode1248", "Greek")
+"""Catalog data that is not per book: the ISSN of each series.
 
-}
+Per-book data (metalanguage, object language, editions, license) is in `books.toml`, see `langsci.catalog.books`.
+"""
 
-METALANGUAGE = {
-    27: "fra",
-    77: "fra",
-    143: "fra",
-    101: "deu",
-    234: "deu",
-    155: "deu",
-    134: "deu",
-    116: "deu",
-    160: "por",
-    177: "cmn",
-    200: "por",
-    241: "fra",
-    236: "spa",
-    340: "deu",
-    358: "por",
-    363: "deu",
-    371: "deu",
-    406: "deu",
-    431: "deu",
-    475: "deu",
-    492: 'cmn',
-}
-
-LICENSES = {
-    148: "CC-BY-SA 4.0",
-    149: "CC-BY-NC-ND 4.0",
-    234: "CC-BY-NC-ND 4.0",
-    359: "CC-BY-SA 4.0",
-}
-
+# Book IDs; purpose not documented and nothing uses the list. It has duplicates (see notes/findings.md F41).
 ROMANCE = [
     236,
     308,
@@ -119,27 +27,6 @@ ROMANCE = [
     384,
 ]
 
-
-SUPERSEDED = [
-    22,
-    25,
-    46,
-    101,
-    109,
-    141,
-    144,
-    149,
-    195,
-    231,
-    241,
-    251,
-    255,
-    287,
-    350,
-    358,
-    376,
-    387,
-]
 
 SERIES = {
     "Studies in Diversity Linguistics": "2363-5568",

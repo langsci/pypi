@@ -1,10 +1,5 @@
 from langsci.catalog.langscipressorg_webcrawler import get_soup, get_citeinfo, get_ISBN_digital
-from langsci.catalog.catalogmetadata import (
-    METALANGUAGE,
-    ONE_LANGUAGE_BOOKS,
-    LICENSES,
-    SUPERSEDED,
-)
+from langsci.catalog.books import book
 import argparse
 import re
 import glob
@@ -87,14 +82,15 @@ for ID in range(16, 650):
         digital_isbn = get_ISBN_digital(soup)
     except KeyError:
         digital_isbn = ''
+    bookinfo = book(ID)
     fields = [
         str(ID),
         citegroups["doi"] or "",
         citegroups["ed"] or "",
-        METALANGUAGE.get(ID, "eng"),
-        ONE_LANGUAGE_BOOKS.get(ID, ["", "", ""])[1],
-        LICENSES.get(ID, "CC-BY  4.0"),
-        str(ID in SUPERSEDED),
+        bookinfo.metalanguage,
+        bookinfo.object_language.glottocode if bookinfo.object_language else "",
+        bookinfo.license,
+        str(bookinfo.superseded),
         "",
         citegroups["series"],
         citegroups["seriesnumber"],
