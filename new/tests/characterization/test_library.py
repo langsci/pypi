@@ -63,7 +63,8 @@ def test_texpatterns(golden):
     text = (
         "\n\\includepaper{chapters/a}\n  \\includepaper{chapters/b}\n"
         "\\author{A B \\and C D}\\title{T}\\keywords{x, y; z-w}\\abstract{Abs}\n"
-        "\\lsISBNdigital}{978-3-1}\\BookDOI{10.1/x}\\glottocodes{abcd1234}\n"
+        "\\renewcommand{\\lsISBNdigital}{978-3-1}\n\\ISBNdigital{978-3-2}\n% \\ISBNdigital{978-3-3} (a comment is found, too: it is removed by the caller)\n"
+        "\\BookDOI{10.1/x}\\glottocodes{abcd1234}\n"
         "\\author{Ann \\orcid{0000-0001}\\affiliation{Uni}}\n"
         "author={Smith, J} title={{Big Title}} {10--20} {iv--vi}"
     )

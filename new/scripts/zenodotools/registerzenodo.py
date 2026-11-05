@@ -31,7 +31,11 @@ try:
 except IndexError:
     pass
 
-book = zenodo.Book(extracommunities=extracommunities, glottolog=glottolog)
+try:
+    book = zenodo.Book(extracommunities=extracommunities, glottolog=glottolog)
+except zenodo.MetadataError as error:
+    print(error, file=sys.stderr)
+    raise SystemExit(1)
 # for c in book.chapters:
 # pprint.pprint(c.metadata)
 try:

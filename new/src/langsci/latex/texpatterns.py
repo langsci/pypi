@@ -7,7 +7,8 @@ Atttributes:
     LASTAND: a regex to find "\\lastand" or "\and", used by LaTeX to join author names
     CHAPTERAUTHORP: a regex to find authors and affiliations of chapter authors
     TITLEP: a regex to find a title 
-    ISBNP: a regex to retrieve the digital ISBN 
+    ISBNP: a regex to retrieve the digital ISBN, from \\ISBNdigital{...} or \\renewcommand{\\lsISBNdigital}{...}
+    COMMENTP: a regex for a % comment (to remove them before searching localmetadata.tex)
     CHAPTERKEYWORDSP: a regex to retrieve the keywords
     ABSTRACTP: a regex to retrieve the abstract 
     BACKBODYP: a regex to retrieve the blurb 
@@ -29,7 +30,8 @@ CHAPTERAUTHORP = re.compile(
 )
 ORCIDSP = re.compile(r"\\(author{|and|lastand)(.*?) *\\orcid{(.*?)}")
 TITLEP = re.compile(r"\\title{(.*?)}")
-ISBNP = re.compile(r"\\lsISBNdigital}{(.*)}")
+ISBNP = re.compile(r"(?:\\renewcommand\s*\{\\lsISBNdigital\}|\\ISBNdigital)\s*\{(.*?)\}")  # both forms the skeleton knows
+COMMENTP = re.compile(r"(?<!\\)%.*")  # a LaTeX comment: % up to the end of the line, unless escaped (\%)
 DOIP = re.compile(r"\\BookDOI{(.*)}")
 GLOTTOCODESP = re.compile(r"\\glottocodes{(.*)}")
 CHAPTERKEYWORDSP = re.compile(r"\\keywords{(.*?)}")

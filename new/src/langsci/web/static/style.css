@@ -1,36 +1,59 @@
-/* The whole front end: one small stylesheet, no scripts, no web fonts. */
-:root { --fg: #1c1c1c; --muted: #555; --line: #c9ced6; --accent: #0b5cad; --bg: #fff; }
+/* The whole front end: one small stylesheet, no scripts, no web fonts.
+   Colours: the LangSci palette of langsci-colors.def (CMYK converted to RGB as (1-c)(1-k)): lsDarkBlue 0.9,0.5,0.15,0.3 and lsLightBlue 0.6,0.05,0.05,0. */
+:root { --dark: #125998; --night: #002b40; --light: #66f2f2; --light-bg: #e8fdfd; --fg: #1c1c1c; --muted: #555; --line: #c4d6e5; --bg: #fff; }
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--fg); background: var(--bg); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 header, main, footer { max-width: 62rem; margin: 0 auto; padding: 0.75rem 1rem; }
-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; border-bottom: 1px solid var(--line); }
-header .home { font-weight: 600; color: var(--fg); text-decoration: none; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; border-bottom: 4px solid var(--light); }
+header .home { font-weight: 700; color: var(--night); text-decoration: none; }
 nav a { margin-left: 1rem; }
-a { color: var(--accent); }
-h1 { font-size: 1.6rem; margin: 1rem 0 0.5rem; }
-h2 { font-size: 1.2rem; margin: 1.5rem 0 0.5rem; }
+a { color: var(--dark); }
+h1 { font-size: 1.6rem; margin: 1rem 0 0.5rem; color: var(--dark); }
+h2 { font-size: 1.2rem; margin: 1.5rem 0 0.5rem; color: var(--dark); }
 section { margin-bottom: 1.5rem; }
 footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--line); margin-top: 2rem; }
 input[type=text], textarea { width: 100%; max-width: 100%; font: inherit; padding: 0.4rem; border: 1px solid var(--line); border-radius: 3px; }
 textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85rem; }
-button, .button { font: inherit; padding: 0.35rem 0.9rem; border: 1px solid var(--accent); border-radius: 3px; background: var(--accent);
+button, .button { font: inherit; padding: 0.35rem 0.9rem; border: 1px solid var(--dark); border-radius: 3px; background: var(--dark);
   color: #fff; cursor: pointer; text-decoration: none; display: inline-block; }
+button:hover, .button:hover { background: var(--night); }
 .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 @media (max-width: 40rem) { .panes { grid-template-columns: 1fr; } nav a { margin: 0 0.75rem 0 0; } }
-details { margin: 0.75rem 0; border: 1px solid var(--line); border-radius: 3px; padding: 0.25rem 0.75rem; }
-summary { cursor: pointer; font-weight: 600; padding: 0.25rem 0; }
 .error { color: #8a1c1c; font-weight: 600; }
-.notice { background: #eef5ff; border-left: 4px solid var(--accent); padding: 0.5rem 0.75rem; }
+.notice { background: var(--light-bg); border-left: 4px solid var(--dark); padding: 0.5rem 0.75rem; }
 .count { color: var(--muted); }
-.issue { border-left: 6px solid #999; border-radius: 3px; margin: 0.4rem 0; padding: 0.35rem 0.6rem; font-size: 0.92rem; }
+
+/* tabs without scripts: a radio button per tab, the checked one shows its panel (up to six tabs) */
+.tabs { display: flex; flex-wrap: wrap; margin: 1rem 0; }
+.tabs > input { position: absolute; opacity: 0; }
+.tabs > label { padding: 0.4rem 1rem; border: 1px solid var(--line); border-bottom: 0; border-radius: 4px 4px 0 0; background: var(--light-bg);
+  color: var(--dark); font-weight: 600; cursor: pointer; margin-right: 2px; }
+.tabs > input:checked + label { background: var(--dark); color: #fff; border-color: var(--dark); }
+.tabs > input:focus-visible + label { outline: 3px solid var(--light); outline-offset: 1px; }
+.tabs > .panel { display: none; flex: 0 0 100%; order: 2; border: 1px solid var(--dark); padding: 0.75rem; }
+.tabs > input:nth-of-type(1):checked ~ .panel:nth-of-type(1), .tabs > input:nth-of-type(2):checked ~ .panel:nth-of-type(2),
+.tabs > input:nth-of-type(3):checked ~ .panel:nth-of-type(3), .tabs > input:nth-of-type(4):checked ~ .panel:nth-of-type(4),
+.tabs > input:nth-of-type(5):checked ~ .panel:nth-of-type(5), .tabs > input:nth-of-type(6):checked ~ .panel:nth-of-type(6) { display: block; }
+
+/* guideline check */
+.issue { border-left: 6px solid var(--dark); border-radius: 3px; margin: 0.4rem 0; padding: 0.35rem 0.6rem; font-size: 0.92rem; background: var(--light-bg); }
+.issue:target { outline: 2px solid var(--dark); }
 .context { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85rem; overflow-wrap: anywhere; }
 .line { color: var(--muted); margin-right: 0.5rem; }
 .offending { background: #ffe38a; font-weight: 600; }
 .msg { color: var(--muted); }
-/* the same message always gets the same one of these colours (the worker computes the number) */
-.c0 { background: hsl(0 70% 94%); border-color: hsl(0 55% 65%); }   .c1 { background: hsl(30 70% 92%); border-color: hsl(30 55% 62%); }
-.c2 { background: hsl(55 70% 90%); border-color: hsl(55 55% 55%); } .c3 { background: hsl(90 55% 91%); border-color: hsl(90 40% 55%); }
-.c4 { background: hsl(140 50% 91%); border-color: hsl(140 38% 55%); } .c5 { background: hsl(170 50% 90%); border-color: hsl(170 40% 50%); }
-.c6 { background: hsl(195 65% 92%); border-color: hsl(195 50% 58%); } .c7 { background: hsl(220 70% 94%); border-color: hsl(220 55% 65%); }
-.c8 { background: hsl(255 70% 94%); border-color: hsl(255 50% 68%); } .c9 { background: hsl(285 55% 93%); border-color: hsl(285 40% 65%); }
-.c10 { background: hsl(320 60% 94%); border-color: hsl(320 45% 66%); } .c11 { background: hsl(350 60% 93%); border-color: hsl(350 45% 66%); }
+.actions { margin-top: 0.2rem; font-size: 0.8rem; }
+.dismissed { margin-top: 2rem; border-top: 1px solid var(--line); }
+.dismissed li { margin: 0.3rem 0; }
+/* the same kind of message always gets the same one of these colours (the worker computes the number); the colours of langsci-colors.def */
+.c0 { background: #fdd9e0; border-color: #f20033; }  .c1 { background: #ffecd9; border-color: #ff8000; }  .c2 { background: #fff5d9; border-color: #ffbf00; }
+.c3 { background: #f3fee3; border-color: #adfa47; }  .c4 { background: #dcf0da; border-color: #189b08; }  .c5 { background: #e8fdfd; border-color: #66f2f2; }
+.c6 { background: #e2f9ff; border-color: #40d9ff; }  .c7 { background: #dcf0fd; border-color: #1999f2; }  .c8 { background: #dbe6f0; border-color: #125998; }
+.c9 { background: #f3d9e8; border-color: #b20066; }  .c10 { background: #e9d9e5; border-color: #6a0050; } .c11 { background: #e8fbdc; border-color: #67e617; }
+/* collapsible file reports (native details elements) and groups of messages */
+details { margin: 0.75rem 0; border: 1px solid var(--line); border-radius: 3px; padding: 0 0.75rem 0.5rem; }
+summary { cursor: pointer; font-weight: 700; font-size: 1.1rem; color: var(--dark); padding: 0.4rem 0; }
+.toolbar { color: var(--muted); font-size: 0.9rem; }
+.group { border: 1px solid var(--line); border-left: 6px solid; border-radius: 3px; margin: 0.6rem 0; padding: 0.3rem 0.6rem; }
+.group .issue { background: none; border: 0; border-top: 1px dotted var(--line); border-radius: 0; margin: 0; }
+.grouphead { padding: 0.2rem 0; }

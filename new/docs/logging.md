@@ -84,8 +84,24 @@ cron mails output only when there is some: nothing arrives on quiet days.
   Apache's access log only.
 - No logging of manuscript content for debugging. To reproduce a problem ask the author for the file.
 
+## Reporting and monitoring: options, and a proposal
+
+Expected load is about a dozen requests a day, so the aim is *noticing breakage*, not capacity planning. Options, cheapest first:
+
+| # | Option | Effort | Gives | Cost / downside |
+|---|---|---|---|---|
+| 1 | **Weekly report mail** (`report --since 7d`, cron, already provided) | none | who used what, how long it took, refusals | nothing arrives if the whole server is down |
+| 2 | **Daily alert mail only on problems** (`report --alerts-only`, provided) | none | crashes and time-outs with the reference to look up | same blind spot |
+| 3 | **Dead-man's switch**: cron runs `curl -fsS https://…/doc2tex/health && curl -fsS https://hc-ping.com/<uuid>` every 10 minutes; healthchecks.io (or a self-hosted Healthchecks) mails when the pings *stop* | 10 min | covers "server or Apache down", the blind spot of 1 and 2 | uses an external service (only a ping, no data) or one more small service |
+| 4 | Apache `mod_status` or logwatch on `error.log` | low | worker/Apache problems the application cannot see | more mail to read |
+| 5 | Prometheus/Grafana, Sentry, ELK | high | dashboards, stack traces | far more than a dozen hits a day justify; the JSON event lines can feed them later |
+
+**Proposal: 1 + 2 + 3.** The first two are implemented; 3 is one cron line once somebody chooses the recipient (and either an external ping service or a
+second machine that polls `/health`). Keep the event log long (52 weeks, no personal data) and the Apache access log short (14 days, has addresses).
+Also worth deciding: whether the weekly numbers (uploads per tool) should be shared with the press team, since the event log has no personal data and can be quoted.
+
 ## Decisions for the office
 
 1. Retention: 14 days for the Apache access log is a proposal (data-protection default); the event log may be kept as long as you want statistics.
 2. Who receives the cron mails (`MAILTO`).
-3. Whether an external uptime monitor should watch `/health`.
+3. Option 3 (an external ping or a polling machine) or only mails from the server itself.

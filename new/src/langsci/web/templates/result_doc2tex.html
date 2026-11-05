@@ -13,10 +13,13 @@
 <p><a class="button" href="{{ overleaf }}" target="_blank" rel="noopener noreferrer">Open the project in Overleaf</a>
 <a href="{{ download_path }}">Download the project as a zip</a></p>
 {% endif %}
+<div class="tabs">
 {% for name, text in texts.items() %}
-<details{% if loop.first %} open{% endif %}>
-<summary>{{ name }}</summary>
-<textarea readonly rows="30" aria-label="{{ name }}">{{ text }}</textarea>
-</details>
+<input type="radio" name="tab" id="tab-{{ loop.index }}"{% if loop.first %} checked{% endif %}>
+<label for="tab-{{ loop.index }}">{{ name }}</label>
 {% endfor %}
+{% for name, text in texts.items() %}
+<div class="panel"><textarea readonly rows="30" aria-label="{{ name }}">{{ text }}</textarea></div>
+{% endfor %}
+</div>
 {% endblock %}

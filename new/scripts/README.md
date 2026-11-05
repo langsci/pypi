@@ -30,7 +30,7 @@ the site's current layout and are not tested live. Network is needed for all of 
 | `proofreadingtools/assignproofreaders.py GITHUBID AUTHOR` | Template e-mails for community proofreaders from `chapternames` and `assignments` | none |
 | `proofreadingtools/proofreadingdensity.py ID` | PaperHive comments per page of a book: `ID.tsv` and a plot | `proofreading` |
 | `proofreadingtools/proofreading_email.py` | Print the e-mail asking proofreaders to take chapters, built from the catalog entry, `localmetadata.tex`, `main.pdf` and `main.toc` | `proofreading` |
-| `zenodotools/registerzenodo.py [OFFSET [COMMUNITIES]]` | Register a book and its chapters with Zenodo. Reads the token from `zenodo.token` in the current directory (never commit it) | `web` |
+| `zenodotools/registerzenodo.py [OFFSET [COMMUNITIES]]` | Register a book and its chapters with Zenodo. Reads the token from `zenodo.token` in the current directory (never commit it). Needs title, author, `\BackBody`, digital ISBN (`\ISBNdigital{..}` or `\renewcommand{\lsISBNdigital}{..}`) and `\BookDOI` in `localmetadata.tex`; if one is missing, empty or a placeholder it stops with a message naming it | `web` |
 | `bodtools/bodxml2.py ID [EDITION]` | Book-on-demand ordering files: `bod/<ISBN>_MasteringOrder.xml` and a zip per softcover/hardcover (needs `Bookblock.pdf`, cover pdfs, optional `colorpages`) | `bod` |
 | `paperhivetools/analyzepaperhive.py` | PaperHive comment statistics for book IDs 16-349; writes `paperhive.json` | `web` |
 | `imtvault/integrate_entities.py` | Merge `langscijson/*.json` with `closurejson/*.json` into `fulljson/*.json` (entities, `book_URL`, `language`, `label`); the result passes `langsci.imtvault.schema.validate_integrated` | none |

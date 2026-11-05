@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 from flask import Blueprint, abort, current_app, g, redirect, render_template, request, send_file, url_for
 
-from langsci.web import repos
+from langsci.web import repos, sanityview
 from langsci.web.uploads import UserError, check_suffix, display_name, read_text, save_upload, validate_odt
 
 bp = Blueprint("main", __name__)
@@ -83,15 +83,15 @@ def _run(job, task: str, params: dict, **kwargs) -> dict:
         )
 
 
-def _store_meta(job, kind: str, title: str) -> None:
-    (job.path / "meta.json").write_text(json.dumps({"kind": kind, "title": title}), encoding="utf-8")
+def _store_meta(job, kind: str, title: str, repo: dict | None = None) -> None:
+    (job.path / "meta.json").write_text(json.dumps({"kind": kind, "title": title, "repo": repo}), encoding="utf-8")
 
 
-def _finish(job, kind: str, title: str):
+def _finish(job, kind: str, title: str, repo: dict | None = None, query: dict | None = None):
     """Keep the result of a job for a while and send the browser to it (so that reloading does not upload again)"""
     shutil.rmtree(job.input, ignore_errors=True)  # the manuscript itself is not kept, only the result
-    _store_meta(job, kind, title)
-    return redirect(url_for("main.result", job_id=job.id), 303)
+    _store_meta(job, kind, title, repo)
+    return redirect(url_for("main.result", job_id=job.id, **(query or {})), 303)
 
 
 # --- home ------------------------------------------------------------------------------------------------------------------
@@ -184,7 +184,8 @@ def _repo_check(kind: str, label: str):
     if kind == "overleaf" and not (_cfg("OVERLEAF_TOKEN_FILE") and Path(_cfg("OVERLEAF_TOKEN_FILE")).is_file()):
         raise UserError("Overleaf projects cannot be checked on this server.", 404)
     if request.method == "GET":
-        return render_template("sanity_repo.html", kind=kind, label=label, url=request.args.get("url", "")[:300])
+        carry = sanityview.View.from_args(request.args).query()  # the way the last result was shown (dismissals, grouping, folding)
+        return render_template("sanity_repo.html", kind=kind, label=label, url=request.args.get("url", "")[:300], carry=carry)
     try:
         ref = repos.parse_url(request.form.get("url", ""), kind, _cfg("GITHUB_ORGANISATION"))
     except repos.RepoError as error:
@@ -197,7 +198,8 @@ def _repo_check(kind: str, label: str):
     cache = _jobs().repo_dir(ref.key)  # the checkout stays there for the next check
     with _guard(job):
         _run(job, "sanity_repo", params, network=True, extra_env={"LANGSCI_REPO_DIR": str(cache)})
-    return _finish(job, "sanity", f"{kind}: {ref.id}")
+    repo = {"kind": kind, "url": request.form["url"].strip()[:300]}
+    return _finish(job, "sanity", f"{kind}: {ref.id}", repo=repo, query=sanityview.View.from_args(request.form).query())
 
 
 @bp.route("/sanity/github", methods=["GET", "POST"])
@@ -228,7 +230,12 @@ def result(job_id):
             zip_url = public + download_path if public else url_for("main.download", job_id=job.id, _external=True)
             overleaf = f"https://www.overleaf.com/docs?snip_uri={quote(zip_url, safe='')}&engine=xelatex"
         return render_template("result_doc2tex.html", title=meta["title"], texts=data["texts"], overleaf=overleaf, download_path=download_path)
-    return render_template("result_sanity.html", title=meta["title"], files=data["files"], images=data["images"])
+    view = sanityview.View.from_args(request.args)
+    page = sanityview.apply(data["files"], data["images"], view)
+    again = None
+    if meta.get("repo"):  # check the same project again; how you look at it (dismissals, grouping) is carried along: it is in the address, not on the server
+        again = url_for(f"main.sanity_{meta['repo']['kind']}", url=meta["repo"]["url"], **view.query())
+    return render_template("result_sanity.html", title=meta["title"], job_id=job.id, page=page, again=again)
 
 
 @bp.get("/download/<job_id>.zip")

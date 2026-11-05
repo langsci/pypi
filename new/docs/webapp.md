@@ -9,10 +9,10 @@ package: `doc2tex`, `txt2bib` (references to BibTeX), `normalizebib` and the gui
 | Address | What | Notes |
 |---|---|---|
 | `/` | all services | |
-| `POST /doc2tex` | odt -> LaTeX (`convert` + `ziptex`) | result at `/result/<job>`: four texts (book, chapter, preamble, expert), link to Overleaf, zip at `/download/<job>.zip` |
+| `POST /doc2tex` | odt -> LaTeX (`convert` + `ziptex`) | result at `/result/<job>`: four texts (book, chapter, preamble, expert) in **tabs** (CSS only, no script), link to Overleaf, zip at `/download/<job>.zip` |
 | `/txt2bib` | pasted references, one per line -> BibTeX | formerly `/doc2bib` (redirects) |
 | `/normalizebib` | pasted BibTeX -> normalized | same code as the command `normalizebib` (the old page called it with `split_preamble=False`, which doubled the `@` of a first record) |
-| `POST /sanity` | one tex or bib file -> guideline check | |
+| `POST /sanity` | one tex or bib file -> guideline check | the result page can **dismiss** a message or all messages of its kind, **group** messages by kind inside each file, and **collapse** the file reports; all of it is kept in the address of the page (`?hide=..&skip=..&group=class&fold=1`), nothing on the server; see `sanityview.py` |
 | `/sanity/github`, `/sanity/overleaf` | GitHub project `github.com/langsci/<number>` or Overleaf project | **POST** (the old `GET` addresses `/githubsanity?githuburl=` redirect to the prefilled form); Overleaf only if `OVERLEAF_TOKEN_FILE` is set |
 | `/eaf2cldf`, `/flex2cldf` | **placeholders**: a page saying "planned", `POST` gives 501 | see below |
 | `/health` | `ok` | for monitoring |

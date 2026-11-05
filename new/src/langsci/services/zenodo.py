@@ -15,6 +15,7 @@ from langsci.latex.texpatterns import (
     BOOKAUTHORP,
     CHAPTERAUTHORP,
     CHAPTERKEYWORDSP,
+    COMMENTP,
     DOIP,
     GLOTTOCODESP,
     INCLUDEPAPERP,
@@ -24,6 +25,10 @@ from langsci.latex.texpatterns import (
     PAGERANGEP,
     TITLEP,
 )
+
+
+class MetadataError(Exception):
+    """Required metadata is missing in localmetadata.tex; the message says which and how to fix it"""
 
 
 def addcomma(self, s):
@@ -106,23 +111,42 @@ class Book(Publication):
 
     def getBookMetadata(self):
         """
-        Parse the file localmetadata.tex and retrieve the metadata
+        Parse the file localmetadata.tex and retrieve the metadata. One command per line is assumed; `%` comments are ignored (the
+        template has `% \\BookDOI{}`).
+
+        Required: title, author, blurb (`\\BackBody`), digital ISBN (`\\ISBNdigital{...}` or `\\renewcommand{\\lsISBNdigital}{...}`) and
+        book DOI (`\\BookDOI`). A required field that is missing, empty or still the template's placeholder raises a MetadataError
+        that names every such field and what to write; nothing is registered with such data.
         """
 
         localmetadataf = open("localmetadata.tex", encoding="utf-8")
-        localmetadata = localmetadataf.read()
+        localmetadata = COMMENTP.sub("", localmetadataf.read())
         localmetadataf.close()
-        self.title = TITLEP.search(localmetadata).group(1)
-        print(self.title)
-        authorstring = BOOKAUTHORP.search(localmetadata).group(1)
+        problems = []
+
+        def required(name, pattern, how, placeholder=None):
+            match = pattern.search(localmetadata)
+            value = match.group(1).strip() if match else ""
+            if not match:
+                problems.append(f"{name}: not found. Add {how}.")
+            elif not value:
+                problems.append(f"{name}: empty. Fill in {how}.")
+            elif placeholder and value.startswith(placeholder):
+                problems.append(f"{name}: still the template's placeholder ({value}). Replace it in {how}.")
+            else:
+                return value
+            return ""
+
+        self.title = required("title", TITLEP, "\\title{...}", placeholder="Change your booktitle")
+        authorstring = required("author", BOOKAUTHORP, "\\author{...}", placeholder="Change author")
         authors = []
         for i, au in enumerate(LASTAND.split(authorstring)):
             if (
                 i % 2 == 0
             ):  # get rid of splitters, i.e. "and" and "lastand" at odd positions
                 authors.append(au.strip())
-        self.authors = authors
-        self.abstract = BACKBODYP.search(localmetadata).group(1)
+        self.authors = [au for au in authors if au]
+        self.abstract = required("blurb", BACKBODYP, "\\BackBody{...}", placeholder="Change your blurb")
         try:
             self.keywords = [
                 x.strip()
@@ -132,8 +156,13 @@ class Book(Publication):
             ]
         except:
             pass
-        self.digitalisbn = ISBNP.search(localmetadata).group(1)
-        self.bookDOI = DOIP.search(localmetadata).group(1)
+        self.digitalisbn = required(
+            "digital ISBN", ISBNP, "\\ISBNdigital{...} or \\renewcommand{\\lsISBNdigital}{...}", placeholder="000-0-000000"
+        )
+        self.bookDOI = required("book DOI", DOIP, "\\BookDOI{...}")
+        if problems:
+            raise MetadataError("localmetadata.tex is incomplete; cannot register:\n  " + "\n  ".join(problems))
+        print(self.title)
 
     def getChapters(self, glottolog=False):
         """

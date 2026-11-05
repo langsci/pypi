@@ -134,7 +134,7 @@ def test_sanity_check_of_a_tex_file(client):
     response = upload(client, "/sanity", "texbib", "chapter.tex", source)
     assert response.status_code == 303
     html = page(client.get(response.headers["Location"]))
-    assert "possible errors" in html and "<h2>chapter.tex</h2>" in html and "local-upload.tex" not in html
+    assert "possible error" in html and "<summary>chapter.tex" in html and "local-upload.tex" not in html
     assert "et al." in html and 'class="issue c' in html
 
 
@@ -172,7 +172,8 @@ def test_doc2tex_converts_an_odt_and_offers_zip_and_overleaf(client, app):
     assert response.status_code == 303
     location = response.headers["Location"]
     html = page(client.get(location))
-    assert "My_paper.odt" in html and "<summary>book</summary>" in html and "<summary>preamble</summary>" in html
+    assert "My_paper.odt" in html and '<label for="tab-1">book</label>' in html and '<label for="tab-3">preamble</label>' in html
+    assert "<details" not in html and html.count('type="radio"') == 4 and html.count('<div class="panel">') == 4 and " checked>" in html  # tabs, no accordion
     assert "overleaf.com/docs?snip_uri=http%3A%2F%2Flocalhost%2Fdownload%2F" in html and "&amp;engine=xelatex" in html
     job_id = location.rsplit("/", 1)[-1]
     archive = client.get(f"/download/{job_id}.zip")
@@ -208,7 +209,7 @@ def test_doc2tex_without_skeleton_has_texts_but_no_zip(tmp_path):
     client = create_app({"DATA_DIR": str(tmp_path), "SKELETON_DIR": ""}).test_client()
     location = upload(client, "/doc2tex", "docfile", "p.odt", REAL_ODT.read_bytes()).headers["Location"]
     html = page(client.get(location))
-    assert "<summary>book</summary>" in html and "Overleaf" not in html
+    assert '<label for="tab-1">book</label>' in html and "Overleaf" not in html
 
 
 def test_doc2tex_refuses_what_is_not_an_odt(client):
@@ -848,3 +849,103 @@ def test_alerts_only_prints_nothing_without_problems(tmp_path, capsys):
     log.write("worker", rid="r2", task="txt2bib", outcome="crash", seconds=1.0, job="abcd")
     report.main([str(tmp_path / "e.jsonl"), "--alerts-only"])
     assert "reference r2" in capsys.readouterr().out
+
+
+# --- the check page: dismissing, grouping, folding (all state in the address) ------------------------------------------------
+
+from langsci.web import sanityview  # noqa: E402
+
+TWO_KINDS = (
+    b"\\documentclass{article}\n\\begin{document}\n"
+    b"Smith et al. found it in pages 12-14.\nJones et al. agree on pages 20-22.\nAn unrelated line here.\n"
+    b"\\end{document}\n"
+)
+
+
+def check_page(client, query="", source=TWO_KINDS, name="chapter.tex"):
+    location = upload(client, "/sanity", "texbib", name, source).headers["Location"]
+    return location, page(client.get(location + query))
+
+
+def hrefs(html, text):
+    """the addresses of the links with this text"""
+    import html as htmllib
+    import re
+
+    return [htmllib.unescape(m) for m in re.findall(r'<a href="([^"]*)">' + re.escape(text) + "</a>", html)]
+
+
+def test_a_message_can_be_dismissed_and_restored_with_nothing_stored_on_the_server(client, app):
+    location, html = check_page(client)
+    before = html.count('class="issue c')
+    assert before >= 2
+    dismiss = hrefs(html, "dismiss this message")[0]
+    assert "skip=" in dismiss and "#" in dismiss  # the state is in the address; the anchor keeps the reading position
+    after = page(client.get(dismiss.split("#")[0]))
+    assert after.count('class="issue c') == before - 1 and "1 message is dismissed" in after
+    restore = hrefs(after, "restore")[0]
+    assert page(client.get(restore)).count('class="issue c') == before
+    job_dir = next((Path(app.config["DATA_DIR"]) / "jobs").iterdir())
+    assert not [p for p in job_dir.rglob("*") if "dismiss" in p.name]  # no file, no cookie
+    assert "Set-Cookie" not in client.get(dismiss.split("#")[0]).headers
+
+
+def test_a_class_of_messages_can_be_dismissed_at_once(client):
+    _, html = check_page(client)
+    classes = {}
+    for query in hrefs(html, "dismiss all messages like this"):
+        classes.setdefault(query.split("hide=")[1].split("&")[0].split("#")[0], query)
+    assert len(classes) >= 2  # at least two kinds of messages in the sample
+    one = next(iter(classes.values()))
+    after = page(client.get(one.split("#")[0]))
+    assert after.count('class="issue c') < html.count('class="issue c') and "dismissed" in after
+    assert "Restore everything" in after
+
+
+def test_dismissing_survives_text_added_above_it_because_messages_are_not_identified_by_line_number(client):
+    _, html = check_page(client)
+    dismiss = hrefs(html, "dismiss this message")[0].split("#")[0]
+    shifted = TWO_KINDS.replace(b"\\begin{document}\n", b"\\begin{document}\nAdded line one.\nAdded line two.\n")
+    location, _ = check_page(client, source=shifted)
+    key = dismiss.split("skip=")[1]
+    assert page(client.get(location + "?skip=" + key)).count('class="issue c') == html.count('class="issue c') - 1
+
+
+def test_messages_can_be_grouped_by_kind_inside_each_file(client):
+    location, html = check_page(client)
+    grouped = page(client.get(location + "?group=class"))
+    assert 'class="group c' in grouped and 'class="group c' not in html
+    assert grouped.count('class="issue c') == html.count('class="issue c')  # the same messages
+    assert hrefs(grouped, "list by line") and hrefs(html, "group messages by kind")
+    assert "dismiss all messages like this" in grouped and grouped.count("dismiss all messages like this") == grouped.count('class="group c')
+    group_dismiss = hrefs(grouped, "dismiss all messages like this")[0]
+    assert "group=class" in group_dismiss  # dismissing keeps the grouping
+    assert page(client.get(group_dismiss.split("#")[0])).count('class="issue c') < grouped.count('class="issue c')
+
+
+def test_file_reports_can_be_collapsed_and_the_file_being_worked_on_stays_open(client):
+    location, html = check_page(client)
+    assert "<details id=\"f0\" open>" in html
+    folded = page(client.get(location + "?fold=1"))
+    assert '<details id="f0">' in folded and "open>" not in folded.split("</summary>")[0]
+    dismiss = hrefs(folded.replace('<details id="f0">', '<details id="f0" open>'), "dismiss this message")
+    assert dismiss  # (links exist in the folded page too; the browser opens the details on a click)
+    assert "open=f0" in dismiss[0] and "fold=1" in dismiss[0]
+    reopened = page(client.get(dismiss[0].split("#")[0]))
+    assert '<details id="f0" open>' in reopened  # still open after the reload
+    assert hrefs(html, "collapse all files") and hrefs(folded, "expand all files")
+
+
+def test_view_parameters_are_validated_and_capped():
+    view = sanityview.View.from_args({"hide": "12,../x,<script>,34,12", "skip": "a" * 30, "group": "evil", "fold": "yes", "open": "f0,;;"})
+    assert view.hide == ("12", "34") and view.skip == () and view.group == "line" and not view.fold and view.opened == ("f0",)
+    many = sanityview.View.from_args({"hide": ",".join(str(i) for i in range(500)), "skip": ",".join(f"k{i}" for i in range(500))})
+    assert len(many.hide) == sanityview.MAX_CLASSES and len(many.skip) == sanityview.MAX_ITEMS
+    assert sanityview.View().query() == {}  # the default view has no parameters
+
+
+def test_the_repository_form_carries_the_view_to_the_next_check(client):
+    html = page(client.get("/sanity/github?url=github.com/langsci/42&hide=12,34&skip=ab12&group=class&fold=1"))
+    for name, value in (("hide", "12,34"), ("skip", "ab12"), ("group", "class"), ("fold", "1")):
+        assert f'<input type="hidden" name="{name}" value="{value}">' in html
+    assert 'type="hidden"' not in page(client.get("/sanity/github"))

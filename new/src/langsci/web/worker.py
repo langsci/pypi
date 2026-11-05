@@ -11,6 +11,7 @@ Anything else that goes wrong is logged (the job's `worker.log`) and reported as
 library code (the converters print a lot) goes to that log too.
 """
 
+import hashlib
 import json
 import os
 import resource
@@ -92,8 +93,14 @@ def _error_data(error) -> dict:
         "offending": error.offendingstring,
         "post": error.post[:100],
         "msg": error.msg,
+        "cls": str(error.name),  # the kind of message: what "dismiss all like this" refers to
         "color": int(error.name) % 12,  # one of 12 colours in the stylesheet, the same for the same message
     }
+
+
+def _image_error_data(message: str) -> dict:
+    number = int(hashlib.sha1(message.encode("utf-8")).hexdigest()[:9], 16)
+    return {"line": "", "pre": "", "offending": "", "post": "", "msg": message, "cls": str(number), "color": number % 12}
 
 
 def _sanity(directory: Path) -> dict:
@@ -104,7 +111,11 @@ def _sanity(directory: Path) -> dict:
     files = [
         {"name": Path(name).name, "errors": [_error_data(e) for e in errors]} for name, errors in sorted(checked.texterrors.items())
     ]
-    images = [{"name": Path(name).name, "errors": [str(e) for e in errors]} for name, errors in sorted(checked.imgerrors.items()) if errors]
+    images = [
+        {"name": Path(name).name, "errors": [_image_error_data(str(e)) for e in errors]}
+        for name, errors in sorted(checked.imgerrors.items())
+        if errors
+    ]
     return {"files": files, "images": images}
 
 
