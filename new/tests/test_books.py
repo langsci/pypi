@@ -1,11 +1,11 @@
-"""The per-book data in catalog/data/books.toml and its loader."""
+"""The per-book data in catalog/data/books.csv and its loader."""
 
 import re
 
 import pytest
 
 from langsci.catalog import books
-from langsci.catalog.books import Language, book, listed_books, metalanguage
+from langsci.catalog.books import Language, book, edition_chains, listed_books, metalanguage
 
 
 def test_unlisted_book_has_the_defaults():
@@ -49,6 +49,26 @@ def test_successive_editions_of_a_one_language_book_treat_the_same_language():
     assert book(141).superseded_by == 297
     assert book(141).object_language == book(297).object_language
     assert book(109).superseded_by == 513 and book(109).object_language == book(513).object_language
+    assert book(295).superseded_by == 549 and book(295).superseded
+
+
+def test_edition_chains_are_made_from_superseded_by():
+    assert edition_chains() == [
+        (22, 157), (25, 195, 255, 287, 380), (46, 101, 224), (109, 513), (141, 297), (144, 231, 359), (149, 234), (251, 410), (295, 549),
+    ]  # fmt: skip
+    assert all(book(chain[0]).superseded_by == chain[1] for chain in edition_chains())
+
+
+def test_a_book_that_is_the_new_edition_of_two_books_or_editions_in_a_circle_are_refused(monkeypatch):
+    def listed(successors):
+        return {i: books.Book(id=i, superseded=True, superseded_by=s) for i, s in successors.items()}
+
+    monkeypatch.setattr(books, "listed_books", lambda: listed({1: 3, 2: 3}))
+    with pytest.raises(ValueError, match="new edition of two books"):
+        books.edition_chains()
+    monkeypatch.setattr(books, "listed_books", lambda: listed({1: 2, 2: 1}))
+    with pytest.raises(ValueError, match="circle"):
+        books.edition_chains()
 
 
 def test_non_cc_by_license():

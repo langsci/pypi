@@ -6,7 +6,7 @@ from pathlib import Path
 from langsci.catalog.record import BookRecord
 
 HEADINGS = (
-    "ID DOI edited metalanguage objectlanguage license superseded pages series seriesnumber creators title year isbn"
+    "ID DOI edited metalanguage objectlanguage license superseded pages series seriesnumber creators title year isbn superseded_by"
 ).split()
 CHAPTER_HEADINGS = ["institution", "chapter_author", "chapter_title"]
 
@@ -28,6 +28,7 @@ def _row(record: BookRecord, kind: str) -> list[str]:
         record.title,
         record.year,
         record.isbn_digital,
+        "" if record.superseded_by is None else str(record.superseded_by),  # the ID of the new edition
     ]
 
 

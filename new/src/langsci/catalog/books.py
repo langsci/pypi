@@ -136,3 +136,23 @@ def book(book_id: int) -> Book:
     """The data of a book; a book that is not listed has the defaults."""
     book_id = int(book_id)
     return listed_books().get(book_id) or Book(id=book_id)
+
+
+def edition_chains() -> list[tuple[int, ...]]:
+    """The editions of every book that has a new edition, oldest first: `(25, 195, 255, 287, 380)`, from `superseded_by` in `books.csv`.
+    Sorted by the ID of the first edition. A book that is the successor of two books, or a circle, is an error in the data."""
+    successor = {b.id: b.superseded_by for b in listed_books().values() if b.superseded_by is not None}
+    later = list(successor.values())
+    if len(later) != len(set(later)):
+        raise ValueError(f"books.csv: a book is the new edition of two books: {sorted(i for i in later if later.count(i) > 1)}")
+    chains = []
+    for first in sorted(set(successor) - set(later)):  # a book that is nobody's successor starts a chain
+        chain = [first]
+        while chain[-1] in successor:
+            chain.append(successor[chain[-1]])
+            if len(chain) > len(successor) + 1:
+                raise ValueError(f"books.csv: editions of book {first} go in a circle")
+        chains.append(tuple(chain))
+    if sum(len(chain) - 1 for chain in chains) != len(successor):
+        raise ValueError("books.csv: editions go in a circle")  # a chain without a first edition
+    return chains

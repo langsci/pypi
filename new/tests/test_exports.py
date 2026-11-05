@@ -361,9 +361,10 @@ def read_tsv(path):
 def test_catalog_table(records, tmp_path):
     assert write_catalog(records, tmp_path / "catalog.csv") == 8
     heading, rows = read_tsv(tmp_path / "catalog.csv")
-    assert heading == "ID DOI edited metalanguage objectlanguage license superseded pages series seriesnumber creators title year isbn".split()
+    assert heading == "ID DOI edited metalanguage objectlanguage license superseded pages series seriesnumber creators title year isbn superseded_by".split()
     table = {row["ID"]: row for row in rows}
     assert table["9005"]["superseded"] == "True" and table["9006"]["superseded"] == "False"
+    assert table["9005"]["superseded_by"] == "9006" and table["9006"]["superseded_by"] == ""  # the new edition is named
     assert (table["9004"]["metalanguage"], table["9001"]["objectlanguage"], table["9007"]["license"]) == ("deu", "toyi1234", "CC-BY-NC-ND 4.0")
     assert (table["9002"]["edited"], table["9001"]["edited"]) == ("editor", "author")
     assert table["9003"]["creators"] == "Müller, Jürgen & O'Brien, Zoë & Żółć, Łukasz"

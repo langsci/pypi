@@ -31,7 +31,7 @@ at the end of the run: add it to `new/src/langsci/catalog/data/title_aliases.csv
    - Rule 2: the database begins in 2024_01 with the whole history of each book in that month. If this is more than 100 above the awstats figure of 2023_11, the surplus is spread
      in equal shares over the months from the book's first month until 2024_01. Books with several editions are always spread.
 3. `total` = history + OMP + Zenodo + OAPEN.
-4. Later editions (`new/src/langsci/catalog/data/second_editions.csv`) are added to the first edition. The history table `langscidownloads_2023.csv` already has the editions merged.
+4. Later editions (`superseded_by` in `new/src/langsci/catalog/data/books.csv`) are added to the first edition. The history table `langscidownloads_2023.csv` already has the editions merged.
 
 ## Output (in `--out`)
 
@@ -62,5 +62,6 @@ sample data took 0.2 s instead of a few seconds; the plots are the slow part (ab
 - Not changed, on purpose: OAPEN rows with the same book and month **replace** each other, they do not add up (confirmed by the maintainer); the figure taken from the Zenodo page
   is the *unique downloads of all versions*.
 
-`titlemapping.py` of the old directory was an input file: its data are now `titles.csv`, `title_aliases.csv` and `second_editions.csv` (`langsci/catalog/data/`; the tiers are dropped);
-`langsci.catalog.titlemapping` loads them and gives the same `ID_to_title`, `reversematcher`, `secondeditions` and `title_to_ID` as before (checked equal to the old file; `ID_to_title` now has the prefixes "Superseded: " and "Forthcoming: " removed).
+`titlemapping.py` of the old directory was an input file: its data are now `titles.csv` and `title_aliases.csv` (`langsci/catalog/data/`; the tiers are dropped); the editions come from `superseded_by` in `books.csv`
+(`books.edition_chains()`; 109 -> 513 and 295 -> 549 are the two links that the old list did not have in common with `books.csv`, both are new editions, confirmed by the maintainer).
+`langsci.catalog.titlemapping` loads them and gives the same `ID_to_title`, `reversematcher`, `secondeditions` and `title_to_ID` as before (checked equal to the old file, plus the two new editions; `ID_to_title` now has the prefixes "Superseded: " and "Forthcoming: " removed).

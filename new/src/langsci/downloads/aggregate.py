@@ -19,7 +19,7 @@ missing or implausible figures):
      2023_11, the surplus is spread in equal parts over the months from the first month the book has other figures until 2024_01 (and
      replaces the Zenodo figure of 2024_01). Books with several editions are always spread (awstats of 2023_11 counts as 1).
 3. `total` of a month = awstats + omp + zenodo + counter.
-4. Later editions are added to the first edition (`second_editions.csv`) and removed (`result.merged`: later -> first).
+4. Later editions (the chains of `superseded_by` in `books.csv`) are added to the first edition and removed (`result.merged`: later -> first).
 """
 
 import csv
