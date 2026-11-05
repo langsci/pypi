@@ -1,14 +1,19 @@
-"""Cloning the repositories that are to be checked: GitHub (organisation langsci) and Overleaf.
+"""The repositories that are to be checked: GitHub (organisation langsci) and Overleaf.
 
-Only two kinds of repository are accepted, with strictly parsed identifiers; the clone is shallow, goes into a per-job directory
-and runs git with hooks, submodules and every protocol but https switched off. The Overleaf token is not part of any command line,
-URL or log: git asks a helper (`GIT_ASKPASS`) which prints the contents of the token file.
+Only two kinds of repository are accepted, with strictly parsed identifiers. A repository that was checked stays on the server
+(`checkout` in its cache directory), so that checking it again only fetches what changed. The checker never reads the checkout
+itself: it works on a copy (`export_tree`) from which `.git` and every symbolic link are removed (`prepare`).
+
+git runs with hooks and every protocol but https switched off, shallow, without submodules. The Overleaf token is not part of any
+command line, URL or log: git asks a helper (`GIT_ASKPASS`) which prints the contents of the token file.
 """
 
+import fcntl
 import os
 import re
 import shutil
 import subprocess
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -33,6 +38,11 @@ class RepoRef:
         if self.kind == "github":
             return f"https://github.com/{GITHUB_ORGANISATION}/{self.id}.git"
         return f"https://git@git.overleaf.com/{self.id}"
+
+    @property
+    def key(self) -> str:
+        """The name of the cache directory (safe: kind and id are validated)"""
+        return f"{self.kind}-{self.id}"
 
 
 def parse_url(text: str, kind: str, organisation: str = GITHUB_ORGANISATION) -> RepoRef:
@@ -64,29 +74,23 @@ def write_askpass(directory: Path) -> Path:
     return script
 
 
-def clone_command(ref: RepoRef, target: Path) -> list[str]:
-    return [
-        "git",
-        "-c", "core.hooksPath=/dev/null",
-        "-c", "protocol.allow=never",
-        "-c", "protocol.https.allow=always",
-        "-c", "credential.helper=",
-        "clone", "--depth", "1", "--single-branch", "--no-tags", "--no-recurse-submodules",
-        "--filter=blob:limit=20m",
-        "--", ref.url, str(target),
-    ]  # fmt: skip
+# --- git ---------------------------------------------------------------------------------------------------------------------
 
 
-def clone(ref: RepoRef, target: Path, home: Path, token_file: str | None = None, askpass: str | None = None, timeout: int = 200) -> None:
-    """Shallow clone of the repository into `target`; RepoError if git fails"""
+def _git(arguments: list[str], *, home: Path, ref: RepoRef, token_file: str | None, askpass: str | None, timeout: int,
+         protocols: tuple[str, ...] = ("https",), cwd: Path | None = None) -> None:  # fmt: skip
+    """One git command with everything dangerous switched off; RepoError if it fails"""
     env = {name: os.environ[name] for name in ("PATH", "LANG") if name in os.environ}
     env.update(HOME=str(home), GIT_TERMINAL_PROMPT="0", GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL="/dev/null")
     if ref.kind == "overleaf":
         if not token_file or not askpass:
             raise RepoError("Overleaf projects cannot be checked on this server.")
         env.update(GIT_ASKPASS=askpass, LANGSCI_OVERLEAF_TOKEN_FILE=token_file)
+    config = ["-c", "core.hooksPath=/dev/null", "-c", "protocol.allow=never", "-c", "credential.helper=", "-c", "core.fsmonitor=false"]
+    for protocol in protocols:
+        config += ["-c", f"protocol.{protocol}.allow=always"]
     try:
-        subprocess.run(clone_command(ref, target), env=env, capture_output=True, text=True, timeout=timeout, check=True)
+        subprocess.run(["git", *config, *arguments], env=env, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=True)
     except subprocess.TimeoutExpired:
         raise RepoError("Fetching the repository took too long.") from None
     except subprocess.CalledProcessError as error:
@@ -98,8 +102,60 @@ def clone(ref: RepoRef, target: Path, home: Path, token_file: str | None = None,
         raise RepoError("git is not installed on this server.") from None
 
 
+def clone_command(ref: RepoRef, target: Path, url: str | None = None) -> list[str]:
+    """The arguments of the shallow clone (without the `git -c ...` that `_git` puts in front)"""
+    return [
+        "clone", "--depth", "1", "--single-branch", "--no-tags", "--no-recurse-submodules", "--filter=blob:limit=20m",
+        "--", url or ref.url, str(target),
+    ]  # fmt: skip
+
+
+@contextmanager
+def locked(cache: Path):
+    """Exclusive lock on a repository's cache directory: two requests for the same repository do not fetch at the same time"""
+    cache.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with open(cache / "lock", "a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def update(ref: RepoRef, checkout: Path, home: Path, token_file: str | None = None, askpass: str | None = None,
+           timeout: int = 200, url: str | None = None, protocols: tuple[str, ...] = ("https",)) -> None:  # fmt: skip
+    """Make `checkout` the current state of the repository: fetch and reset if it exists, else clone.
+
+    Shallow; a repository whose history was rewritten is handled by the fetch of the head. If updating fails, the checkout is thrown
+    away and cloned again once. `url` and `protocols` are for the tests only (a local repository)."""
+    common = dict(home=home, ref=ref, token_file=token_file, askpass=askpass, timeout=timeout, protocols=protocols)
+    if (checkout / ".git").is_dir():
+        try:
+            _git(["fetch", "--depth", "1", "--no-tags", "origin", "HEAD"], cwd=checkout, **common)
+            _git(["reset", "--hard", "--quiet", "FETCH_HEAD"], cwd=checkout, **common)
+            _git(["clean", "-fdxq"], cwd=checkout, **common)
+            return
+        except RepoError:
+            shutil.rmtree(checkout, ignore_errors=True)
+    _git(clone_command(ref, checkout, url), **common)
+
+
+def tree_size(directory: Path) -> int:
+    """Bytes of the regular files below `directory`, without .git"""
+    total = 0
+    for path in directory.rglob("*"):
+        if ".git" not in path.relative_to(directory).parts and path.is_file() and not path.is_symlink():
+            total += path.stat().st_size
+    return total
+
+
+def export_tree(checkout: Path, target: Path) -> None:
+    """A copy of the checkout without `.git`; symbolic links are copied as links (and removed by `prepare`, never followed)"""
+    shutil.copytree(checkout, target, symlinks=True, ignore=shutil.ignore_patterns(".git"))
+
+
 def prepare(directory: Path, limit: int) -> None:
-    """Make a clone safe to read: delete the .git directory and every symbolic link or special file (a link to /etc/passwd named
+    """Make a copy safe to read: delete the .git directory, every symbolic link and every special file (a link to /etc/passwd named
     main.tex would otherwise show its contents in the error excerpts); RepoError if the files add up to more than `limit` bytes"""
     total = 0
     for path in sorted(directory.rglob("*"), key=lambda p: len(p.parts)):

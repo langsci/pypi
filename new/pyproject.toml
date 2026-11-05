@@ -36,7 +36,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "langsci.catalog" = ["data/*.csv"]
-"langsci.web" = ["templates/*.html", "static/*.css"]
+"langsci.web" = ["templates/*.html", "static/*.css", "skeleton/*", "skeleton/*/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

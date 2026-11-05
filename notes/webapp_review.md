@@ -14,7 +14,7 @@ Three Pyramid projects below `projects/`, with the symlinks of the live server t
 | `doc4tex/doc4tex/views/templates/`, `views/views.py` vs `templates/` | The `views/` directory also contains a copy of `templates/` (symlink). `views/default.py`/`notfound.py` are cookiecutter leftovers; they do register the `home` view and the 404 page, so they are part of the app. | templates: use `doc4tex/doc4tex/templates/`; `views/templates/` stale |
 | `doc4tex/doc4tex/{__init__.py.bak,__init__.py.cp,templates/.eaf2cldf.pt.swp,views/.git}` | editor and backup debris | stale |
 | `doc2tex/doc2tex/` (+ `production.ini`, `pyramid.wsgi`, `helloworld.py`, `myproject.log`, `dist/doc2tex-0.0.tar.gz`) | The first version: one 404-line `views.py`, the routes in `__init__.py`; contains the CLDF code (`conversionresult`, `otc`) that doc4tex lost. | stale, but see assets |
-| `doc2tex/assets/skeletonbase/` | **The LangSci LaTeX skeleton** (48 files, 4 MB: `langscibook.cls`, `.sty` files, `unified.bst`, fonts, `Makefile`, sample figure). `Document.ziptex` copies it into every zip that is offered to Overleaf. `assets/pics` are images. | **canonical asset** (not code; deployment data, `SKELETON_DIR`) |
+| `doc2tex/assets/skeletonbase/` | **The LangSci LaTeX skeleton** (48 files, 4 MB: `langscibook.cls`, `.sty` files, `unified.bst`, fonts, `Makefile`, sample figure). `Document.ziptex` copies it into every zip that is offered to Overleaf. `assets/pics` are images. | **canonical asset**. Now `new/src/langsci/web/skeleton/` (432 KB: the 10 font files removed on the user's instruction, `modfonts` dropped from `main.tex`, the fonts' README removed); `SKELETON_DIR` can point elsewhere. See finding F55. |
 | `doc3tex/` | An unfinished Pyramid cookiecutter scaffold (mako templates, a 6-line view) around a copy of the doc2tex views. | stale |
 | `doc2tex/doc2tex/static/theme.min.css`, `pyramid*.png`, bootstrap 3.3.7 and jQuery from CDNs in every template | Heavy front end for pages that are forms and textareas. | dropped |
 
@@ -59,8 +59,10 @@ Findings, most serious first. "New" says what `langsci.web` does about it.
    (-> Apache error log), visible in the process list, and stored in `.git/config` of the clone. New: `GIT_ASKPASS` helper that reads the
    token file; the token never appears in an argument, a log or a clone.
 7. **`os.chdir()` in `cloneorpull`** in a threaded server (races between requests), `git pull` into persistent clones (state shared between
-   users), `GET` requests that clone repositories (crawlers, link prefetching and cross-site requests can trigger work). New: no `chdir`,
-   shallow clone into a per-job directory that is removed, repository checks are **POST** forms; the old GET URLs redirect to the prefilled form.
+   users), `GET` requests that clone repositories (crawlers, link prefetching and cross-site requests can trigger work). New: no `chdir`;
+   repository checks are **POST** forms (the old GET URLs redirect to the prefilled form). The user wants repeated checks of the same project
+   (`old/further_instructions`), so the checkout is **kept** per repository (`DATA_DIR/repos/<kind>-<id>`, shallow, `fetch` + `reset --hard` + `clean`,
+   lock per repository, deleted after `REPO_TTL_SECONDS`); the checker only ever sees a copy without `.git` and symlinks; in the sandbox only that repository's cache is writable.
 8. **Repository URLs**: `"langsci" in url` / `"overleaf" in url` decide the host by substring and `m.group(1)` crashes with a 500 when the
    regex does not match; the clone target is built from the match, which is safe, but an arbitrary clone of an arbitrary GitHub ID is possible
    and hooks/submodule settings of the cloned repository are not considered. New: strict parsing (GitHub: organisation `langsci` only,

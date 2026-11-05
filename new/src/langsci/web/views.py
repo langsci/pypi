@@ -3,10 +3,11 @@
 import contextlib
 import json
 import shutil
+import time
 from pathlib import Path
 from urllib.parse import quote
 
-from flask import Blueprint, abort, current_app, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, current_app, g, redirect, render_template, request, send_file, url_for
 
 from langsci.web import repos
 from langsci.web.uploads import UserError, check_suffix, display_name, read_text, save_upload, validate_odt
@@ -59,6 +60,29 @@ def _cfg(name):
     return current_app.config[name]
 
 
+def _new_job(kind: str):
+    job = _jobs().new(kind)
+    g.job_ref = job.id[:4]  # for the event log: enough to find the directory, not enough to open the result
+    return job
+
+
+def _run(job, task: str, params: dict, **kwargs) -> dict:
+    """Run a worker and put its outcome (ok, user_error:<status>, crash) and duration into the event log"""
+    started, outcome = time.monotonic(), "ok"
+    try:
+        return _jobs().run(job, task, params, **kwargs)
+    except UserError as error:
+        outcome = f"user_error:{error.status}"
+        raise
+    except BaseException:
+        outcome = "crash"
+        raise
+    finally:
+        current_app.extensions["langsci_events"].write(
+            "worker", rid=g.get("request_id"), task=task, outcome=outcome, seconds=round(time.monotonic() - started, 1), job=job.id[:4]
+        )
+
+
 def _store_meta(job, kind: str, title: str) -> None:
     (job.path / "meta.json").write_text(json.dumps({"kind": kind, "title": title}), encoding="utf-8")
 
@@ -97,13 +121,13 @@ def doc2tex():
     if storage is None or not storage.filename:
         raise UserError("You did not choose a file.")
     suffix = check_suffix(storage.filename, _cfg("UPLOAD_SUFFIXES"))
-    job = _jobs().new("doc2tex")
+    job = _new_job("doc2tex")
     with _guard(job):
         path = job.input / f"upload{suffix}"
         save_upload(storage, path, _cfg("MAX_CONTENT_LENGTH"))
         if suffix == ".odt":
             validate_odt(path, _cfg("MAX_ODT_UNCOMPRESSED_BYTES"), _cfg("MAX_ODT_ENTRIES"), _cfg("MAX_ODT_RATIO"))
-        _jobs().run(job, "doc2tex", {})
+        _run(job, "doc2tex", {})
     return _finish(job, "doc2tex", display_name(storage.filename))
 
 
@@ -119,9 +143,9 @@ def _bib_tool(task: str, template: str, example: str):
     text, output = example, ""
     if request.method == "POST":
         text = read_text(request.form.get("bibinput", ""), _cfg("MAX_TEXT_BYTES"), "The text")
-        job = _jobs().new(task)
+        job = _new_job(task)
         try:
-            output = _jobs().run(job, task, {"text": text})["output"]
+            output = _run(job, task, {"text": text})["output"]
         finally:
             _jobs().discard(job)  # nothing to keep
     return render_template(template, bibinput=text, biboutput=output)
@@ -149,10 +173,10 @@ def sanity():
         raise UserError("You did not choose a file.")
     suffix = check_suffix(storage.filename, {".tex", ".bib"})
     text = read_text(storage.stream.read(_cfg("MAX_TEXT_BYTES") + 1), _cfg("MAX_TEXT_BYTES"), "The file")
-    job = _jobs().new("sanity")
+    job = _new_job("sanity")
     with _guard(job):
         (job.input / f"local-upload{suffix}").write_text(text, encoding="utf-8")  # SanityDir only looks at local*.tex|bib
-        _jobs().run(job, "sanity", {"display_name": display_name(storage.filename)})
+        _run(job, "sanity", {"display_name": display_name(storage.filename)})
     return _finish(job, "sanity", display_name(storage.filename))
 
 
@@ -169,9 +193,10 @@ def _repo_check(kind: str, label: str):
     if kind == "overleaf":
         params["token_file"] = str(_cfg("OVERLEAF_TOKEN_FILE"))
         params["askpass"] = str(repos.write_askpass(Path(_cfg("DATA_DIR")) / "bin"))
-    job = _jobs().new("sanity")
+    job = _new_job("sanity")
+    cache = _jobs().repo_dir(ref.key)  # the checkout stays there for the next check
     with _guard(job):
-        _jobs().run(job, "sanity_repo", params, network=True)
+        _run(job, "sanity_repo", params, network=True, extra_env={"LANGSCI_REPO_DIR": str(cache)})
     return _finish(job, "sanity", f"{kind}: {ref.id}")
 
 

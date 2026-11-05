@@ -2,7 +2,7 @@
 # All settings and their defaults: src/langsci/web/config.py
 
 DATA_DIR = "/var/lib/langsci-web"                 # writable by the web server's user only (mode 0700), outside the document root
-SKELETON_DIR = "/opt/langsci-web/skeletonbase"    # the LangSci LaTeX skeleton (langscibook.cls, ...); without it there is no zip/Overleaf link
+#SKELETON_DIR = "/opt/langsci-web/skeleton"      # a LangSci LaTeX skeleton for the zip; default: the one in the package (no fonts)
 PUBLIC_BASE_URL = "https://tools.example.org"     # scheme + host as seen from outside; Overleaf fetches the zip from here
 
 # Run the converters and checkers in a sandbox (bubblewrap): read-only file system, only the own job directory is writable,

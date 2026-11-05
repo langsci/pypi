@@ -170,10 +170,19 @@ Not done, and why:
   placeholders), `bibpatterns.py:86` (unused `format` argument `pages`). Not touched.
 
 ### 5.4 Other
-
 - Pandoc replacing w2l: first define "good output" with the user.
 - `doc2tex --help` raises `ValueError` as the old script did (the first argument must be a file name).
 - The user guide has a press section, limitations and tests updated for the press code (2026-11-05).
+
+### 5.5 Web application (state after 2026-11-05)
+
+- **At the start of every session read `old/further_instructions`** (the user adds instructions there; check for updates).
+- `langsci.web` is done and committed: Flask, no JS, worker subprocesses, event log + `report`, repository checkouts cached in `DATA_DIR/repos`, packaged
+  skeleton without fonts (`langsci/web/skeleton`), Apache/mod_wsgi files in `new/deploy/`. Docs: `new/docs/webapp.md`, `new/docs/logging.md`; review of the old app
+  and the canonical/stale verdict: `notes/webapp_review.md`; findings F52-F55.
+- Verified with a private Apache 2.4.69 + mod_wsgi 5.0.2 (`apt-get download libapache2-mod-wsgi-py3`, `dpkg -x`, no root needed). The system-wide install (a2enmod, user, cron, logrotate) is untested.
+- Placeholders `/eaf2cldf`, `/flex2cldf` (501): the CLDF code will come from the package `eldpy`, to be reviewed. Pandoc may replace soffice/w2l (task function `doc2tex` in `worker.py` is the only place).
+- Open: F55 (skeleton class vs TeX Live 2026), retention periods and mail recipient (`logging.md`), sandbox adoption in production, authentication/rate limiting (Apache).
 
 ## 6. Working style that the user expects
 

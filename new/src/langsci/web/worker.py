@@ -12,6 +12,7 @@ library code (the converters print a lot) goes to that log too.
 """
 
 import json
+import os
 import resource
 import shutil
 import sys
@@ -117,19 +118,31 @@ def sanity(job: Path, params: dict, config: dict) -> dict:
 
 
 def sanity_repo(job: Path, params: dict, config: dict) -> dict:
+    """Check a GitHub or Overleaf project. The checkout stays in the repository's cache directory (LANGSCI_REPO_DIR, set by the
+    application; inside the job if there is none), so that a repeated check only fetches the changes; the checker works on a
+    clean copy that is deleted again."""
     from langsci.web import repos
 
     ref = repos.RepoRef(params["kind"], params["id"])
-    target = job / "repo"
+    limit = config["MAX_REPO_BYTES"]
+    cache = Path(os.environ.get("LANGSCI_REPO_DIR") or job / "cache")
+    checkout, copy = cache / "checkout", job / "repo"
     try:
-        repos.clone(ref, target, home=job / "home", token_file=params.get("token_file"), askpass=params.get("askpass"))
-        repos.prepare(target, config["MAX_REPO_BYTES"])
+        with repos.locked(cache):
+            repos.update(ref, checkout, home=job / "home", token_file=params.get("token_file"), askpass=params.get("askpass"))
+            if repos.tree_size(checkout) > limit:
+                shutil.rmtree(checkout, ignore_errors=True)
+                raise repos.RepoError("The repository is too large to be checked here.")
+            os.utime(cache)  # marks the cache as used, for the cleanup of old ones
+            repos.export_tree(checkout, copy)
+        repos.prepare(copy, limit)
     except repos.RepoError as error:
+        shutil.rmtree(copy, ignore_errors=True)
         raise TaskError(str(error)) from None
     try:
-        return _sanity(target)
+        return _sanity(copy)
     finally:
-        shutil.rmtree(target, ignore_errors=True)
+        shutil.rmtree(copy, ignore_errors=True)
 
 
 TASKS = {"doc2tex": doc2tex, "txt2bib": txt2bib, "normalizebib": normalizebib, "sanity": sanity, "sanity_repo": sanity_repo}

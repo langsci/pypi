@@ -53,12 +53,14 @@ class Job:
 
 
 class Jobs:
-    def __init__(self, config):
+    def __init__(self, config, events=None):
         self.config = config
+        self.events = events  # an EventLog or None
         self.root = Path(config["DATA_DIR"]) / "jobs"
         self.locks = Path(config["DATA_DIR"]) / "locks"
-        self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
-        self.locks.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.repos = Path(config["DATA_DIR"]) / "repos"
+        for directory in (self.root, self.locks, self.repos):
+            directory.mkdir(parents=True, exist_ok=True, mode=0o700)
 
     # --- directories ---------------------------------------------------------------------------------------------
 
@@ -93,48 +95,68 @@ class Jobs:
         return self.cleanup(now)
 
     def cleanup(self, now: float | None = None) -> int:
+        """Delete expired jobs and repository caches that were not used for REPO_TTL_SECONDS; returns the number of jobs deleted"""
         now = time.time() if now is None else now
         deleted = 0
         for path in self.root.iterdir():
             if path.is_dir() and now - path.stat().st_mtime > self.config["JOB_TTL_SECONDS"]:
                 shutil.rmtree(path, ignore_errors=True)
                 deleted += 1
+        expired_repos = 0
+        for path in self.repos.iterdir():
+            if path.is_dir() and now - path.stat().st_mtime > self.config["REPO_TTL_SECONDS"]:
+                shutil.rmtree(path, ignore_errors=True)
+                expired_repos += 1
+        if self.events and (deleted or expired_repos):
+            self.events.write("cleanup", jobs=deleted, repos=expired_repos)
         return deleted
+
+    def repo_dir(self, key: str) -> Path:
+        """The cache directory of a repository (`RepoRef.key`: kind and validated id); created, mode 0700"""
+        if not re.fullmatch(r"(github|overleaf)-[0-9a-f]+a?", key):
+            raise ValueError(f"not a repository key: {key!r}")
+        path = self.repos / key
+        path.mkdir(mode=0o700, exist_ok=True)
+        return path
 
     # --- running -------------------------------------------------------------------------------------------------
 
     @contextlib.contextmanager
     def slot(self):
-        """Hold one of MAX_JOBS slots, or raise UserError 503"""
-        handles = []
-        try:
+        """Hold one of MAX_JOBS slots; wait up to SLOT_WAIT_SECONDS for one, then UserError 503"""
+        deadline = time.monotonic() + float(self.config["SLOT_WAIT_SECONDS"])
+        handle = None
+        while handle is None:
             for number in range(int(self.config["MAX_JOBS"])):
-                handle = open(self.locks / f"slot{number}", "a")
+                candidate = open(self.locks / f"slot{number}", "a")
                 try:
-                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    fcntl.flock(candidate, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except BlockingIOError:
-                    handle.close()
+                    candidate.close()
                     continue
-                handles.append(handle)
+                handle = candidate
                 break
             else:
-                raise UserError("The server is busy with other jobs. Please try again in a minute.", 503)
+                if time.monotonic() >= deadline:
+                    raise UserError("The server is busy with other jobs. Please try again in a minute.", 503)
+                time.sleep(0.1)
+        try:
             yield
         finally:
-            for handle in handles:
-                fcntl.flock(handle, fcntl.LOCK_UN)
-                handle.close()
+            fcntl.flock(handle, fcntl.LOCK_UN)
+            handle.close()
 
-    def _environment(self, job: Job) -> dict:
+    def _environment(self, job: Job, extra: dict | None = None) -> dict:
         home = job.path / "home"
         home.mkdir(mode=0o700, exist_ok=True)
         tmp = job.path / "tmp"
         tmp.mkdir(mode=0o700, exist_ok=True)
         env = {name: os.environ[name] for name in ("PATH", "JAVA_HOME", "LANG") if name in os.environ}
         env.update(HOME=str(home), TMPDIR=str(tmp), PYTHONUTF8="1", LC_ALL="C.UTF-8", PYTHONDONTWRITEBYTECODE="1")
+        env.update(extra or {})
         return env
 
-    def run(self, job: Job, task: str, params: dict, network: bool = False) -> dict:
+    def run(self, job: Job, task: str, params: dict, network: bool = False, extra_env: dict | None = None) -> dict:
         """Run the worker for `task` and return the `data` of its result; raises UserError for problems of the input,
         timeouts and busy servers, RuntimeError for failures of the worker itself (details are in `worker.log` of the job)"""
         config = self.config
@@ -153,7 +175,7 @@ class Jobs:
             process = subprocess.Popen(  # noqa: S603 (a fixed command; nothing from the client is part of it)
                 command,
                 cwd=job.path,
-                env=self._environment(job),
+                env=self._environment(job, extra_env),
                 stdin=subprocess.DEVNULL,
                 stdout=log,
                 stderr=subprocess.STDOUT,

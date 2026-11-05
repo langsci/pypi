@@ -14,6 +14,7 @@ import pytest
 pytest.importorskip("flask")
 
 from langsci.web import create_app, repos  # noqa: E402
+from langsci.web.config import DEFAULTS  # noqa: E402
 from langsci.web.jobs import Jobs  # noqa: E402
 from langsci.web.uploads import ODT_MIMETYPE, UserError, check_suffix, display_name, read_text, validate_odt  # noqa: E402
 
@@ -192,8 +193,19 @@ def test_doc2tex_public_base_url_is_used_for_the_overleaf_link(tmp_path, skeleto
 
 
 @needs_w2l
-def test_doc2tex_without_skeleton_has_texts_but_no_zip(tmp_path):
+def test_the_packaged_skeleton_has_no_fonts_and_makes_a_complete_project_zip(tmp_path):
+    skeleton = Path(DEFAULTS["SKELETON_DIR"])
+    assert (skeleton / "langscibook.cls").is_file() and not [p for p in skeleton.rglob("*") if p.suffix in (".otf", ".ttf")]
+    assert "modfonts" not in (skeleton / "main.tex").read_text()  # the modified fonts are not part of it
     client = create_app({"DATA_DIR": str(tmp_path)}).test_client()
+    location = upload(client, "/doc2tex", "docfile", "p.odt", REAL_ODT.read_bytes()).headers["Location"]
+    names = zipfile.ZipFile(io.BytesIO(client.get(f"/download/{location.rsplit('/', 1)[1]}.zip").data)).namelist()
+    assert {"main.tex", "langscibook.cls", "chapters/filename.tex", "localcommands.tex"} <= set(names)
+
+
+@needs_w2l
+def test_doc2tex_without_skeleton_has_texts_but_no_zip(tmp_path):
+    client = create_app({"DATA_DIR": str(tmp_path), "SKELETON_DIR": ""}).test_client()
     location = upload(client, "/doc2tex", "docfile", "p.odt", REAL_ODT.read_bytes()).headers["Location"]
     html = page(client.get(location))
     assert "<summary>book</summary>" in html and "Overleaf" not in html
@@ -261,7 +273,7 @@ def test_unknown_expired_and_malformed_job_ids(client):
 
 
 def test_jobs_get_refuses_ids_before_touching_the_file_system(tmp_path):
-    jobs = Jobs({"DATA_DIR": str(tmp_path), "MAX_JOBS": 1, "JOB_TTL_SECONDS": 10})
+    jobs = Jobs(DEFAULTS | {"DATA_DIR": str(tmp_path), "MAX_JOBS": 1, "JOB_TTL_SECONDS": 10, "SLOT_WAIT_SECONDS": 0})
     assert jobs.get("../../etc") is None and jobs.get("") is None and jobs.get(None) is None
     job = jobs.new("x")
     assert jobs.get(job.id).path == job.path and len(job.id) == 22
@@ -269,14 +281,14 @@ def test_jobs_get_refuses_ids_before_touching_the_file_system(tmp_path):
 
 
 def test_expired_jobs_are_deleted(tmp_path):
-    jobs = Jobs({"DATA_DIR": str(tmp_path), "MAX_JOBS": 1, "JOB_TTL_SECONDS": 10})
+    jobs = Jobs(DEFAULTS | {"DATA_DIR": str(tmp_path), "MAX_JOBS": 1, "JOB_TTL_SECONDS": 10, "SLOT_WAIT_SECONDS": 0})
     old, fresh = jobs.new("x"), jobs.new("x")
     os.utime(old.path, (time.time() - 100, time.time() - 100))
     assert jobs.cleanup() == 1 and not old.path.exists() and fresh.path.exists()
 
 
 def test_cleanup_sweeps_only_every_ten_minutes(tmp_path):
-    jobs = Jobs({"DATA_DIR": str(tmp_path), "MAX_JOBS": 1, "JOB_TTL_SECONDS": 10})
+    jobs = Jobs(DEFAULTS | {"DATA_DIR": str(tmp_path), "MAX_JOBS": 1, "JOB_TTL_SECONDS": 10, "SLOT_WAIT_SECONDS": 0})
     old = jobs.new("x")  # new() sweeps once
     os.utime(old.path, (time.time() - 100, time.time() - 100))
     assert jobs.maybe_cleanup() == 0 and old.path.exists()
@@ -328,7 +340,7 @@ def test_the_worker_prefix_comes_first_and_the_environment_is_minimal(tmp_path):
 
 
 def test_only_max_jobs_workers_run_at_once(tmp_path):
-    jobs = Jobs({"DATA_DIR": str(tmp_path), "MAX_JOBS": 2, "JOB_TTL_SECONDS": 10})
+    jobs = Jobs(DEFAULTS | {"DATA_DIR": str(tmp_path), "MAX_JOBS": 2, "JOB_TTL_SECONDS": 10, "SLOT_WAIT_SECONDS": 0})
     with jobs.slot(), jobs.slot():
         with pytest.raises(UserError) as busy:
             with jobs.slot():
@@ -339,7 +351,7 @@ def test_only_max_jobs_workers_run_at_once(tmp_path):
 
 
 def test_busy_server_answers_503(tmp_path):
-    app = create_app({"DATA_DIR": str(tmp_path), "MAX_JOBS": 1})
+    app = create_app({"DATA_DIR": str(tmp_path), "MAX_JOBS": 1, "SLOT_WAIT_SECONDS": 0})
     jobs = app.extensions["langsci_jobs"]
     with jobs.slot():
         response = app.test_client().post("/txt2bib", data={"bibinput": REFERENCE})
@@ -389,12 +401,11 @@ def test_overleaf_urls():
             repos.parse_url(bad, "overleaf")
 
 
-def test_clone_command_is_locked_down_and_has_no_token(tmp_path):
-    command = repos.clone_command(repos.RepoRef("overleaf", "5f3e1a2b3c4d5e6f7a8b9c0d"), tmp_path / "x")
-    joined = " ".join(command)
-    assert "core.hooksPath=/dev/null" in joined and "protocol.allow=never" in joined and "--depth 1" in joined
-    assert "token" not in joined.lower() and "@git.overleaf.com" in joined and command[command.index("--") + 1].startswith("https://")
-
+def test_clone_arguments_are_a_shallow_single_branch_clone_without_submodules(tmp_path):
+    ref = repos.RepoRef("overleaf", "5f3e1a2b3c4d5e6f7a8b9c0d")
+    command = repos.clone_command(ref, tmp_path / "x")
+    assert command[:1] == ["clone"] and "--depth" in command and "--no-recurse-submodules" in command and "--single-branch" in command
+    assert command[command.index("--") + 1] == "https://git@git.overleaf.com/5f3e1a2b3c4d5e6f7a8b9c0d" and "token" not in " ".join(command).lower()
 
 def test_askpass_helper_contains_no_secret(tmp_path):
     script = repos.write_askpass(tmp_path / "bin")
@@ -421,17 +432,142 @@ def test_prepare_removes_links_and_git_directory_and_limits_size(tmp_path):
         repos.prepare(repo, 1000)
 
 
-def test_repository_check_task(tmp_path, monkeypatch):
+needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+
+
+def make_local_repo(path: Path) -> None:
+    """A small git repository with a chapter and a symbolic link to a secret outside"""
+    import subprocess
+
+    path.mkdir(parents=True)
+    (path / "chapters").mkdir()
+    (path / "chapters" / "ch1.tex").write_text("Smith et al. found it in pages 12-14\n")
+    outside = path.parent / "secret.txt"
+    outside.write_text("top secret")
+    (path / "main.tex").symlink_to(outside)
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", "-C", str(path)]
+    subprocess.run([*git[:5], "init", "-q", str(path)], check=True)
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-qm", "first"], check=True)
+
+
+def commit(path: Path, name: str, text: str, amend: bool = False) -> None:
+    import subprocess
+
+    (path / name).write_text(text)
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", "-C", str(path)]
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-qm", "again", *(["--amend"] if amend else [])], check=True)
+
+
+@needs_git
+def test_update_clones_then_fetches_and_survives_a_rewritten_history(tmp_path):
+    origin, checkout, home = tmp_path / "origin", tmp_path / "cache" / "checkout", tmp_path / "home"
+    home.mkdir()
+    make_local_repo(origin)
+    ref = repos.RepoRef("github", "123")
+    local = dict(home=home, url=origin.as_uri(), protocols=("file",))
+    repos.update(ref, checkout, **local)
+    assert (checkout / "chapters" / "ch1.tex").exists() and (checkout / ".git").is_dir()
+    commit(origin, "chapters/ch2.tex", "second chapter\n")
+    repos.update(ref, checkout, **local)  # fetch + reset, not a second clone
+    assert (checkout / "chapters" / "ch2.tex").read_text() == "second chapter\n"
+    commit(origin, "chapters/ch2.tex", "history was rewritten\n", amend=True)
+    repos.update(ref, checkout, **local)
+    assert (checkout / "chapters" / "ch2.tex").read_text() == "history was rewritten\n"
+    (checkout / "chapters" / "stray.tex").write_text("local junk")
+    repos.update(ref, checkout, **local)
+    assert not (checkout / "chapters" / "stray.tex").exists()  # the checkout always equals the repository
+
+
+@needs_git
+def test_export_gives_a_clean_copy_and_leaves_the_checkout_alone(tmp_path):
+    origin, checkout, home = tmp_path / "origin", tmp_path / "checkout", tmp_path / "home"
+    home.mkdir()
+    make_local_repo(origin)
+    repos.update(repos.RepoRef("github", "123"), checkout, home=home, url=origin.as_uri(), protocols=("file",))
+    copy = tmp_path / "copy"
+    repos.export_tree(checkout, copy)
+    assert not (copy / ".git").exists() and (copy / "main.tex").is_symlink()  # copied as a link, never followed
+    repos.prepare(copy, 10**6)
+    assert not (copy / "main.tex").exists() and not (copy / "main.tex").is_symlink()
+    assert (checkout / ".git").is_dir() and (checkout / "main.tex").is_symlink()
+    assert repos.tree_size(checkout) == len("Smith et al. found it in pages 12-14\n")
+
+
+def test_git_is_called_without_hooks_without_foreign_protocols_and_without_token(tmp_path, monkeypatch):
+    calls = []
+
+    def record(command, **kwargs):
+        calls.append((command, kwargs["env"]))
+
+    monkeypatch.setattr(repos.subprocess, "run", record)
+    token = tmp_path / "overleaf.token"
+    token.write_text("secret-token")
+    ref = repos.RepoRef("overleaf", "5f3e1a2b3c4d5e6f7a8b9c0d")
+    repos.update(ref, tmp_path / "checkout", home=tmp_path, token_file=str(token), askpass="/x/askpass.sh")
+    command, env = calls[0]
+    joined = " ".join(command)
+    assert "core.hooksPath=/dev/null" in joined and "protocol.allow=never" in joined and "--depth 1" in joined
+    assert "protocol.https.allow=always" in joined and "protocol.file.allow" not in joined
+    assert "secret-token" not in joined and "token" not in joined.lower() and command[command.index("--") + 1] == ref.url
+    assert env["GIT_ASKPASS"] == "/x/askpass.sh" and env["LANGSCI_OVERLEAF_TOKEN_FILE"] == str(token)
+    assert "secret-token" not in " ".join(env.values())  # only the path of the token file is passed on
+
+
+def test_overleaf_needs_token_and_helper(tmp_path):
+    with pytest.raises(repos.RepoError, match="cannot be checked"):
+        repos.update(repos.RepoRef("overleaf", "5f3e1a2b3c4d5e6f7a8b9c0d"), tmp_path / "c", home=tmp_path)
+
+
+def test_repository_check_task_reuses_the_cache_and_deletes_its_copy(tmp_path, monkeypatch):
     from langsci.web import worker
 
-    def fake_clone(ref, target, home, token_file=None, askpass=None, timeout=200):
-        (target / "chapters").mkdir(parents=True)
-        (target / "chapters" / "ch1.tex").write_text("Smith et al. found it in pages 12-14\n")
+    updates = []
 
-    monkeypatch.setattr(repos, "clone", fake_clone)
-    data = worker.sanity_repo(tmp_path, {"kind": "github", "id": "123"}, {"MAX_REPO_BYTES": 10**6})
-    assert [f["name"] for f in data["files"]] == ["ch1.tex"] and data["files"][0]["errors"]
-    assert not (tmp_path / "repo").exists()  # deleted again
+    def fake_update(ref, checkout, home, token_file=None, askpass=None, **kwargs):
+        updates.append(checkout)
+        (checkout / "chapters").mkdir(parents=True, exist_ok=True)
+        (checkout / "chapters" / "ch1.tex").write_text("Smith et al. found it in pages 12-14\n")
+        (checkout / ".git").mkdir(exist_ok=True)
+
+    monkeypatch.setattr(repos, "update", fake_update)
+    cache = tmp_path / "cache"
+    monkeypatch.setenv("LANGSCI_REPO_DIR", str(cache))
+    job = tmp_path / "job"
+    job.mkdir()
+    for _ in range(2):  # the same repository twice: same cache directory
+        data = worker.sanity_repo(job, {"kind": "github", "id": "123"}, {"MAX_REPO_BYTES": 10**6})
+        assert [f["name"] for f in data["files"]] == ["ch1.tex"] and data["files"][0]["errors"]
+        assert not (job / "repo").exists()  # the copy is deleted again
+    assert updates == [cache / "checkout"] * 2 and (cache / "checkout" / ".git").is_dir()  # the checkout stays
+
+
+def test_too_large_checkout_is_removed(tmp_path, monkeypatch):
+    from langsci.web import worker
+
+    def fake_update(ref, checkout, home, **kwargs):
+        checkout.mkdir(parents=True)
+        (checkout / "big.tex").write_text("x" * 100)
+
+    monkeypatch.setattr(repos, "update", fake_update)
+    monkeypatch.setenv("LANGSCI_REPO_DIR", str(tmp_path / "cache"))
+    (tmp_path / "job").mkdir()
+    with pytest.raises(worker.TaskError, match="too large"):
+        worker.sanity_repo(tmp_path / "job", {"kind": "github", "id": "123"}, {"MAX_REPO_BYTES": 50})
+    assert not (tmp_path / "cache" / "checkout").exists()
+
+
+def test_repository_caches_are_per_repository_and_expire(tmp_path):
+    jobs = Jobs(DEFAULTS | {"DATA_DIR": str(tmp_path), "REPO_TTL_SECONDS": 100})
+    first, second = jobs.repo_dir("github-123"), jobs.repo_dir("overleaf-5f3e1a2b3c4d5e6f7a8b9c0d")
+    assert first != second and stat.S_IMODE(first.stat().st_mode) == 0o700
+    for bad in ("../x", "github-../x", "github-12/3", "other-12", ""):
+        with pytest.raises(ValueError):
+            jobs.repo_dir(bad)
+    os.utime(first, (time.time() - 1000, time.time() - 1000))
+    jobs.cleanup()
+    assert not first.exists() and second.exists()
 
 
 def test_repository_forms(client):
@@ -559,3 +695,156 @@ def test_a_crashed_job_keeps_its_log_but_not_the_manuscript_and_a_refused_one_is
     assert len(jobs) == 1 and (jobs[0] / "worker.log").read_text().strip() == "boom" and not (jobs[0] / "input").exists()
     assert upload(client, "/sanity", "texbib", "ch.exe", b"x").status_code == 400
     assert len(list((tmp_path / "d" / "jobs").iterdir())) == 1  # the refused upload left nothing
+
+
+def test_a_request_waits_for_a_free_slot_before_it_gets_503(tmp_path):
+    import threading
+
+    jobs = Jobs(DEFAULTS | {"DATA_DIR": str(tmp_path), "MAX_JOBS": 1, "SLOT_WAIT_SECONDS": 5})
+    holder_ready, release = threading.Event(), threading.Event()
+
+    def hold():
+        with jobs.slot():
+            holder_ready.set()
+            release.wait(5)
+
+    thread = threading.Thread(target=hold)
+    thread.start()
+    holder_ready.wait(5)
+    threading.Timer(0.5, release.set).start()
+    started = time.time()
+    with jobs.slot():  # waits for the holder, then gets the slot
+        waited = time.time() - started
+    thread.join()
+    assert 0.3 < waited < 4
+
+
+def test_long_texts_are_accepted(tmp_path):
+    app = create_app({"DATA_DIR": str(tmp_path)})
+    assert app.config["MAX_TEXT_BYTES"] >= 4 * 1024 * 1024 and app.config["MAX_FORM_MEMORY_SIZE"] > app.config["MAX_TEXT_BYTES"]
+    text = "% a long comment line that makes the bibliography large\n" * 25000  # 1.4 MB
+    assert len(text) > 1024 * 1024
+    response = app.test_client().post("/normalizebib", data={"bibinput": text})
+    assert response.status_code == 200 and "too long" not in page(response)
+
+
+@needs_bwrap
+def test_sandbox_gives_a_repository_check_only_its_own_cache(tmp_path):
+    import subprocess
+
+    from langsci.web.config import BWRAP_PREFIX_NET
+
+    data = tmp_path / "data"
+    (data / "jobs" / "j").mkdir(parents=True)
+    mine, other = data / "repos" / "github-12", data / "repos" / "github-34"
+    mine.mkdir(parents=True)
+    other.mkdir(parents=True)
+    (other / "private.txt").write_text("another project")
+    env = {**os.environ, "LANGSCI_REPO_DIR": str(mine)}
+    result = subprocess.run(
+        [*BWRAP_PREFIX_NET, "sh", "-c", f"touch {mine}/checkout-file; ls {data}/repos; cat {other}/private.txt"],
+        cwd=data / "jobs" / "j", capture_output=True, text=True, env=env,
+    )  # fmt: skip
+    assert result.stdout.split() == ["github-12"] and "another project" not in result.stdout
+    assert (mine / "checkout-file").exists()  # the cache of this repository is writable and survives
+
+
+# --- event log ---------------------------------------------------------------------------------------------------------------
+
+
+def read_log(app):
+    import json
+
+    return [json.loads(line) for line in Path(app.extensions["langsci_events"].path).read_text().splitlines()]
+
+
+def test_events_record_outcomes_without_content_or_secrets(tmp_path):
+    secret = "Bloomfield, Leonard. 1925. TOPSECRETTITLE. Language 1(4). 130-156."
+    app = create_app({"DATA_DIR": str(tmp_path)})
+    client = app.test_client()
+    client.post("/txt2bib", data={"bibinput": secret})
+    client.post("/sanity", data={"texbib": (io.BytesIO(b"Hello  world\n"), "private-name.tex")})
+    client.post("/sanity", data={"texbib": (io.BytesIO(b"x"), "evil.exe")})
+    client.get("/health")
+    client.get("/static/style.css")
+    events = read_log(app)
+    requests = [e for e in events if e["event"] == "request"]
+    assert [(e["endpoint"], e["status"]) for e in requests] == [("main.txt2bib", 200), ("main.sanity", 303), ("main.sanity", 400)]
+    assert requests[2]["error"].startswith("Only") or "not" in requests[2]["error"].lower()
+    workers = [e for e in events if e["event"] == "worker"]
+    assert [(e["task"], e["outcome"]) for e in workers] == [("txt2bib", "ok"), ("sanity", "ok")]
+    assert all(e["rid"] and e["ms"] >= 0 for e in requests) and all(e["seconds"] >= 0 for e in workers)
+    raw = Path(app.extensions["langsci_events"].path).read_text()
+    assert "TOPSECRETTITLE" not in raw and "private-name" not in raw  # no content, no file names
+    job_id = next(p.name for p in (tmp_path / "jobs").iterdir())
+    assert job_id not in raw and requests[1]["job"] == job_id[:4]  # only a prefix of the id (it is the key to the result)
+
+
+def test_events_record_crashes_and_timeouts_and_the_user_gets_the_same_reference(tmp_path):
+    python = make_script(tmp_path, "exit 3")
+    app = create_app({"DATA_DIR": str(tmp_path / "d"), "WORKER_PYTHON": python})
+    response = app.test_client().post("/txt2bib", data={"bibinput": "x"})
+    events = read_log(app)
+    reference = next(e["rid"] for e in events if e["event"] == "request")
+    assert response.status_code == 500 and reference in page(response)
+    assert [(e["task"], e["outcome"], e["rid"]) for e in events if e["event"] == "worker"] == [("txt2bib", "crash", reference)]
+    assert next(e for e in events if e["event"] == "request")["status"] == 500
+
+
+def test_a_log_that_cannot_be_written_does_not_fail_the_request(tmp_path, capsys):
+    blocked = tmp_path / "blocked"
+    blocked.write_text("a file where the log directory should be")
+    app = create_app({"DATA_DIR": str(tmp_path / "d")})
+    app.extensions["langsci_events"].path = blocked / "events.jsonl"
+    assert app.test_client().post("/normalizebib", data={"bibinput": "@book{a, title={T}}"}).status_code == 200
+    assert "cannot write the event log" in capsys.readouterr().err
+
+
+def test_log_can_be_switched_off_and_moved(tmp_path):
+    assert create_app({"DATA_DIR": str(tmp_path / "a"), "LOG_FILE": ""}).extensions["langsci_events"].path is None
+    moved = create_app({"DATA_DIR": str(tmp_path / "b"), "LOG_FILE": str(tmp_path / "elsewhere" / "log.jsonl")})
+    moved.test_client().get("/")
+    assert (tmp_path / "elsewhere" / "log.jsonl").exists() and not (tmp_path / "b" / "logs").exists()
+
+
+def test_cleanup_is_logged(tmp_path):
+    app = create_app({"DATA_DIR": str(tmp_path), "JOB_TTL_SECONDS": 10})
+    job = app.extensions["langsci_jobs"].new("x")
+    os.utime(job.path, (time.time() - 100, time.time() - 100))
+    app.extensions["langsci_jobs"].cleanup()
+    assert [e for e in read_log(app) if e["event"] == "cleanup"][0]["jobs"] == 1
+
+
+def test_report_summarizes_and_lists_problems(tmp_path):
+    from datetime import datetime, timedelta, timezone
+
+    from langsci.web import events, report
+
+    log = events.EventLog(tmp_path / "events.jsonl")
+    for seconds in (2.0, 4.0, 6.0):
+        log.write("worker", rid="r", task="doc2tex", outcome="ok", seconds=seconds, job="abcd")
+    log.write("worker", rid="bad1", task="doc2tex", outcome="crash", seconds=0.2, job="abcd")
+    log.write("worker", rid="slow", task="sanity", outcome="user_error:504", seconds=120.0, job="abcd")
+    log.write("worker", rid="busy", task="sanity", outcome="user_error:503", seconds=0.0, job="abcd")
+    log.write("request", rid="r", endpoint="main.doc2tex", method="POST", status=303, ms=5, bytes_in=1)
+    log.write("request", rid="busy", endpoint="main.sanity", method="POST", status=503, ms=1, bytes_in=1, error="The server is busy")
+    (tmp_path / "events.jsonl").open("a").write("garbage line\n")
+    summary = report.summarize(report.read_events([tmp_path / "events.jsonl"]))
+    assert summary["outcomes"]["doc2tex"] == {"ok": 3, "crash": 1} and summary["durations"]["doc2tex"] == [2.0, 4.0, 6.0]
+    assert [(what, rid) for _, what, rid, _ in summary["problems"]] == [("crash", "bad1"), ("user_error:504", "slow")]  # busy is no problem
+    text = report.format_summary(summary)
+    assert "doc2tex" in text and "4.0 / 6.0 / 6.0 s" in text and "503 The server is busy: 1" in text
+    # --since drops what is older
+    assert list(report.read_events([tmp_path / "events.jsonl"], datetime.now(timezone.utc) + timedelta(days=1))) == []
+    assert report.parse_since("7d") < report.parse_since("12h") and report.parse_since("2026-11-01").day == 1
+
+
+def test_alerts_only_prints_nothing_without_problems(tmp_path, capsys):
+    from langsci.web import events, report
+
+    log = events.EventLog(tmp_path / "e.jsonl")
+    log.write("worker", rid="r", task="txt2bib", outcome="ok", seconds=1.0, job="abcd")
+    assert report.main([str(tmp_path / "e.jsonl"), "--alerts-only"]) == 0 and capsys.readouterr().out == ""
+    log.write("worker", rid="r2", task="txt2bib", outcome="crash", seconds=1.0, job="abcd")
+    report.main([str(tmp_path / "e.jsonl"), "--alerts-only"])
+    assert "reference r2" in capsys.readouterr().out

@@ -14,8 +14,9 @@ DEFAULTS = {
     # Jobs (uploads, results, zips) live below this directory; it must be writable by the user of the web server and
     # must NOT be inside the document root.
     "DATA_DIR": "/var/lib/langsci-web",
-    # The LangSci LaTeX skeleton (langscibook.cls, ...) that ziptex copies into the zip for Overleaf; None: no zip.
-    "SKELETON_DIR": None,
+    # The LangSci LaTeX skeleton (langscibook.cls, ...) that ziptex copies into the zip for Overleaf. Default: the one in the package
+    # (`langsci/web/skeleton`, without the fonts: it uses the standard fonts of the TeX installation). "" switches the zip off.
+    "SKELETON_DIR": str(Path(__file__).parent / "skeleton"),
     # Scheme and host under which the site is reached from outside, e.g. "https://tools.example.org" (no path: the application
     # adds its own); used for the Overleaf link, because Overleaf fetches the zip. Empty: taken from the request.
     "PUBLIC_BASE_URL": "",
@@ -24,13 +25,17 @@ DEFAULTS = {
     "WORKER_PYTHON": None,
     # --- limits ------------------------------------------------------------------------------------------------------
     "MAX_CONTENT_LENGTH": 25 * 1024 * 1024,  # bytes per request (an odt file)
-    "MAX_TEXT_BYTES": 512 * 1024,  # bytes per pasted text or uploaded tex/bib file
+    "MAX_TEXT_BYTES": 8 * 1024 * 1024,  # bytes per pasted text or uploaded tex/bib file (a long bibliography is several MB)
     "MAX_ODT_UNCOMPRESSED_BYTES": 400 * 1024 * 1024,  # sum over the entries of the odt (zip bomb guard)
     "MAX_ODT_ENTRIES": 5000,
     "MAX_ODT_RATIO": 200,  # uncompressed / compressed, per entry
-    "MAX_REPO_BYTES": 300 * 1024 * 1024,  # size of a cloned repository
-    "MAX_JOBS": 2,  # jobs running at the same time; more requests get "busy, try again" (503)
-    "JOB_TTL_SECONDS": 24 * 3600,  # jobs older than this are deleted
+    "MAX_REPO_BYTES": 300 * 1024 * 1024,  # size of a checked-out repository
+    "MAX_JOBS": 2,  # jobs running at the same time
+    "SLOT_WAIT_SECONDS": 15,  # a request waits this long for a free slot before it gets "busy, try again" (503)
+    "JOB_TTL_SECONDS": 24 * 3600,  # jobs (results, zips) older than this are deleted
+    # Repositories that were checked stay on the server, so that a repeated check only fetches what changed. Unused ones are deleted
+    # after this time. (Overleaf projects may be private manuscripts: keep it short if that matters.)
+    "REPO_TTL_SECONDS": 30 * 24 * 3600,
     "TIMEOUTS": {"doc2tex": 300, "sanity": 120, "txt2bib": 60, "normalizebib": 60, "repo": 240},  # seconds, wall clock
     "CPU_SECONDS": 600,  # RLIMIT_CPU of a worker (the Java converter counts)
     "MAX_FILE_BYTES": 1024 * 1024 * 1024,  # RLIMIT_FSIZE of a worker
@@ -43,6 +48,8 @@ DEFAULTS = {
     "UPLOAD_SUFFIXES": [".odt"],  # accepted for doc2tex ("odt" only, as before; docx/doc need soffice)
     "GITHUB_ORGANISATION": "langsci",
     "OVERLEAF_TOKEN_FILE": None,  # file with the Overleaf git token; None switches the Overleaf check off
+    # --- logging (see new/docs/webapp.md) ----------------------------------------------------------------------------
+    "LOG_FILE": None,  # the event log (JSON lines); None: DATA_DIR/logs/events.jsonl; "" switches it off
 }
 
 
@@ -61,10 +68,12 @@ def default_worker_python() -> str:
 # is the only writable path, DATA_DIR itself is an empty tmpfs around it), gives it private /tmp and /var/tmp, and cuts the
 # network (BWRAP_PREFIX) or leaves it (BWRAP_PREFIX_NET, for the repository checks). If the virtual environment or the converters
 # live below /home, add `--tmpfs /home` only together with `--ro-bind` lines for them. The wrapper is a shell snippet because the
-# job directory is the current directory of the worker.
+# job directory is the current directory of the worker. A repository check also gets its own cache directory (the variable
+# LANGSCI_REPO_DIR, set by the application) writable; the caches of other repositories stay invisible.
 _BWRAP = (
     'D="$(dirname "$(dirname "$PWD")")"; exec bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /var/tmp --tmpfs /tmp '
-    '--tmpfs "$D" --bind "$PWD" "$PWD" --chdir "$PWD" --unshare-all {net}--die-with-parent --new-session -- "$@"'
+    '--tmpfs "$D" --bind "$PWD" "$PWD" ${{LANGSCI_REPO_DIR:+--bind "$LANGSCI_REPO_DIR" "$LANGSCI_REPO_DIR"}} '
+    '--chdir "$PWD" --unshare-all {net}--die-with-parent --new-session -- "$@"'
 )
 BWRAP_PREFIX = ["/bin/sh", "-c", _BWRAP.format(net=""), "sh"]
 BWRAP_PREFIX_NET = ["/bin/sh", "-c", _BWRAP.format(net="--share-net "), "sh"]
