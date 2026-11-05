@@ -1,14 +1,13 @@
 # Handover: langsci refactoring
 
-Read this first in a new session. Then `notes/findings.md` (status, findings F1-F24),
+Read this first in a new session. Then `notes/findings.md` (status, findings F1-F40),
 `new/docs/user-guide.md` (what the tools do) and `instructions/00..05_*.txt` (the original task).
-`notes/strategy_latex_part.txt` is the old running log, kept for history.
+`notes/strategy_latex_part.txt` is the old running log, kept for history. `notes/binaries_strategy.md` is the plan for Linux binaries.
 
 State at the end of the last session (see `git log` for HEAD): working tree clean except the untracked
 `old/langsci/catalog/`, `old/langsci/imtvault/`, `old/langsci_tests.py`, `old/wrapperscripts/`
-(deliberately not committed: `old/wrapperscripts` is still 589 MB of data, 3,474 files, after the user deleted
-part of the ProQuest xml files; 579 MB of it is `imports/inel/`, which the user said to **ignore**: INEL corpus data
-(csv, exs, exb, xml), not part of the refactoring).
+(deliberately not committed: `old/wrapperscripts` holds 589 MB of data, 579 MB of it `imports/inel/`, which the user said
+to **ignore**: INEL corpus data, not part of the refactoring).
 
 ## 1. Task and rules
 
@@ -27,10 +26,11 @@ Turn the user's `langsci` code (`old/`) into one clean installable package in `n
 | Part | State |
 |---|---|
 | Package `langsci` with `bib`, `latex`, `conversion`, `cli` | migrated, tested; `doc2tex` and `normalizebib` are console commands |
-| Scripts `bibscripts/{deduplicate_bib,dezoterorize}`, `textools/{autoindex,fixindex,sanitylocal,sanitygit,LaTexAccents}` | in `new/scripts/`, listed in `new/scripts/README.md` |
-| Tests | 126 default tests (a few seconds) + 3 opt-in corpus tests (129 in total; about 6 minutes for the whole corpus) |
+| Package `langsci` with `catalog`, `services`, `resources`, `imtvault`, `_vendor` | migrated 2026-11-05, see 5.1 |
+| Scripts `bibscripts`, `textools`, and the press scripts (`omptools`, `proofreadingtools`, `zenodotools`, `exports`, `bodtools`, `paperhivetools`, `imtvault`) | in `new/scripts/`, listed in `new/scripts/README.md` |
+| Tests | 186 default tests (about 14 s) + 3 opt-in corpus tests (about 6 minutes for the whole corpus) |
 | Phase 4.1 (unused imports) | done |
-| Findings F1-F24 | see `notes/findings.md`; fixed ones are covered by tests |
+| Findings F1-F40 | see `notes/findings.md`; fixed ones are covered by tests |
 | User guide | written, examples checked against the real tools |
 
 Bib parsing (the last work item): `parsefields` in `new/src/langsci/bib/bibtools.py` accepts
@@ -78,68 +78,68 @@ LANGSCI_TARGET=old .venv-old/bin/python -m pytest -o addopts="" -m "not corpus" 
 - w2l will eventually be replaced by pandoc; "good output" is not yet defined. Keep the converter behind `convert()`.
 - Unicode surrogates from w2l: a valid pair becomes the real character, a lone half `UNICODESURROGATE<hex>`.
 - Do not change `old/`.
+- `imtvault/philosophicalnonsense.py` is **not migrated** (byte-identical duplicate of `wikidata_exclude.py`; user: "can go"). `wikidata_exclude.py` is the kept name.
+- `catalog` parses langsci-press.org. The site currently has a rendering problem and its HTML is not as expected:
+  crawler tests must run on saved/fixture HTML, never against the live site, and a failing live crawl is not a regression.
+- Binaries (Linux only is sufficient) are wanted for the `wrapperscripts` tools: strategy in `notes/binaries_strategy.md`.
+- The Lucene store is **not** part of this project; imtvault only has to produce JSON in the specified shape (section 4a).
+  **The specification itself is not in the repository**; ask the user for it before touching the JSON fields (F30).
+- Priorities (2026-11-05): ONIX is **deprioritized** (`onixtemplates` not migrated, `generate_proquest` and other ONIX
+  generators later); `omp2yaml.py` **stays in `old/` as is** (reference, not needed); the `degruyter`/`oup`/`cup`/`inel`
+  import scripts (`wrapperscripts/imports/`) are **low priority**.
+
+## 4a. Domain background (user, 2026-11-05): what the press code is for
+
+Use this for every manual, docstring and guide section about `catalog`, `services` and `imtvault`.
+
+- **catalog**: parses langsci-press.org (OMP-based site) into book metadata (`catalogmetadata`, `omp2yaml`, `titlemapping`,
+  `validation`, ONIX templates). Exports for distributors (ProQuest, EBSCO, KU, Scopus, VLB) are built from it.
+  The site currently renders incorrectly, so the HTML is not as the crawler expects.
+- **imtvault** extracts all linguistic interlinear glossed examples from the books. The pipeline:
+  1. extract examples (`extractgll`, `interlinear`);
+  2. enrich them with entities from **GROBID/NERD** (returns Wikidata IDs) and with **Glottolog** (`services.webglottolog`);
+  3. link the Wikidata IDs into a tailored representation of the Wikidata ontology (`wikidatagraph`, `transitiveclosure`):
+     all nodes above a given ID are stored too (*instance of* and *subclass of*). The ontology contains **loops**; the code
+     must catch them (a regression test with a cyclic graph is required);
+  4. write JSON for import into a **Lucene store** (external, not in this repository; only the specified format counts).
+- **Blacklist** = `imtvault/misextractions.py`: Wikidata IDs that must **never** be assigned to a linguistic example
+  (NERD over-extracts items from American pop culture, sitcoms, radio stations, ...). `named_entities.get_entities` and
+  `get_parent_entities` apply it. Any refactoring must keep it applied and testable.
+  `wikidata_exclude.excludelist` is a different list (ontology classes the graph crawl in `wikidatagraph` does not follow upwards;
+  inferred from the code, not confirmed by the user). `wikidata_ids` is the list of start IDs for the crawl.
+- Data modules (`wikidata_ids`, `wikidata_exclude`, `misextractions`) are data, not code: candidates for data files (same
+  question as `bibnouns`).
 
 ## 5. What is not done
 
-### 5.1 Migrate the PRESS / CLDF part (the main job)
+### 5.1 PRESS / CLDF part: state after the 2026-11-05 session
 
-Arrived after the LATEX part was finished; never migrated. Import graph (verified with an AST scan):
+Done (tests: 186 passed, 1 expected failure, 3 corpus tests opt-in):
 
-| Subpackage | Imports from the package | Third-party |
-|---|---|---|
-| `latex` | nothing | PIL |
-| `bib` | `latex` | none |
-| `conversion` | `bib` | none |
-| `services` (`zenodo`, `webglottolog`, `analyzepaperhive`) | `latex.texpatterns` (star import in `zenodo`) | requests, bs4 |
-| `catalog` (7 files) | nothing | bs4, langdetect, lxml, requests, sqlalchemy, yaml |
-| `imtvault` (11 files, 13,163 lines, of which `wikidata_ids.py` 7,071, `misextractions.py` 1,903; `wikidata_exclude.py` and `philosophicalnonsense.py` are byte-identical, 1,520 lines each, so one is redundant: ask the user which name to keep) | `catalog.titlemapping`, `services.webglottolog`, `resources.lgrlist` | wptools, lxml, requests |
+- `langsci.catalog` (`catalogmetadata`, `langscipressorg_webcrawler`, `titlemapping`, `validation`), `langsci.services`
+  (`webglottolog`, `zenodo`), `langsci.resources` (`lgrlist`, `macroareas`), `langsci.imtvault` (`imtvaultconstants`,
+  `interlinear`, `named_entities`, `extractgll`, `wikidatagraph`, `transitiveclosure`, data: `misextractions`,
+  `wikidata_exclude`, `wikidata_ids`), `langsci._vendor.LaTexAccents` (third-party, unmodified, moved from `scripts/textools`).
+- Layering test (`tests/test_layering.py`), offline tests (`test_catalog.py`, `test_imtvault.py`: blacklist,
+  NERD filtering, Wikidata crawl with a fake fetcher, closure and loops), `langsci_tests.py` ported to
+  `tests/test_legacy_langsci_tests.py` (6 cases are an expected failure, F40).
+- Scripts in `new/scripts/`: `omptools/*`, `proofreadingtools/*`, `zenodotools/registerzenodo`, `exports/{generate_catalog,generate_ebsco,ku_csv}`,
+  `bodtools/bodxml2`, `paperhivetools/analyzepaperhive`, `imtvault/integrate_entities`. Only imports were fixed (verified by
+  `pyflakes`, `py_compile`, `generate_catalog --help`, live runs of the Glottolog and Wikidata code; the crawler cannot
+  be checked against the broken site).
+- Extras in `pyproject.toml`: `web`, `wikidata`, `exports`, `proofreading`, `bod`. Findings F25-F40.
+- Strategy for Linux binaries: `notes/binaries_strategy.md` (PyInstaller spike done for 3 binaries).
 
-The dependency direction is one way (press -> latex). `langsci_tests.py` (old root) tests only `latex` and
-`bib` (`from latex import ...`, `from bib import bibtools`).
+Not done, and why:
 
-Known problems in the unmigrated code:
-
-- `imtvault/extractgll.py` and `interlinear.py` do `import LaTexAccents`, a file that lives in
-  `scripts/textools/`, not in the package. It must move into the package. It is third-party code, so the place
-  (for example `langsci/_vendor/`) and the licence note need the user's decision.
-- `old/wrapperscripts/exports/ku_csv.py` imports `from langsci.langscipressorg_webcrawler` (missing `catalog.`): already broken.
-- `services/zenodo.py`: `from langsci.latex.texpatterns import *` (finding F1 pattern).
-- `old/wrapperscripts/zenodotools/registerzenodo.py` reads a `zenodo.token` from the current directory:
-  never commit tokens.
-- `old/wrapperscripts/bibscripts/*` are identical to `old/bibscripts/*` (already migrated).
-
-`old/wrapperscripts/` (not yet looked at in detail): 18 Python scripts, 3,164 lines, plus data
-(`imports/inel/`: 1,871 csv, 267 exs, 266 xml, 266 exb = 579 MB, **ignore** (user decision); `exports/`: 632 ProQuest
-xml left of 1,538, 7 xlsx/xslx; `catalog.csv`). Re-count before relying on these numbers: the user is deleting data
-files. Groups and their needs:
-
-| Directory | Scripts | Imports / extra dependencies |
-|---|---|---|
-| `exports/` | `generate_catalog`, `generate_ebsco`, `generate_ku`, `generate_proquest` (792 lines), `generate_scopus`, `ku_csv` | `catalog.*`; openpyxl, xlrd, xlsxwriter, requests, yaml |
-| `imports/` | `extract_degruyter` (519); the sibling directory `inel/` is data and out of scope | pymupdf / fitz |
-| `omptools/` | `getforthcoming`, `proofreadingqueue`, `refubium`, `wikicite` | `catalog.langscipressorg_webcrawler`; bs4, requests |
-| `proofreadingtools/` | `assignproofreaders`, `proofreadingdensity`, `proofreading_email` | `catalog.*`; matplotlib, numpy, pypdf, requests |
-| `zenodotools/` | `registerzenodo` | `services.zenodo` |
-| `bodtools/` | `bodxml2` | PyPDF2, yaml, imports `catalogmetadata` and `langscipressorg_webcrawler` without package path |
-| `paperhivetools/` | (no `.py`) | |
-
-Proposed steps (same method as for the LATEX part; each step one commit):
-
-1. Write the inventory the workflow asks for (`notes/inventory.txt`, step 2 of `instructions/05_workflow.txt`)
-   only as far as it is new: the table above is the result for the package; script-level details are open.
-2. Add `.gitignore` entries for the data in `old/wrapperscripts` (at least `imports/inel/`, `exports/proquest/`, `*.xlsx`) before any `git add`.
-3. Copy `catalog`, `services` into `new/src/langsci/`, absolute imports, raw-string fixes (AST-proven identical),
-   replace the `zenodo` star import, add extras in `new/pyproject.toml` (for example `press` = bs4, requests,
-   lxml, langdetect, sqlalchemy, pyyaml) and note them in the user guide.
-4. Add a layering test (AST scan): `latex`, `bib`, `conversion`, `resources` must not import
-   `catalog`, `services`, `imtvault`.
-5. Characterization tests for what runs offline (`titlemapping`, `validation`, `catalogmetadata`, `onixtemplates`);
-   the crawler and `zenodo` need the network or credentials: smoke import only, say so.
-6. Migrate `imtvault`; decide first whether the data modules (`wikidata_ids`, `wikidata_exclude`,
-   `philosophicalnonsense`, `misextractions`) become data files (same question as `bibnouns`, Q8).
-7. Move the `wrapperscripts` scripts into `new/scripts/<group>/` and add them to `new/scripts/README.md`.
-8. Move `langsci_tests.py` into `new/tests/` and make it pass (workflow step 8).
-9. Final checks of `instructions/05_workflow.txt` step 9 (`find new -type l` empty, no `sys.path.insert` in `new/`, ...).
+- **JSON for the Lucene store**: the specification is not in the repository; `extractgll` cannot run (F30). Ask the user
+  for the specification, then fix `extractgll`/`interlinear`/`integrate_entities` against it and add a schema test.
+- `exports/generate_ku.py` (needs `get_download_url`, F39), ONIX generators (`generate_proquest`, `generate_scopus`,
+  `onixtemplates`; deprioritized), `omp2yaml` (stays in `old/`), `wrapperscripts/imports/` (low priority).
+- Data modules as data files (Q8, with `bibnouns`); `imtvault` still has stale copies of `ONE_LANGUAGE_BOOKS` and
+  `SUPERSEDED` (F29).
+- `old/wrapperscripts/` data (579 MB INEL, ProQuest xml, xlsx) was never copied and is not in git (old additions stay untracked).
+- Step 9 of `instructions/05_workflow.txt` (final checks) was not run as a whole.
 
 ### 5.2 Phase 4 remainder (behaviour-preserving, one commit each)
 
@@ -162,7 +162,7 @@ Proposed steps (same method as for the LATEX part; each step one commit):
 
 - Pandoc replacing w2l: first define "good output" with the user.
 - `doc2tex --help` raises `ValueError` as the old script did (the first argument must be a file name).
-- The user guide says "Known limitations" and "Tests"; update both when the press code lands.
+- The user guide has a press section, limitations and tests updated for the press code (2026-11-05).
 
 ## 6. Working style that the user expects
 

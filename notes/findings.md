@@ -11,12 +11,12 @@ Scope: what is in `old/` and was analysed: `langsci/{bib,latex,conversion}` and 
 | Goal (`instructions/01_goal.txt`) | State |
 |---|---|
 | Installable package instead of symlinks | Done. `new/src/langsci`, `pip install -e new/`, `find new -type l` is empty, no `sys.path` tricks. |
-| One copy of each module | Done for `bib`, `latex`, `conversion`. |
+| One copy of each module | Done for `bib`, `latex`, `conversion`, `catalog`, `services`, `resources`, `imtvault`. |
 | Central tasks as commands | Done: `doc2tex`, `normalizebib` (`langsci.cli.*:main`). |
-| Secondary scripts | Done: `new/scripts/{bibscripts,textools}` + `README.md`; no star imports, no `sys.path` hacks. |
+| Secondary scripts | Done: `new/scripts/{bibscripts,textools}` and the press scripts + `README.md`; no star imports, no `sys.path` hacks. |
 | Behaviour preserved | Yes, except the intentional changes in section 3. Verified by golden tests made from the old code, by the corpus tests and by differential runs (section 5). |
 | One package or several | **Decided: one distribution `langsci`** with optional extras (user decision). |
-| `langsci_tests.py` to `new/tests` | Not done; it tests `latex` and `bib` only (imports `from latex import ...`, `from bib import bibtools`). |
+| `langsci_tests.py` to `new/tests` | Done: `tests/test_legacy_langsci_tests.py`; the assertion-free `TestSanity` is dropped, 6 cases are an expected failure (F40, same in the old code). |
 
 Python is required to be 3.13 or newer. Pillow (`sanity` extra) and GitPython (`git` extra) are optional.
 
@@ -51,6 +51,22 @@ Legend: **fixed** = changed in `new/` and covered by tests; **kept** = behaviour
 | F22 | Bib field values: the old parser only understood `{...}` values; quoted values (`author = "X"`), bare integers and month macros garbled the record. | fixed: `parsefields` accepts `{...}`, bare integers (`year = 1999,`) and, in `month`, `jan`..`dec` (written as `{1}`..`{12}`); a value in quotation marks is reported and the record is kept unchanged. Anything else is refused and kept verbatim. |
 | F23 | `checkmonths` flagged `month = {3}` as incorrect (`int("{3}")`). | fixed. |
 | F24 | `asciify.py`: pyflakes reports the dict key `'_'` twice with different values (lines 51, 79). | **open**, not looked at. |
+| F25 | `catalog/onixtemplates.py` cannot be imported: `proquest_template` is an f-string over names that do not exist at module level (`NameError: today`). Nothing imports it; `generate_proquest.py` has its own copy. | not migrated (ONIX is deprioritized by the maintainer). |
+| F26 | `langscipressorg_webcrawler.get_wiki_citation` used undefined names (`citeinfo`, `book_ID`, ...): always `NameError`. `wrapperscripts/omptools/wikicite.py` has the working version inline. | removed in `new/`. |
+| F27 | `get_ISBN_digital/softcover/hardcover(soup, drophyphens=...)` ignore the argument (always `True`). | open, kept. |
+| F28 | `titlemapping`: the titles "Einführung in die grammatische Beschreibung des Deutschen" and "Analyzing meaning" belong to two IDs each; `title_to_ID` returns the last one. IDs 157, 195, 255 are listed under several categories of `booklist`. | open, data question. |
+| F29 | `catalogmetadata.ONE_LANGUAGE_BOOKS[483]` has an empty ISO code and the name `'Celtic '`. `imtvaultconstants.ONE_LANGUAGE_BOOKS` (23 entries) and `SUPERSEDED` (7 IDs) are stale second copies of the data in `catalogmetadata` (61 entries; 18 IDs); entries in both agree. | open: `imtvault` should import the `catalog` tables once the maintainer confirms. |
+| F30 | `imtvault.extractgll` cannot run: `gll(..., parent_entities=True)` is not a parameter (`extract_parent_entities`), `thisgll.book_ID` does not exist (`gll` sets `doc_ID`), the language *name* from `\ili{}` is passed as `glottocode`, the abbreviations read from `abbreviations.tex` are never passed on, after a `UnicodeDecodeError` the previous file's text is used. `integrate_entities.py` expects `book_ID` in the JSON. The JSON specification for the Lucene import is not in the repository. | **open, blocked**: needs the specification of the JSON. |
+| F31 | `named_entities.get_title` called `wptools` which was never imported; the bare `except` hid the `NameError`, so an uncached ID always got the label `None` (and the `None` was cached). `get_parent_entities`: `parent not in entities` compares an ID with a list of dicts, so it is always true; the default exclusion list is `misextractions`. | kept (explicit, documented in the code); open. |
+| F32 | `wikidatagraph` imported `nonsense` from `philosophicalnonsense.py`, a name that file does not define (`excludelist`): `ImportError`. | fixed: uses `wikidata_exclude.excludelist`; `philosophicalnonsense.py` (byte-identical copy) is not migrated. |
+| F33 | `wikidata_ids` has 7,069 entries but 2,949 distinct IDs; `misextractions` 1,897 / 1,553; `wikidata_exclude` 1,518 / 1,500. The crawl does not skip an ID that was already crawled earlier in the same initial list. | open (duplicate network requests). |
+| F34 | `imtvault` module code read `g2.json`, `entitiestitles.json`, `closure.csv` from the working directory **on import**. | fixed: read on first use. |
+| F35 | `transitiveclosure`: an unknown loop stopped the run with `0/0` (`ZeroDivisionError`). | an `OntologyLoopError` naming the loop; same behaviour otherwise (checked against the old code on 300 random trees). |
+| F36 | `interlinear.striptex`: `re.sub(r"\footnote{...}")` read `\f` as form feed; footnotes were never removed. | fixed (same class as F15). |
+| F37 | `omp2yaml.py` opens a MySQL connection with user and password at import time. | stays in `old/` (maintainer); never copy the credentials into `new/`. |
+| F38 | `LaTexAccents.py` (third-party, unmodified) has invalid escape sequences (`SyntaxWarning`; a `SyntaxError` in a future Python); it has no licence header. | open; the file now lives in `langsci/_vendor/`. |
+| F39 | `exports/generate_ku.py` imports `get_download_url` from the crawler; no such function exists. `exports/ku_csv.py` imported from `langsci.langscipressorg_webcrawler` (missing `catalog.`). | `generate_ku.py` not migrated (blocked: what `get_download_url` returned is unknown); `ku_csv.py` import fixed. |
+| F40 | `Record("Bailey, Guy & Ross, Garry. 1988. ...")`: for plain-text references with two authors the second author is put into the key twice (`BaileyRossRoss1988`, with `BaileyRoss1988` in `ids`). `Record.__init__` already appends the second creator, then `conform()` -> `adaptkey()` appends it again. Same in the old code; the old `langsci_tests.py` (written before `adaptkey`) fails on it. Affects `doc2tex` and the web application. | **open**; fixing changes keys in the output. The 6 cases are an `expectedFailure` test in `tests/test_legacy_langsci_tests.py`. |
 
 ## 3. Intentional behaviour changes (old -> new)
 
@@ -76,6 +92,11 @@ For users of the old scripts and for the web application:
 10. Bib field values (F22): quoted values are reported and the record is kept unchanged; bare integers and
     month macros are accepted; `month` is written as a number. `sanitylocal` prints `N possible errors found`
     with a space (it was `Npossible`).
+11. Press code (2026-11-05): `imtvault` reads its cache files on first use, not on import; `wikidatagraph` uses
+    `wikidata_exclude.excludelist` (F32); an unknown ontology loop raises `OntologyLoopError` (F35); footnotes are removed
+    in `interlinear.striptex` (F36); `named_entities.get_title` no longer pretends to query Wikidata (F31);
+    `get_wiki_citation` is gone (F26); `ku_csv.py` import fixed (F39). `onixtemplates`, `generate_ku`, `generate_proquest`,
+    `generate_scopus`, `omp2yaml` and `imports/` are not migrated.
 
 ## 4. Open items and decisions
 

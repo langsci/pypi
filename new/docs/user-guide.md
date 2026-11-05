@@ -6,6 +6,7 @@ check BibTeX files, check LaTeX sources against the LangSci guidelines.
 - [Installation](#installation)
 - [Commands](#commands): `doc2tex`, `normalizebib`
 - [Scripts](#scripts)
+- [Press code](#press-code-catalog-services-imtvault)
 - [Guideline checks](#guideline-checks-sanitylocal-and-sanitygit)
 - [Using the library](#using-the-library)
 - [What the tools never do, and what they leave to you](#rules-of-thumb)
@@ -25,6 +26,9 @@ python -m venv .venv
 |---|---|
 | `sanity` | Pillow: image checks in `sanitylocal` / `sanitygit` (`langsci.latex.sanity` cannot be imported without it) |
 | `git` | GitPython: `sanitygit` |
+| `web` | requests, beautifulsoup4: `langsci.catalog`, `langsci.services`, `langsci.imtvault`, and most press scripts |
+| `wikidata` | wptools: `langsci.imtvault.wikidatagraph` |
+| `exports`, `proofreading`, `bod` | extra packages of single press scripts, see `new/scripts/README.md` |
 | `test` | pytest and the above, to run the tests |
 
 Without extras only the commands and the bib tools are available. After the install,
@@ -117,7 +121,7 @@ Plain scripts in `new/scripts/`, run as `python new/scripts/<group>/<name>.py`. 
 | `textools/fixindex.py` | `python fixindex.py [TYPES [BASENAME]]` | Fixes the sort keys of `main.adx`, `main.ldx`, `main.sdx` **in place** (`TYPES` is any of `a`, `l`, `s`; default `a`, basename `main`). The original is kept as `main.ldx.bak`. A line that cannot be parsed is kept and a `WARNING` is printed. |
 | `textools/sanitylocal.py` | `python sanitylocal.py [DIR [CODE ...]]` | Guideline check of a local project, see next section. |
 | `textools/sanitygit.py` | `python sanitygit.py URL [TOKEN]` | Clones or pulls a GitHub (`langsci/NN`) or Overleaf repository, then runs the same checks. Needs the network and the `git` extra. |
-| `textools/LaTexAccents.py` | module | Converts LaTeX accents to UTF-8. Third-party code by Hayk Aleksanyan, unmodified. |
+| `textools/LaTexAccents.py` | moved | Now `langsci/_vendor/LaTexAccents.py` (third-party code by Hayk Aleksanyan, unmodified); used by `langsci.imtvault`. |
 
 **`deduplicate_bib.py`**: records with the same year and author whose titles are identical (apart from
 braces) or one contained in the other are merged. The first record keeps its key and type; for every other
@@ -219,6 +223,28 @@ server paths (`/home/doc2tex/skeletonbase`, `/var/www/wlport`, `/tmp`).
 
 Module-level state is gone; calls do not influence each other.
 
+## Press code: `catalog`, `services`, `imtvault`
+
+Install with `pip install -e "new/[web]"` (`wikidata` adds `wptools`). None of this is needed for the commands.
+
+- `langsci.catalog`: parses book pages of langsci-press.org (`langscipressorg_webcrawler`: citation, ISBNs,
+  chapters, blurb, biosketches), book metadata tables (`catalogmetadata`), ID <-> title (`titlemapping`).
+- `langsci.services`: Glottolog lookups (`webglottolog`: name -> glottocode -> ISO 639-3, countries, coordinates)
+  and Zenodo registration (`zenodo`).
+- `langsci.imtvault`: extracts all interlinear glossed examples from the books, enriches them with entities
+  (Wikidata IDs from a GROBID/NERD service, ancestors from a tailored copy of the Wikidata ontology) and with
+  Glottolog data, and prepares JSON for import into an external Lucene store (the store is not part of this
+  project).
+  - `interlinear.gll`: one example (source words, glosses, translation, citation, categories, entities).
+  - `named_entities`: NERD lookup. Wikidata IDs in `misextractions` are a **blacklist**: NERD
+    over-extracts sitcoms, radio stations and other pop-culture items, and these IDs are never assigned to an
+    example. Reads `entitiestitles.json` and `closure.csv` from the current directory when first needed.
+  - `wikidatagraph` (`python -m langsci.imtvault.wikidatagraph`, needs network and `wptools`): collects all superclasses (and,
+    for the starting IDs, classes they are instances of) in `superclasses.json`. IDs in `wikidata_exclude` are not followed.
+  - `transitiveclosure` (`python -m langsci.imtvault.transitiveclosure`): `superclasses.json` -> `closure.csv`.
+    The ontology has loops; the known ones are skipped (`KNOWN_LOOPS`), any other loop stops with `OntologyLoopError`.
+  - `extractgll`: see Known limitations.
+
 ## Rules of thumb
 
 - **Records are never deleted** by `normalizebib` or `deduplicate_bib` (except `--restrict`, and empty text).
@@ -237,7 +263,10 @@ Module-level state is gone; calls do not influence each other.
 - `deduplicate_bib.py` drops fields outside its list (see above).
 - One conversion step ("remove marked up white space and punctuation" in `getModtext`) never matches because
   of a regex bug; fixing it would change the output (`notes/findings.md`, F19).
-- The `catalog`, `imtvault`, `services` modules of the old package are not part of this installation yet.
+- The press modules (`catalog`, `services`, `imtvault`) are only as good as their inputs: langsci-press.org
+  currently renders incorrectly, so the crawler reports `could not retrieve citeinfo`. `imtvault.extractgll`
+  does not run in its present form (F30), the ONIX generators and `omp2yaml` are not migrated
+  (`notes/findings.md`).
 
 ## Tests
 
@@ -253,3 +282,6 @@ Module-level state is gone; calls do not influence each other.
 - `new/tests/test_sanity_rules.py`: one flagged and one clean line per guideline rule.
 - `new/tests/corpus`: mass tests on a private corpus (`test_input/`, not in git), comparing old and new code.
 - Tests that need `w2l`, `soffice` skip themselves when the program is missing.
+- `new/tests/test_catalog.py`, `test_imtvault.py`: offline. The press site is not contacted; the HTML in
+  `test_catalog.py` is synthetic and encodes what the crawler expects from an OMP book page.
+- `new/tests/test_layering.py`: `latex`, `bib`, `conversion` must not import `catalog`, `services`, `imtvault`.
