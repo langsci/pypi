@@ -3,30 +3,6 @@
 Per-book data (metalanguage, object language, editions, license) is in `data/books.csv`, see `langsci.catalog.books`.
 """
 
-# Book IDs; purpose not documented and nothing uses the list. It has duplicates (see notes/findings.md F41).
-ROMANCE = [
-    236,
-    308,
-    165,
-    27,
-    286,
-    258,
-    16,
-    183,
-    143,
-    200,
-    160,
-    369,
-    358,
-    241,
-    350,
-    358,
-    369,
-    376,
-    382,
-    384,
-]
-
 
 SERIES = {
     "Studies in Diversity Linguistics": "2363-5568",

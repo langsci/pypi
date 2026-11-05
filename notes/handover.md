@@ -147,7 +147,7 @@ Done (tests: 282+ passed, 3 corpus tests opt-in):
 Not done, and why:
 
 - `omp2yaml` (stays in `old/`), `wrapperscripts/imports/` (degruyter, OUP, CUP, INEL; low priority).
-- Decisions waiting for the user: F41 (macroareas: KE, CR, CU), F44, F46 (VLB product form), F43 (five books marked superseded without a successor).
+- Decisions waiting for the user: F41 (macroareas: KE, CR, CU), F46 (VLB product form), F43 (five books marked superseded without a successor).
 - Data modules as data files (Q8, with `bibnouns`).
 - `old/wrapperscripts/` data (579 MB INEL, ProQuest xml, xlsx) was never copied and is not in git (old additions stay untracked).
 - Step 9 of `instructions/05_workflow.txt` (final checks) was not run as a whole.
@@ -195,13 +195,13 @@ Not done, and why:
 ### 5.7 generate_catalog and titlemapping (2026-11-05)
 
 - Done: the edition chains come only from `books.csv` `superseded_by` (`books.edition_chains()`; 109 -> 513 and 295 -> 549 added/confirmed by the user); `second_editions.csv` is gone; `generate_catalog` writes the new column `superseded_by` (last column of `catalog.csv`).
-- Open: `books.csv` has IDs 77, 401 (and 297, 513, later editions that are merged away) with no row in `titles.csv`; `titles.csv` marks 7 books "Superseded:" while `books.csv` knows 18 (the prefix is redundant). Idea, not implemented: the catalog (`generate_catalog` -> `catalog.csv`) is the authority for which books exist and their current titles; `titles.csv` the title history (an ID may have several rows, the last is the current title); `title_aliases.csv` the spellings of reports; a `generate_catalog --update-titles` would append rows for new or renamed books.
+- Open: `books.csv` has IDs 297 and 513 (later editions that are merged away) with no row in `titles.csv`; `titles.csv` marks 7 books "Superseded:" while `books.csv` knows 18 (the prefix is redundant). Idea, not implemented: the catalog (`generate_catalog` -> `catalog.csv`) is the authority for which books exist and their current titles; `titles.csv` the title history (an ID may have several rows, the last is the current title); `title_aliases.csv` the spellings of reports; a `generate_catalog --update-titles` would append rows for new or renamed books.
 
 ### 5.8 Structure review (2026-11-05)
 
 - Changed: the LaTeX skeleton moved from `langsci/web` to `langsci/conversion/skeleton` (it belongs to `ziptex`; `lspskeletond` now points to it instead of a server path); the extra `web` is now `online` (it was confused with `webapp`); `new/README.md` (overview, index, project metadata for PyPI), `new/docs/architecture.md` (subpackages, dependency graph, data files, four ways to run things, rules), `tests/test_docs.py` (links and paths in the Markdown files exist); stale facts fixed (`books.toml`, test counts).
 - Left as it is, on purpose: scripts in two styles (old plain scripts, new thin ones: moving 30 scripts gains nothing); `downloads/data/zenodo_shared_records.csv` (one row; becomes a `books.csv` column if more of them appear); `catalog` (crawler, records, exports, per-book data) in one subpackage: they share the book record and nothing outside depends on the parts.
-- Open: **no license** in `pyproject.toml` (not invented: needed before publishing on PyPI); `catalogmetadata.ROMANCE` is unused and has duplicates (F41); the tracked `langsci_tests.py` at the repository root duplicates `old/langsci_tests.py` (ported as `tests/test_legacy_langsci_tests.py`): delete it?
+- Open: **no license** in `pyproject.toml` (not invented: needed before publishing on PyPI). Done on 2026-11-05 by the user's decision: the root `langsci_tests.py` is deleted, `catalogmetadata.ROMANCE` is deleted (F44), book 77 is no longer in `books.csv` (it has the default metalanguage), book 401 is "French schwa: Phonological analysis in light of quantitative data" (added to `titles.csv`).
 
 ## 6. Working style that the user expects
 
