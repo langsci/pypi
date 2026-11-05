@@ -80,6 +80,10 @@ too. Plan it as a cutover, not as two services side by side:
 
 1. **Back up** what the old service has: `/home/doc4tex` (including `overleaf.token`), `/usr/local/projects/doc4tex`, `/etc/apache2/conf-enabled/doc4tex.conf`, and the zips and tex files in
    `/var/www/wlport` and `/var/www/html/overleaf` (the new service does not need them; they were never cleaned up and can be deleted afterwards).
+   **`zenodostats.py` is the only other valuable thing on that server**, and it is **not** part of this package: a script that a cron job runs once a day and that appends download numbers to a SQLite file
+   (`downloads.db`; the path is in the script). Save the script, the **database** (its history cannot be recreated) and the cron entry (`crontab -l` of the user that runs it, and any file in `/etc/cron.d`).
+   After the reinstall it needs only `apt install python3-requests python3-bs4` and runs on any Python 3. Note that it reads the HTML of langsci-press.org and zenodo.org and so depends on the pages
+   looking as they did when it was written, which they currently do not (finding F59): check what it writes before trusting the numbers, and consider pausing the cron job until the pages are as expected.
 2. **A current system**: either upgrade the server (the release upgrades go 18.04 -> 20.04 -> 22.04 -> 24.04 -> ..., one at a time) or, since nothing else runs on it, reinstall it with a release that
    satisfies "Supported systems" below. A fresh installation is the simpler of the two. Keep the Let's Encrypt certificates (`/etc/letsencrypt`) or request new ones: the new Apache file is a
    `conf-enabled` file, so it applies to the TLS virtual host as well.
