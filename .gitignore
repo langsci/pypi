@@ -7,6 +7,7 @@ old/textools/langsci
 test_input/
 .venv-old/
 new/build/
+dist/
 # data in old/wrapperscripts (INEL corpus, distributor exports); the old press code itself stays untracked on purpose
 old/wrapperscripts/imports/inel/
 old/wrapperscripts/exports/proquest*/
