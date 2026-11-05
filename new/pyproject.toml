@@ -22,11 +22,12 @@ git = ["GitPython"]
 web = ["requests", "beautifulsoup4"]
 wikidata = ["requests", "wptools"]
 exports = ["requests", "beautifulsoup4", "openpyxl"]
+onix = ["lxml"]  # validate_onix.py; ONIX 2.1 also needs a JDK (java)
 proofreading = ["requests", "beautifulsoup4", "pypdf", "numpy", "matplotlib"]
 bod = ["requests", "beautifulsoup4", "pyyaml", "PyPDF2<3"]
-test = ["pytest", "Pillow", "GitPython", "requests", "beautifulsoup4", "openpyxl"]
+test = ["pytest", "Pillow", "GitPython", "requests", "beautifulsoup4", "openpyxl", "lxml"]
 # everything the scripts need; for building the binaries (new/packaging/build_binaries.py)
-all = ["Pillow", "GitPython", "requests", "beautifulsoup4", "wptools", "openpyxl", "pypdf", "numpy", "matplotlib", "pyyaml", "PyPDF2<3"]
+all = ["Pillow", "GitPython", "requests", "beautifulsoup4", "wptools", "openpyxl", "pypdf", "numpy", "matplotlib", "pyyaml", "PyPDF2<3", "lxml"]
 build = ["pyinstaller"]
 
 [tool.setuptools.packages.find]

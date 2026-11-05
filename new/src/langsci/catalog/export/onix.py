@@ -1,227 +1,110 @@
-"""ONIX messages with reference tag names: ONIX 3.0 (ProQuest, Scopus) and ONIX 2.1 (ProQuest).
+"""ONIX messages for distributors, one book per message: ONIX 3.0 and 3.1 (reference tags or short tags) and ONIX 2.1.
 
-The XML is built with `xml.etree`, so every text (titles, biographies, abstracts) is escaped by the serializer. The
-messages are plausible against the ONIX schemas (element order, required composites) but were not validated against
-the official XSDs. The VLB variant with short tags is `langsci.catalog.export.vlb`.
+The message describes the digital (PDF) product and mentions the print editions as related products. What differs between
+consumers is a `Profile` (`langsci.catalog.export.onixparts`); the consumers are tiny modules, `proquest`, `scopus`, `vlb`:
+a profile and a `write_*` function. A new consumer is a new profile:
 
-Each message describes the digital (PDF) product and mentions the print editions as related products.
+    from langsci.catalog.export.onix import Profile, write_onix
+    from langsci.catalog.export.onixtags import SHORT
+
+    EXAMPLE = Profile(addressee="Example Library Service", release="3.1", dialect=SHORT, biographies=False, cover=False)
+
+    write_onix(records, "example_onix", EXAMPLE)              # one <digital ISBN>.xml per book
+
+Layers: `onixparts` (one function per ONIX composite, reference names), `onixtags` (reference names to short tags and the
+namespaces), this module (the messages and the files). The XML is built with `xml.etree`, so every text (titles, biographies,
+abstracts) is escaped by the serializer. `langsci.catalog.export.onixvalidate` checks the files against the official schemas.
 """
 
+import dataclasses
 import xml.etree.ElementTree as ET
 from datetime import date
 from pathlib import Path
 
+from langsci.catalog.export import onixparts as parts
 from langsci.catalog.export.common import (
-    CONTACT_EMAIL,
     CONTACT_NAME,
     COUNTRY_OF_PUBLICATION,
     PLACE_OF_PUBLICATION,
     PUBLISHER,
-    PUBLISHER_ISBN_PREFIX,
-    ROLE_CODES,
-    THEMA_LINGUISTICS,
-    WEBSITE,
-    WGS_LINGUISTICS,
-    bisac,
     child,
     onix_date,
     serialize,
     with_digital_isbn,
 )
+from langsci.catalog.export.onixparts import CC_NAME, Profile
+from langsci.catalog.export.onixtags import to_dialect
 from langsci.catalog.record import BookRecord
 
-# ONIX code list 150: BB hardback, BC paperback
-_PRINT_FORMS = (("isbn_hardcover", "BB"), ("isbn_softcover", "BC"))
 
-
-def _sent(sent: date | None) -> str:
-    return (sent or date.today()).strftime("%Y%m%d")
-
-
-def _open_access_text(record: BookRecord) -> str:
-    return f"Open access. This text is licensed as {record.license}"
-
-
-def build_onix30(record: BookRecord, addressee: str, sent: date | None = None) -> ET.Element:
-    """An ONIX 3.0 message with one product, addressed to `addressee` ("ProQuest", "Scopus")"""
-    message = ET.Element("ONIXMessage", release="3.0")
-    header = child(message, "Header")
-    sender = child(header, "Sender")
-    identifier = child(sender, "SenderIdentifier")
-    child(identifier, "SenderIDType", "05")
-    child(identifier, "IDValue", PUBLISHER_ISBN_PREFIX)
-    child(sender, "SenderName", PUBLISHER)
-    child(sender, "ContactName", CONTACT_NAME)
-    child(sender, "EmailAddress", CONTACT_EMAIL)
-    child(child(header, "Addressee"), "AddresseeName", addressee)
-    child(header, "SentDateTime", _sent(sent))
-
-    product = child(message, "Product")
-    child(product, "RecordReference", f"langsci-press.org/{record.id}")
-    child(product, "NotificationType", "03")
-    child(product, "RecordSourceType", "01")
-    source = child(product, "RecordSourceIdentifier")
-    child(source, "RecordSourceIDType", "05")
-    child(source, "IDValue", PUBLISHER_ISBN_PREFIX)
-    child(product, "RecordSourceName", PUBLISHER)
-    for id_type, value in (("15", record.isbn_digital), ("06", record.doi)):
-        if value:
-            identifier = child(product, "ProductIdentifier")
-            child(identifier, "ProductIDType", id_type)
-            child(identifier, "IDValue", value)
+def build_onix3(record: BookRecord, profile: Profile, sent: date | None = None) -> ET.Element:
+    """An ONIX 3 message (release 3.0 or 3.1) with one product, in the dialect of the profile"""
+    message = ET.Element("ONIXMessage", release=profile.release)
+    parts.header(message, profile, sent)
+    product = child(message, "Product", **({"datestamp": parts.sent_text(sent)} if profile.datestamp else {}))
+    child(product, "RecordReference", f"{profile.record_reference_prefix}{record.id}")
+    child(product, "NotificationType", "03")  # confirmed record
+    if profile.record_source:
+        parts.record_source(product, profile)
+    parts.product_identifiers(product, record, profile)
 
     detail = child(product, "DescriptiveDetail")
-    child(detail, "ProductComposition", "00")
-    child(detail, "ProductForm", "ED")
-    child(detail, "ProductFormDetail", "E107")  # PDF
-    license_ = child(detail, "EpubLicense")
-    expression = child(license_, "EpubLicenseExpression")
-    child(expression, "EpubLicenseExpressionType", "01")
-    child(expression, "EpubLicenseExpressionLink", record.license_url)
-    if record.series:
-        collection = child(detail, "Collection")
-        child(collection, "CollectionType", "10")
-        if record.series_issn:
-            collection_id = child(collection, "CollectionIdentifier")
-            child(collection_id, "CollectionIDType", "02")
-            child(collection_id, "IDValue", record.series_issn)
-        if record.series_number:
-            sequence = child(collection, "CollectionSequence")
-            child(sequence, "CollectionSequenceType", "02")
-            child(sequence, "CollectionSequenceNumber", record.series_number)
-        series_title = child(collection, "TitleDetail")
-        child(series_title, "TitleType", "01")
-        element = child(series_title, "TitleElement")
-        child(element, "TitleElementLevel", "02")
-        child(element, "TitleText", record.series)
-    title = child(detail, "TitleDetail")
-    child(title, "TitleType", "01")
-    element = child(title, "TitleElement")
-    child(element, "TitleElementLevel", "01")
-    child(element, "TitleText", record.title)
-    if record.subtitle:
-        child(element, "Subtitle", record.subtitle)
+    child(detail, "ProductComposition", "00")  # single-item product
+    child(detail, "ProductForm", profile.product_form)
+    if profile.product_form_detail:
+        child(detail, "ProductFormDetail", profile.product_form_detail)
+    for measure_type, value, unit in profile.measures:
+        parts.measure(detail, measure_type, value, unit)
+    if profile.epub_license:
+        parts.epub_license(detail, f"{CC_NAME} {record.license}", record.license_url)
+    if profile.series and record.series:
+        parts.collection(detail, record, profile)
+    parts.title_detail(detail, record.title, record.subtitle)
     for number, creator in enumerate(record.creators, start=1):
-        contributor = child(detail, "Contributor")
-        child(contributor, "SequenceNumber", str(number))
-        child(contributor, "ContributorRole", ROLE_CODES[creator.role])
-        if creator.orcid:
-            name_id = child(contributor, "NameIdentifier")
-            child(name_id, "NameIDType", "21")  # ORCID
-            child(name_id, "IDValue", creator.orcid)
-        child(contributor, "PersonName", creator.display)
-        child(contributor, "PersonNameInverted", creator.inverted)
-        if creator.first_name:
-            child(contributor, "NamesBeforeKey", creator.first_name)
-        child(contributor, "KeyNames", creator.last_name)
-        if creator.biosketch:
-            child(contributor, "BiographicalNote", creator.biosketch)
+        parts.contributor(detail, number, creator, profile)
     child(detail, "EditionNumber", str(record.edition))
-    language = child(detail, "Language")
-    child(language, "LanguageRole", "01")
-    child(language, "LanguageCode", record.language_2b)
+    parts.language(detail, record.language_2b)
     if record.pages is not None:
-        extent = child(detail, "Extent")
-        child(extent, "ExtentType", "11")
-        child(extent, "ExtentValue", str(record.pages))
-        child(extent, "ExtentUnit", "03")
-    for scheme, version, code in (("10", "2009", bisac(record)), ("26", "2.0", WGS_LINGUISTICS)):
-        subject = child(detail, "Subject")
-        child(subject, "MainSubject")
-        child(subject, "SubjectSchemeIdentifier", scheme)
-        child(subject, "SubjectSchemeVersion", version)
-        child(subject, "SubjectCode", code)
-    child(detail, "AudienceCode", "06")
+        parts.extent(detail, record.pages)
+    for scheme in profile.subjects:
+        parts.subject(detail, scheme, record)
+    parts.audience(detail, profile)
 
     collateral = child(product, "CollateralDetail")
     if record.abstract:
-        text = child(collateral, "TextContent")
-        child(text, "TextType", "03")
-        child(text, "ContentAudience", "00")
-        child(text, "Text", record.abstract, textformat="06")
-    license_text = child(collateral, "TextContent")
-    child(license_text, "TextType", "20")
-    child(license_text, "ContentAudience", "00")
-    child(license_text, "Text", _open_access_text(record))
-    resource = child(collateral, "SupportingResource")
-    child(resource, "ResourceContentType", "01")  # front cover
-    child(resource, "ContentAudience", "00")
-    child(resource, "ResourceMode", "03")  # image
-    version = child(resource, "ResourceVersion")
-    child(version, "ResourceForm", "02")  # downloadable file
-    feature = child(version, "ResourceVersionFeature")
-    child(feature, "ResourceVersionFeatureType", "01")
-    child(feature, "FeatureValue", "D503")
-    child(version, "ResourceLink", record.cover_url)
+        parts.text_content(collateral, "03", record.abstract, record.language_2b)
+    parts.text_content(collateral, "20", profile.open_access_text.format(license=record.license))
+    if profile.cover:
+        parts.supporting_resource(collateral, record.cover_url)
 
-    publishing = child(product, "PublishingDetail")
-    child(child(publishing, "Imprint"), "ImprintName", PUBLISHER)
-    publisher = child(publishing, "Publisher")
-    child(publisher, "PublishingRole", "01")
-    child(publisher, "PublisherName", PUBLISHER)
-    website = child(publisher, "Website")
-    child(website, "WebsiteRole", "01")
-    child(website, "WebsiteLink", WEBSITE)
-    child(publishing, "CityOfPublication", PLACE_OF_PUBLICATION)
-    child(publishing, "CountryOfPublication", COUNTRY_OF_PUBLICATION)
-    child(publishing, "PublishingStatus", "04")
-    date_format, publication_date = onix_date(record)
-    if publication_date:
-        publishing_date = child(publishing, "PublishingDate")
-        child(publishing_date, "PublishingDateRole", "01")
-        child(publishing_date, "DateFormat", date_format)
-        child(publishing_date, "Date", publication_date)
-    if record.year:
-        copyright_ = child(publishing, "CopyrightStatement")
-        child(copyright_, "CopyrightType", "C")
-        child(copyright_, "CopyrightYear", record.year)
-
-    print_forms = [(getattr(record, field), form) for field, form in _PRINT_FORMS if getattr(record, field)]
-    if print_forms:
-        related = child(product, "RelatedMaterial")
-        for isbn, form in print_forms:
-            related_product = child(related, "RelatedProduct")
-            child(related_product, "ProductRelationCode", "13")  # epublication based on print product
-            related_id = child(related_product, "ProductIdentifier")
-            child(related_id, "ProductIDType", "15")
-            child(related_id, "IDValue", isbn)
-            child(related_product, "ProductForm", form)
-
-    supply = child(child(product, "ProductSupply"), "SupplyDetail")
-    supplier = child(supply, "Supplier")
-    child(supplier, "SupplierRole", "01")
-    child(supplier, "SupplierName", PUBLISHER)
-    child(supply, "ProductAvailability", "20")
-    child(supply, "UnpricedItemType", "01")  # free of charge
-    return message
+    parts.publishing_detail(product, record, profile)
+    if profile.related_print:
+        parts.related_material(product, record)
+    parts.supply_detail(product, profile)
+    return to_dialect(message, profile.release, profile.dialect)
 
 
-def build_onix21(record: BookRecord, addressee: str, sent: date | None = None) -> ET.Element:
-    """An ONIX 2.1 message with one product (no namespace, as in the DTD form of 2.1)"""
+def build_onix21(record: BookRecord, profile: Profile, sent: date | None = None) -> ET.Element:
+    """An ONIX 2.1 message with one product: flat, no composites for descriptive detail (no namespace, DTD)"""
     message = ET.Element("ONIXMessage", release="2.1")
     header = child(message, "Header")
     child(header, "FromCompany", PUBLISHER)
     child(header, "FromPerson", CONTACT_NAME)
-    child(header, "FromEmail", CONTACT_EMAIL)
-    child(header, "ToCompany", addressee)
-    child(header, "SentDate", _sent(sent))
+    child(header, "FromEmail", profile.sender_email)
+    if profile.addressee:
+        child(header, "ToCompany", profile.addressee)
+    child(header, "SentDate", parts.sent_text(sent))
 
     product = child(message, "Product")
-    child(product, "RecordReference", f"langsci-press.org/{record.id}")
+    child(product, "RecordReference", f"{profile.record_reference_prefix}{record.id}")
     child(product, "NotificationType", "03")
-    for id_type, value in (("15", record.isbn_digital), ("06", record.doi)):
-        if value:
-            identifier = child(product, "ProductIdentifier")
-            child(identifier, "ProductIDType", id_type)
-            child(identifier, "IDValue", value)
-    child(product, "ProductForm", "DG")
+    parts.product_identifiers(product, record, profile)
+    child(product, "ProductForm", "DG")  # electronic book text in digital format
     child(product, "EpubType", "002")  # PDF
-    if record.series:
+    if profile.series and record.series:
         series = child(product, "Series")
-        if record.series_issn:
-            series_id = child(series, "SeriesIdentifier")
-            child(series_id, "SeriesIDType", "02")
-            child(series_id, "IDValue", record.series_issn)
+        if profile.series_issn and record.series_issn:
+            parts.identifier(series, "SeriesIdentifier", "SeriesIDType", "02", record.series_issn)
         child(series, "TitleOfSeries", record.series)
         if record.series_number:
             child(series, "NumberWithinSeries", record.series_number)
@@ -230,65 +113,61 @@ def build_onix21(record: BookRecord, addressee: str, sent: date | None = None) -
     child(title, "TitleText", record.title)
     if record.subtitle:
         child(title, "Subtitle", record.subtitle)
+    no_orcid = dataclasses.replace(profile, orcid=False)  # 2.1 has no NameIdentifier
     for number, creator in enumerate(record.creators, start=1):
-        contributor = child(product, "Contributor")
-        child(contributor, "SequenceNumber", str(number))
-        child(contributor, "ContributorRole", ROLE_CODES[creator.role])
-        child(contributor, "PersonName", creator.display)
-        child(contributor, "PersonNameInverted", creator.inverted)
-        if creator.first_name:
-            child(contributor, "NamesBeforeKey", creator.first_name)
-        child(contributor, "KeyNames", creator.last_name)
-        if creator.biosketch:
-            child(contributor, "BiographicalNote", creator.biosketch)
+        parts.contributor(product, number, creator, no_orcid)
     child(product, "EditionNumber", str(record.edition))
-    language = child(product, "Language")
-    child(language, "LanguageRole", "01")
-    child(language, "LanguageCode", record.language_2b)
+    parts.language(product, record.language_2b)
     if record.pages is not None:
         child(product, "NumberOfPages", str(record.pages))
-    child(product, "BASICMainSubject", bisac(record))
-    subject = child(product, "Subject")
-    child(subject, "SubjectSchemeIdentifier", "26")
-    child(subject, "SubjectSchemeVersion", "2.0")
-    child(subject, "SubjectCode", WGS_LINGUISTICS)
-    subject = child(product, "Subject")
-    child(subject, "SubjectSchemeIdentifier", "93")  # Thema
-    child(subject, "SubjectCode", THEMA_LINGUISTICS)
-    child(product, "AudienceCode", "06")
+    for scheme in profile.subjects:
+        if scheme.identifier == parts.BISAC.identifier:
+            child(product, "BASICMainSubject", scheme.code_for(record))
+        else:
+            subject = child(product, "Subject")
+            child(subject, "SubjectSchemeIdentifier", scheme.identifier)
+            if scheme.version:
+                child(subject, "SubjectSchemeVersion", scheme.version)
+            child(subject, "SubjectCode", scheme.code_for(record))
+    if profile.audience_code:
+        child(product, "AudienceCode", profile.audience_code)
     if record.abstract:
         text = child(product, "OtherText")
         child(text, "TextTypeCode", "03")
         child(text, "TextFormat", "06")
         child(text, "Text", record.abstract)
     text = child(product, "OtherText")
-    child(text, "TextTypeCode", "47")
+    child(text, "TextTypeCode", "47")  # open access statement (code list 33)
     child(text, "TextFormat", "06")
-    child(text, "Text", _open_access_text(record))
-    cover = child(product, "MediaFile")
-    child(cover, "MediaFileTypeCode", "04")  # front cover
-    child(cover, "MediaFileLinkTypeCode", "01")  # URL
-    child(cover, "MediaFileLink", record.cover_url)
-    child(child(product, "Imprint"), "ImprintName", PUBLISHER)
+    child(text, "Text", profile.open_access_text.format(license=record.license))
+    if profile.cover:
+        cover = child(product, "MediaFile")
+        child(cover, "MediaFileTypeCode", "04")  # front cover
+        child(cover, "MediaFileLinkTypeCode", "01")  # URL
+        child(cover, "MediaFileLink", record.cover_url)
+    if profile.imprint:
+        child(child(product, "Imprint"), "ImprintName", PUBLISHER)
     publisher = child(product, "Publisher")
     child(publisher, "PublishingRole", "01")
     child(publisher, "PublisherName", PUBLISHER)
     child(product, "CityOfPublication", PLACE_OF_PUBLICATION)
     child(product, "CountryOfPublication", COUNTRY_OF_PUBLICATION)
     child(product, "PublishingStatus", "04")
-    date_format, publication_date = onix_date(record)
+    _, publication_date = onix_date(record)  # 2.1 has no attribute `dateformat` here: 4 or 8 digits tell the format
     if publication_date:
-        child(product, "PublicationDate", publication_date, **({"dateformat": date_format} if date_format != "00" else {}))
-    if record.year:
-        child(child(product, "CopyrightStatement"), "CopyrightYear", record.year)
-    for field, form in _PRINT_FORMS:
-        if getattr(record, field):
-            related = child(product, "RelatedProduct")
-            child(related, "RelationCode", "13")
-            related_id = child(related, "ProductIdentifier")
-            child(related_id, "ProductIDType", "15")
-            child(related_id, "IDValue", getattr(record, field))
-            child(related, "ProductForm", form)
+        child(product, "PublicationDate", publication_date)
+    if profile.copyright and record.year and record.creators:
+        statement = child(product, "CopyrightStatement")
+        child(statement, "CopyrightYear", record.year)
+        for creator in record.creators:  # the owner is required in 2.1; the authors keep the copyright of an open access book
+            child(child(statement, "CopyrightOwner"), "PersonName", creator.display)
+    if profile.related_print:
+        for attribute, form in parts.PRINT_FORMS:
+            if isbn := getattr(record, attribute):
+                related = child(product, "RelatedProduct")
+                child(related, "RelationCode", "13")
+                parts.product_identifier(related, "15", isbn)
+                child(related, "ProductForm", form)
     supply = child(product, "SupplyDetail")
     child(supply, "SupplierName", PUBLISHER)
     child(supply, "AvailabilityCode", "IP")
@@ -296,13 +175,18 @@ def build_onix21(record: BookRecord, addressee: str, sent: date | None = None) -
     return message
 
 
-def write_onix_files(records, directory: str | Path, build) -> list[BookRecord]:
-    """Write one `<digital ISBN>.xml` per record into the directory (created if missing); `build(record)` makes the
-    message. Records without digital ISBN cannot be named or identified and are skipped. Returns the written records."""
+def build_onix(record: BookRecord, profile: Profile, sent: date | None = None) -> ET.Element:
+    """The message of the profile's release for one book"""
+    return build_onix21(record, profile, sent) if profile.release == "2.1" else build_onix3(record, profile, sent)
+
+
+def write_onix(records, directory: str | Path, profile: Profile, sent: date | None = None) -> list[BookRecord]:
+    """Write one `<digital ISBN>.xml` per record into the directory (created if missing). Records without digital ISBN
+    cannot be named or identified and are skipped. Returns the written records."""
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     written = []
     for record in with_digital_isbn(records):
-        (directory / f"{record.isbn_digital}.xml").write_bytes(serialize(build(record)))
+        (directory / f"{record.isbn_digital}.xml").write_bytes(serialize(build_onix(record, profile, sent)))
         written.append(record)
     return written

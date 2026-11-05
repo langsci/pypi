@@ -42,11 +42,13 @@ the old `generate_*` scripts and `ku_csv.py`. All take book IDs and `--source cr
 | Script | Purpose | Extra |
 | --- | --- | --- |
 | `exports/generate_ebsco.py` | EBSCO eBooks template filled from the book data (`--template`) | `exports` |
-| `exports/generate_ku.py` | KU xlsx (default) or csv (`--format csv`) | `exports` |
-| `exports/generate_proquest.py` | ONIX 3.0 (default) or 2.1 per book (`--onix 2.1`) for ProQuest | `exports` |
-| `exports/generate_scopus.py` | ONIX 3.0 per book for Scopus | `exports` |
-| `exports/generate_vlb.py` | ONIX (short tags) per book for the VLB, written to `vlb_onix/` | `exports` |
+| `exports/generate_ku.py` | KU **csv of all books published this year** (`--year` for another year, `--first-id` where the crawler starts; `--format xlsx` for the sheet); book IDs select books regardless of the year | `exports` |
+| `exports/generate_proquest.py` | ONIX 3.0 (default) or 2.1 per book (`--onix 2.1`) for ProQuest; schema-valid | `exports` |
+| `exports/generate_scopus.py` | ONIX 3.0 per book for Scopus; schema-valid | `exports` |
+| `exports/generate_vlb.py` | ONIX 3.1 (short tags) per book for the VLB, written to `vlb_onix/`; schema-valid | `exports` |
+| `exports/validate_onix.py` | Check ONIX files against the official EDItEUR schemas (`--fetch` downloads them once; 2.1 needs `java`) | `onix` |
 | `exports/generate_catalog.py [--chapters]` | Tab-separated catalog table; `--chapters` adds chapter rows | `exports` |
+| `exports/generate_distributors.py` | Scopus, ProQuest and EBSCO in one go, for the books published in a year (`--only`, `--onix`, `--template`) | `exports` |
 
 Not migrated: `omp2yaml` (stays in `old/`), `onixtemplates` (replaced by `langsci.catalog.export.onix`) and `imports/`
 (degruyter, OUP, CUP, INEL; low priority). The library modules `langsci.imtvault.{wikidatagraph,transitiveclosure,extractgll}`

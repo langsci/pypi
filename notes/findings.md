@@ -75,6 +75,9 @@ Legend: **fixed** = changed in `new/` and covered by tests; **kept** = behaviour
 | F46 | VLB template (`vlb-onix-langsci.xml`): product form BB (hardback, 18x24.5 cm) but the identifier is the digital ISBN. Probably a bug; kept as in the user's file. | open, user decision. |
 | F47 | Series number, PDF URL, page count, ORCID and edition number are not provided by the crawler functions (the "Cite as" block has no series number in the current layout). The KU "Link to download title" file name cannot be derived reliably (`Kašćelan` stays Unicode, `Feldmüller` becomes `Feldmueller`, 3+ authors `EtAl`), so `BookRecord.pdf_url` is filled by the CSV source only. | open. |
 | F48 | langsci-press.org HTML is unstable (user): no parser was written against the current layout, no page was saved as fixture; the crawler remains cite-as based and is tested only on a synthetic page. | by decision. |
+| F49 | The ONIX written so far was never validated and was NOT valid. 3.0 (ProQuest, Scopus): no namespace (the XSD requires it); `EpubLicense` without the required `EpubLicenseName`. 2.1: `CopyrightStatement` without `CopyrightOwner`; `dateformat` on `PublicationDate`, which the DTD does not declare. VLB 3.1 short: no namespace; reference tag names for the licence inside the short document and at the wrong place; `d103` (TextFormat as element) does not exist; missing `x427`; `UnpricedItemType` must be `j192`. Also deprecated: `AudienceCode` (now `Audience`), `DateFormat` element (now the `dateformat` attribute). | fixed; validated with the Issue 75 XSDs (3.0, 3.1) and the 2.1 DTD, `tests/test_onix_validity.py`. |
+| F50 | Not verifiable by schema: ONIX 2.1 `TextTypeCode` 47 (open access statement), cover `FeatureValue` D503 (PNG; OMP may serve JPEG), the creators as `CopyrightOwner` in 2.1 (the DTD only requires some owner), sender/publisher ID type 05 with `978-3-98554` (from the old files). | open: ask ProQuest/Scopus/VLB for their specifications (the maintainer has none). |
+| F51 | libxml2 cannot validate against the ONIX 2.1 DTD ("content model not deterministic"); `onixvalidate` uses the JDK for 2.1. Line numbers of 2.1 errors refer to the re-serialized message. | by design. |
 
 ## 3. Intentional behaviour changes (old -> new)
 
@@ -113,6 +116,9 @@ For users of the old scripts and for the web application:
     ISBN are skipped and reported; PDF download is opt-in. The scripts take IDs and `--source crawler|toy|csv`.
 15. `extractgll` output: one file per book (`langscijson/cldfexamples<provider><ID>.json`), IDs `<provider><doc_ID>-<hash>`,
     `rightsholder` from `rightsholders.csv`, parent entities opt-in (`--parents`), Glottolog errors are no longer swallowed (F30).
+16. ONIX (2026-11-05): all generated files are schema-valid (F49). The ONIX engine is split into a tag dialect table, composite
+    helpers, `Profile`s and tiny consumer modules (`onixtags`, `onixparts`, `onix`, `proquest`, `scopus`, `vlb`); 3.x files carry the
+    ONIX namespace; `generate_ku` and `generate_distributors` select by publication year; `validate_onix` is new.
 
 ## 4. Open items and decisions
 

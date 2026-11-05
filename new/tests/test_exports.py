@@ -2,6 +2,7 @@
 books of `data/toy_catalog*.csv`. Nothing here contacts langsci-press.org.
 """
 
+import argparse
 import csv
 import dataclasses
 import subprocess
@@ -37,6 +38,7 @@ from test_catalog import BOOKPAGE
 DATA = Path(__file__).parent / "data"
 TOY = DATA / "toy_catalog.csv"
 SCRIPTS = Path(__file__).parent.parent / "scripts" / "exports"
+IDS = [str(book_id) for book_id in range(9001, 9009)]  # all toy books; generate_ku.py would select by year without IDs
 SENT = date(2026, 1, 2)
 
 # The header rows of the real files (EBSCO_MDSS_v19.2_Master.xlsx, sheet "eBooks"; KU_Language_Science_Press_2025.xlsx).
@@ -392,8 +394,19 @@ def test_catalog_table_with_chapters(records, tmp_path):
 ROLE = {"author": "A01", "editor": "B01"}
 
 
+def strip_namespaces(root: ET.Element) -> ET.Element:
+    """The tree with the namespace removed from the tags, so that the tests can write plain paths"""
+    for element in root.iter():
+        element.tag = element.tag.rpartition("}")[2]
+    return root
+
+
+def parse_onix(path: Path) -> ET.Element:
+    return strip_namespaces(ET.parse(path).getroot())
+
+
 def parse_directory(directory: Path) -> dict[str, ET.Element]:
-    return {path.stem: ET.parse(path).getroot() for path in sorted(directory.glob("*.xml"))}
+    return {path.stem: parse_onix(path) for path in sorted(directory.glob("*.xml"))}
 
 
 def texts(root, path):
@@ -439,6 +452,10 @@ def test_proquest_onix30(records, tmp_path):
     # no pages known: no Extent; no hardcover: only the softcover as related product
     assert roots["9783999990316"].find("./Product//Extent") is None
     assert texts(roots["9783999990811"], "./Product//RelatedProduct/ProductForm") == ["BC"]
+    raw = (tmp_path / "pq" / "9783999990415.xml").read_bytes()
+    assert b'<ONIXMessage release="3.0" xmlns="http://ns.editeur.org/onix/3.0/reference">' in raw  # the XSD needs the namespace
+    assert root.findtext("./Header/Sender/SenderIdentifier/IDValue") == "978-3-98554"
+    assert root.findtext("./Product/RecordSourceName") == "Language Science Press"
 
 
 def test_special_characters_are_escaped_and_round_trip(records, tmp_path):
@@ -447,12 +464,12 @@ def test_special_characters_are_escaped_and_round_trip(records, tmp_path):
     assert b"Papers on &lt;quotation&gt; &amp; 'apostrophes'" in raw
     assert b"<quotation>" not in raw
     assert 'Müller'.encode() in (tmp_path / "pq" / "9783999990316.xml").read_bytes()
-    root = ET.fromstring(raw)
+    root = strip_namespaces(ET.fromstring(raw))
     assert texts(root, "./Product//TitleText")[-1] == 'The "Toy" volume'
     assert root.findtext("./Product//Subtitle") == "Papers on <quotation> & 'apostrophes'"
     abstract = root.findtext("./Product/CollateralDetail/TextContent/Text")
     assert abstract == "An edited volume of four invented chapters.\nSecond paragraph after a line break, with an ampersand (&) and a less-than sign (<)."
-    root = ET.parse(tmp_path / "pq" / "9783999990316.xml").getroot()
+    root = parse_onix(tmp_path / "pq" / "9783999990316.xml")
     assert texts(root, "./Product//Contributor/PersonName") == ["Jürgen Müller", "Zoë O'Brien", "Łukasz Żółć"]
     assert root.findtext("./Product//Contributor/NameIdentifier/IDValue") == "0000-0002-1825-0097"
 
@@ -471,6 +488,9 @@ def test_proquest_onix21(records, tmp_path):
     assert root.findtext("./Product/PublicationDate") == "20200909"
     assert root.findtext("./Product/NumberOfPages") == "288"
     assert root.findtext("./Product/BASICMainSubject") == "LAN009000"
+    assert b"xmlns" not in (tmp_path / "pq2" / "9783999990415.xml").read_bytes()  # the DTD of 2.1 has no namespace
+    assert texts(root, "./Product/CopyrightStatement/CopyrightOwner/PersonName") == ["Heidi Größe"]  # 2.1 needs an owner
+    assert texts(root, "./Product/Subject/SubjectSchemeIdentifier") == ["26", "93"]  # WGS and Thema (BISAC is BASICMainSubject)
 
 
 def test_scopus(records, tmp_path):
@@ -497,7 +517,8 @@ def test_vlb_onix31_short_tags(records, tmp_path):
         assert root.findtext("./product/descriptivedetail/language/b252") == record.language_2b
         assert root.findtext("./product/descriptivedetail/titledetail/titleelement/b203") == record.title
         assert root.findtext("./product/collateraldetail/textcontent/d104") == record.abstract
-        assert root.findtext("./product/descriptivedetail/EpubLicense/EpubLicenseExpression/EpubLicenseExpressionLink") == record.license_url
+        assert root.findtext("./product/descriptivedetail/epublicense/epublicenseexpression/x510") == record.license_url
+        assert root.findtext("./product/descriptivedetail/epublicense/x511") == f"Creative Commons license {record.license}"
     german = roots["9783999990415"]
     assert german.findtext("./product/collateraldetail/textcontent/d104").startswith("Ein erfundenes Lehrbuch")
     assert german.find("./product/collateraldetail/textcontent/d104").get("language") == "ger"
@@ -506,6 +527,7 @@ def test_vlb_onix31_short_tags(records, tmp_path):
     assert german.findtext("./product/descriptivedetail/extent/b219") == "288"
     assert "CC-BY-NC-ND 4.0" in roots["9783999990712"].findtext("./product/collateraldetail/textcontent[2]/d104")
     assert roots["9783999990217"].findtext("./product/descriptivedetail/collection/titledetail/titleelement[2]/x410") == "97"
+    assert b'<ONIXmessage release="3.1" xmlns="http://ns.editeur.org/onix/3.1/short">' in (tmp_path / "vlb" / "9783999990415.xml").read_bytes()
 
 
 def test_records_without_digital_isbn_get_no_onix_file(records, tmp_path):
@@ -525,9 +547,11 @@ def test_year_without_day_is_written_with_year_format(records, tmp_path):
     yearly = dataclasses.replace(records[0], publication_date="")
     write_proquest([yearly], tmp_path / "pq")
     write_vlb([yearly], tmp_path / "vlb")
-    pq = ET.parse(tmp_path / "pq" / f"{yearly.isbn_digital}.xml").getroot()
-    assert (pq.findtext("./Product//PublishingDate/DateFormat"), pq.findtext("./Product//PublishingDate/Date")) == ("05", "2021")
-    vlb = ET.parse(tmp_path / "vlb" / f"{yearly.isbn_digital}.xml").getroot().find("./product/publishingdetail/publishingdate/b306")
+    pq = parse_onix(tmp_path / "pq" / f"{yearly.isbn_digital}.xml")
+    assert pq.find("./Product//PublishingDate/Date").attrib == {"dateformat": "05"} and pq.findtext("./Product//PublishingDate/Date") == "2021"
+    write_proquest([yearly], tmp_path / "pq21", "2.1")
+    assert parse_onix(tmp_path / "pq21" / f"{yearly.isbn_digital}.xml").find("./Product/PublicationDate").attrib == {}  # 4 digits: a year
+    vlb = parse_onix(tmp_path / "vlb" / f"{yearly.isbn_digital}.xml").find("./product/publishingdetail/publishingdate/b306")
     assert (vlb.get("dateformat"), vlb.text) == ("05", "2021")
 
 
@@ -538,7 +562,9 @@ def run_script(name, *args, cwd):
     return subprocess.run([sys.executable, str(SCRIPTS / name), *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8")
 
 
-@pytest.mark.parametrize("name", ["generate_ebsco", "generate_ku", "generate_proquest", "generate_scopus", "generate_vlb", "generate_catalog"])
+@pytest.mark.parametrize(
+    "name", ["generate_ebsco", "generate_ku", "generate_proquest", "generate_scopus", "generate_vlb", "generate_catalog", "generate_distributors"]
+)
 def test_scripts_have_help(name, tmp_path):
     result = run_script(f"{name}.py", "--help", cwd=tmp_path)
     assert result.returncode == 0 and "--source" in result.stdout
@@ -549,8 +575,8 @@ def test_scripts_write_their_files_from_the_toy_catalog(tmp_path):
     source = ["--source", "toy", str(TOY)]
     runs = [
         ("generate_ebsco.py", ["--template", "template.xlsx"]),
-        ("generate_ku.py", []),
-        ("generate_ku.py", ["--format", "csv"]),
+        ("generate_ku.py", ["--format", "xlsx", *IDS]),
+        ("generate_ku.py", ["--format", "csv", *IDS]),
         ("generate_proquest.py", []),
         ("generate_proquest.py", ["--onix", "2.1"]),
         ("generate_scopus.py", []),
@@ -581,7 +607,7 @@ def test_script_selects_books_by_id_before_or_after_the_source(tmp_path):
 
 def test_script_without_ids_or_file_is_a_usage_error_without_network(tmp_path):
     for args in ([], ["--source", "toy"], ["--source", "bogus"]):
-        result = run_script("generate_ku.py", *args, cwd=tmp_path)
+        result = run_script("generate_scopus.py", *args, cwd=tmp_path)
         assert result.returncode == 2 and "usage" in result.stderr
 
 
@@ -595,3 +621,150 @@ def test_no_warnings_in_normal_runs(records, tmp_path):
         warnings.simplefilter("error")
         write_ku_csv(records, tmp_path / "ku.csv")
         write_proquest(records, tmp_path / "pq")
+
+
+# --- books of a year; the entry script for Scopus, ProQuest and EBSCO ---------------------------
+
+
+def test_published_year_comes_from_the_date_then_from_the_year(records):
+    yearly = dataclasses.replace(records[0], publication_date="", year="2021")
+    assert yearly.published_year == 2021
+    assert dataclasses.replace(records[0], publication_date="2019-12-31", year="2021").published_year == 2019
+    assert dataclasses.replace(records[0], publication_date="", year="Forthcoming").published_year is None
+    assert dataclasses.replace(records[0], publication_date="", year="").published_year is None
+
+
+def test_published_in_selects_one_year(records):
+    assert [r.id for r in recordsources.published_in(records, 2022)] == [9002, 9006]
+    assert recordsources.published_in(records, "2024")[0].id == 9008
+    assert recordsources.published_in(records, 1999) == []
+
+
+def test_scan_crawler_goes_upwards_and_stops_after_a_run_of_misses(records):
+    by_id = {300: records[0], 302: records[1], 303: records[2]}
+    asked = []
+
+    def fetch(book_id):
+        asked.append(book_id)
+        return by_id.get(book_id)
+
+    found = list(recordsources.scan_crawler(300, stop_after=3, fetch=fetch))
+    assert found == [records[0], records[1], records[2]]
+    assert asked == [300, 301, 302, 303, 304, 305, 306]  # the gap at 301 is not a stop, 304-306 are
+
+
+def test_crawler_source_without_ids_keeps_the_books_of_the_year(records, monkeypatch, capsys):
+    pages = {301: records[1], 302: records[5], 303: records[7]}  # 2022, 2022, 2024
+    monkeypatch.setattr(recordsources, "from_crawler", lambda book_id: pages.get(book_id))
+    parser = argparse.ArgumentParser()
+    cli.add_source_arguments(parser, by_year=True)
+    args = parser.parse_args(["--year", "2022", "--first-id", "300", "--catalog", "no/such/catalog.csv"])
+    assert [r.id for r in cli.read_records(parser, args, by_year=True)] == [9002, 9006]
+    args = parser.parse_args(["--year", "1999", "--first-id", "300", "--catalog", "no/such/catalog.csv"])
+    with pytest.raises(SystemExit):
+        cli.read_records(parser, args, by_year=True)
+    assert "no book published in 1999" in capsys.readouterr().err
+
+
+def test_explicit_book_ids_ignore_the_year(records, monkeypatch):
+    monkeypatch.setattr(recordsources, "from_crawler", lambda book_id: {301: records[7]}.get(book_id))
+    parser = argparse.ArgumentParser()
+    cli.add_source_arguments(parser, by_year=True)
+    args = parser.parse_args(["301", "--year", "1999"])
+    assert [r.id for r in cli.read_records(parser, args, by_year=True)] == [9008]
+
+
+def test_ku_writes_a_csv_of_the_books_of_the_given_year(tmp_path):
+    result = run_script("generate_ku.py", "--source", "toy", str(TOY), "--year", "2022", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "ku.csv").exists() and not (tmp_path / "KU_Language_Science_Press.xlsx").exists()
+    with open(tmp_path / "ku.csv", newline="", encoding="utf-8") as csvfile:
+        rows = list(csv.DictReader(csvfile))
+    assert [row["Publication_Date"][:4] for row in rows] == ["2022", "2022"]
+    assert [row["Title"] for row in rows] == ['The "Toy" volume', "Syntax of Playland"]
+
+
+def test_ku_year_defaults_to_the_current_year(tmp_path, records):
+    this_year = date.today().year
+    catalog = tmp_path / "now.csv"
+    rows = list(csv.DictReader(open(TOY, newline="", encoding="utf-8")))
+    rows[0]["year"], rows[0]["publication_date"] = str(this_year), f"{this_year}-01-02"
+    with open(catalog, "w", newline="", encoding="utf-8") as out:
+        writer = csv.DictWriter(out, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    (tmp_path / "now_creators.csv").write_bytes(Path(str(TOY).replace(".csv", "_creators.csv")).read_bytes())
+    result = run_script("generate_ku.py", "--source", "toy", str(catalog), cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert "ku.csv written (1 books)" in result.stdout
+
+
+def test_ku_xlsx_is_still_available_and_year_without_books_is_an_error(tmp_path):
+    result = run_script("generate_ku.py", "--format", "xlsx", "--source", "toy", str(TOY), "--year", "2023", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert openpyxl.load_workbook(tmp_path / "KU_Language_Science_Press.xlsx")["BookData"].max_row == 2
+    nothing = run_script("generate_ku.py", "--source", "toy", str(TOY), "--year", "1999", cwd=tmp_path)
+    assert nothing.returncode == 2 and "no book published in 1999" in nothing.stderr
+
+
+def test_distributors_script_writes_scopus_proquest_and_ebsco_for_a_year(tmp_path):
+    make_ebsco_template(tmp_path / "template.xlsx")
+    result = run_script("generate_distributors.py", "--source", "toy", str(TOY), "--year", "2022", "--template", "template.xlsx",
+                        "--outdir", "out", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    out = tmp_path / "out"
+    assert len(parse_directory(out / "scopus")) == 2 and len(parse_directory(out / "proquest_onix3")) == 2
+    titles = [row[1] for row in openpyxl.load_workbook(out / "ebsco_langsci.xlsx")["eBooks"].iter_rows(min_row=4, values_only=True)]
+    assert titles == ["The \"Toy\" volume: Papers on <quotation> & 'apostrophes'", "Syntax of Playland: Second edition"]
+
+
+def test_distributors_script_only_and_onix_version(tmp_path):
+    result = run_script("generate_distributors.py", "--source", "toy", str(TOY), "--year", "2023", "--only", "proquest", "--onix", "2.1", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert [p.name for p in tmp_path.iterdir()] == ["proquest_onix2"]
+
+
+def test_distributors_script_reports_a_missing_template_and_still_runs_the_rest(tmp_path):
+    result = run_script("generate_distributors.py", "--source", "toy", str(TOY), "--year", "2023", cwd=tmp_path)
+    assert result.returncode == 1 and "EBSCO: template EBSCO_MDSS_v19.2_Master.xlsx not found" in result.stderr
+    assert (tmp_path / "scopus").is_dir() and (tmp_path / "proquest_onix3").is_dir() and not (tmp_path / "ebsco_langsci.xlsx").exists()
+
+
+def test_ids_of_a_year_are_read_from_the_catalog_table(records, tmp_path):
+    table = tmp_path / "catalog.csv"
+    write_catalog(records, table)
+    assert recordsources.ids_in_catalog_table(table, 2022) == [9002, 9006]
+    assert recordsources.ids_in_catalog_table(table, "2015") == [9005]
+    assert recordsources.ids_in_catalog_table(table, 1999) == []
+    chapters = tmp_path / "catalog_chapters.csv"
+    write_catalog(records, chapters, chapters=True)
+    assert recordsources.ids_in_catalog_table(chapters, 2022) == [9002, 9006]  # chapter rows do not repeat the ID
+
+
+def test_a_table_that_is_not_a_catalog_table_is_refused(tmp_path):
+    other = tmp_path / "other.csv"
+    other.write_text("a\tb\n1\t2\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="not a catalog table"):
+        recordsources.ids_in_catalog_table(other, 2022)
+
+
+def test_crawler_year_mode_fetches_only_the_books_the_catalog_table_lists(records, tmp_path, monkeypatch, capsys):
+    table = tmp_path / "catalog.csv"
+    write_catalog(records, table)
+    fetched = []
+
+    def fetch(book_id):
+        fetched.append(book_id)
+        return {r.id: r for r in records}.get(book_id)
+
+    monkeypatch.setattr(recordsources, "from_crawler", fetch)
+    monkeypatch.setattr(recordsources, "scan_crawler", lambda *a, **k: pytest.fail("must not scan"))
+    parser = argparse.ArgumentParser()
+    cli.add_source_arguments(parser, by_year=True)
+    args = parser.parse_args(["--year", "2022", "--catalog", str(table)])
+    assert [r.id for r in cli.read_records(parser, args, by_year=True)] == [9002, 9006]
+    assert fetched == [9002, 9006]
+    args = parser.parse_args(["--year", "1999", "--catalog", str(table)])
+    with pytest.raises(SystemExit):
+        cli.read_records(parser, args, by_year=True)
+    assert "lists no book published in 1999" in capsys.readouterr().err

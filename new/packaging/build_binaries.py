@@ -135,7 +135,8 @@ DESCRIPTIONS = {
     "fixindex": "fixes the sorting of the XeLaTeX index files main.adx/.ldx/.sdx in place",
     "generate_catalog": "tab-separated catalog table of the books (--chapters adds chapter rows)",
     "generate_ebsco": "EBSCO eBooks spreadsheet from the book data (needs the EBSCO template)",
-    "generate_ku": "KU spreadsheet (xlsx) or csv from the book data",
+    "generate_distributors": "Scopus, ProQuest and EBSCO files in one go for the books published in a year (--year, --template)",
+    "generate_ku": "KU csv of all books published this year (--year for another year; --format xlsx for the sheet)",
     "generate_proquest": "ProQuest ONIX files (3.0 or 2.1) from the book data",
     "generate_scopus": "Scopus ONIX files from the book data",
     "generate_vlb": "VLB ONIX files from the book data",
@@ -150,6 +151,7 @@ DESCRIPTIONS = {
     "sanitygit": "clones or pulls a GitHub/Overleaf repository and checks it against the LangSci guidelines",
     "sanitylocal": "checks a local project directory against the LangSci guidelines",
     "transitiveclosure": "Wikidata superclasses.json -> closure.csv",
+    "validate_onix": "checks ONIX files against the official EDItEUR schemas (--fetch downloads them; ONIX 2.1 needs java)",
     "wikicite": "prints a Wikipedia Cite book reference for a book ID",
     "wikidatagraph": "retrieves all Wikidata superclasses of the IDs in wikidata_ids into superclasses.json",
 }

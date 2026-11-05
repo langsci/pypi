@@ -17,7 +17,7 @@ chapters file:  book_id title authors  (several authors separated by "; ")
 
 import csv
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from langsci.catalog import langscipressorg_webcrawler as crawler
@@ -119,6 +119,43 @@ def from_crawler(book_id: int | str) -> BookRecord | None:
     if soup is None:
         return None
     return from_soup(book_id, soup)
+
+
+def scan_crawler(first_id: int, stop_after: int = 30, fetch=None) -> Iterator[BookRecord]:
+    """The records of the books of langsci-press.org with ID `first_id` and above, in ID order.
+
+    There is no list of the books, so the IDs are tried one after the other; the scan ends after `stop_after` IDs in a
+    row without a usable book page. `fetch` (default: `from_crawler`) makes the record of one ID."""
+    fetch = fetch or from_crawler
+    misses = 0
+    book_id = first_id
+    while misses < stop_after:
+        record = fetch(book_id)
+        if record is None:
+            misses += 1
+        else:
+            misses = 0
+            yield record
+        book_id += 1
+
+
+def published_in(records: Iterable[BookRecord], year: int | str) -> list[BookRecord]:
+    """The records published in the given year (publication date, else the year of the citation)"""
+    return [record for record in records if record.published_year == int(year)]
+
+
+def ids_in_catalog_table(path: str | Path, year: int | str) -> list[int]:
+    """The IDs of the books of the given year in a table written by `generate_catalog.py` (tab separated, columns `ID`,
+    `edited` and `year`; chapter rows are ignored). The year is the one of the citation, as in the table."""
+    ids: list[int] = []
+    with open(path, encoding="utf-8", newline="") as tsv:
+        reader = csv.DictReader(tsv, delimiter="\t")
+        if not {"ID", "year"} <= set(reader.fieldnames or []):
+            raise ValueError(f"{path}: not a catalog table (columns ID and year expected)")
+        for row in reader:
+            if row.get("edited") != "chapter" and (row["year"] or "").strip() == str(year) and int(row["ID"]) not in ids:
+                ids.append(int(row["ID"]))
+    return ids
 
 
 def _read_rows(path: Path, columns: list[str]) -> list[dict[str, str]]:

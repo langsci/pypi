@@ -274,13 +274,40 @@ default) or from a CSV catalog (`--source csv FILE`; `--source toy FILE` is the 
 are listed in `langsci/catalog/recordsources.py`, an example is `tests/data/toy_catalog.csv`. Metalanguage (written as ISO 639-2/B
 in the exports), license and editions come from `books.csv`.
 
-    generate_ku --source toy catalog.csv                  KU_Language_Science_Press.xlsx (`--format csv` for csv)
+    generate_ku                                           ku.csv: all books published this year (--year 2025 for another year)
+    generate_ku --format xlsx --year 2025                 KU_Language_Science_Press.xlsx
+    generate_distributors --year 2025                     scopus/, proquest_onix3/, ebsco_langsci.xlsx in one go (--only, --template)
     generate_ebsco --template EBSCO_MDSS_v19.2_Master.xlsx 16 17      ebsco_langsci.xlsx
     generate_proquest --onix 2.1 16 17                    proquest_onix2/<isbn>.xml
     generate_vlb 16 17                                    vlb_onix/<isbn>.xml
 
+Without book IDs, `generate_ku` and `generate_distributors` take the books published in `--year` (default: this year). With
+the crawler source the IDs come from the `year` column of the table that `generate_catalog` wrote (`catalog.csv`, or
+`--catalog FILE`), so only those pages are fetched; run `generate_catalog` first. Without that table the IDs are tried one
+after the other from `--first-id` (slow).
+
 Books without a digital ISBN are skipped (and listed); superseded books are exported like the others. Not on the website, hence
 empty with the crawler source: PDF URL, page count, ORCID, series number, funding.
+
+#### ONIX profiles and validation
+
+The ONIX files for ProQuest (3.0 and 2.1), Scopus (3.0) and the VLB (3.1, short tags) are made by one engine
+(`langsci.catalog.export.onix`). What differs between consumers is a `Profile` (`langsci.catalog.export.onixparts`): addressee,
+release (`"3.0"`, `"3.1"`, `"2.1"`), tag dialect (`REFERENCE` or `SHORT`), product form and measures, subject schemes, whether
+biographies, ORCID, cover and related print editions are included, the open access text, and so on. `proquest.py`, `scopus.py`
+and `vlb.py` each consist of one profile and a `write_*` function. A new consumer is a new profile:
+
+    from langsci.catalog.export.onix import Profile, write_onix
+    from langsci.catalog.export.onixtags import SHORT
+    EXAMPLE = Profile(addressee="Example Library Service", release="3.1", dialect=SHORT, biographies=False, cover=False)
+    write_onix(records, "example_onix", EXAMPLE)     # one <digital ISBN>.xml per book
+
+The generators write reference tag names; the short tags come from a table (`onixtags.SHORT_TAGS`) that a test compares with the
+EDItEUR schema. `validate_onix example_onix/` checks files against the official schemas: ONIX 3.0 and 3.1 with XML Schema (the files
+carry the ONIX namespace), 2.1 with the DTD (needs `java`: libxml2 cannot use that DTD). The schemas are not part of this
+repository: `validate_onix --fetch` downloads them once into `~/.cache/langsci/onix` (or `$LANGSCI_ONIX_SCHEMAS`); needs `lxml`
+(extra `onix`). The tests that validate every generated file skip themselves when the schemas are missing. The validator checks structure,
+element order and code lists, not whether the content suits the consumer.
 
 ### Standalone binaries
 

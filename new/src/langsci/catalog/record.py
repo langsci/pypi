@@ -122,6 +122,14 @@ class BookRecord:
         return f"{self.title}: {self.subtitle}" if self.subtitle else self.title
 
     @property
+    def published_year(self) -> int | None:
+        """The year of publication: from the publication date, else the year; None for "Forthcoming" and unknown"""
+        for text in (self.publication_date, self.year):
+            if re.match(r"[0-9]{4}", text):
+                return int(text[:4])
+        return None
+
+    @property
     def print_isbns(self) -> tuple[str, ...]:
         return tuple(isbn for isbn in (self.isbn_softcover, self.isbn_hardcover) if isbn)
 

@@ -134,11 +134,15 @@ Done (tests: 282+ passed, 3 corpus tests opt-in):
   `imtvault/schema.py`; golden round trip over all 196 examples; remainder F42.
 - Per-book data in CSV (`books.csv`), plausibility-checked against the site by hand (F43).
 - Distributor exports (EBSCO, KU, ProQuest, Scopus, VLB, catalog table) from `BookRecord`, tested on the toy catalog
-  (`tests/data/toy_catalog*.csv`, books 9001-9008). Not validated against the ONIX XSDs; the crawler source is untested live.
+  (`tests/data/toy_catalog*.csv`, books 9001-9008); the crawler source is untested live. `generate_ku` (csv, default) and
+  `generate_distributors` (Scopus + ProQuest + EBSCO) select the books of a year (`--year`; IDs from the `generate_catalog` table,
+  else a slow scan). **ONIX is schema-valid** (3.0/3.1 XSD, 2.1 DTD via the JDK): engine = `onixtags` (dialects), `onixparts`
+  (composites, `Profile`), `onix`, tiny `proquest`/`scopus`/`vlb`; `validate_onix.py --fetch` then `validate_onix.py DIR`;
+  tests skip without the schemas (`LANGSCI_ONIX_SCHEMAS`). The user has no consumer specifications (F50).
 - Scripts in `new/scripts/` (README lists them); extras `web`, `wikidata`, `exports`, `proofreading`, `bod`, `all`, `build`.
 - Standalone binaries, one per command/script (28), `new/packaging/build_binaries.py`, `notes/binaries_strategy.md`;
   `dist/` (git-ignored) has the build and the download package.
-- F40 fixed (`BaileyRoss1988`). Findings F25-F48.
+- F40 fixed (`BaileyRoss1988`). Findings F25-F51.
 
 Not done, and why:
 

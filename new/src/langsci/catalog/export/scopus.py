@@ -3,12 +3,14 @@
 from datetime import date
 from pathlib import Path
 
-from langsci.catalog.export.onix import build_onix30, write_onix_files
+from langsci.catalog.export.common import PUBLISHER_ISBN_PREFIX
+from langsci.catalog.export.onix import write_onix
+from langsci.catalog.export.onixparts import Profile
 from langsci.catalog.record import BookRecord
 
-ADDRESSEE = "Scopus"
+SCOPUS = Profile(addressee="Scopus", sender_id=("05", PUBLISHER_ISBN_PREFIX), record_source=True)
 
 
 def write_scopus(records, directory: str | Path, sent: date | None = None) -> list[BookRecord]:
     """Write `<digital ISBN>.xml` per book into `directory`; returns the books written"""
-    return write_onix_files(records, directory, lambda record: build_onix30(record, ADDRESSEE, sent))
+    return write_onix(records, directory, SCOPUS, sent)
