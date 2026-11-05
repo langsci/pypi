@@ -18,7 +18,7 @@ Turn the user's `langsci` code (`old/`) into one clean installable package in `n
 - Commit after each step, tests green. Never commit `old/` additions or `test_input/`.
 - Ask before deleting anything that is not clearly yours.
 - Layout: `new/src/langsci/{bib,latex,conversion,cli,...}`, `new/scripts/` (plain scripts, secondary tasks),
-  `new/tests/`, `new/docs/user-guide.md`. Python >= 3.13. The package installs editable into `.venv`.
+  `new/tests/`, `new/docs/user-guide.md`. Python >= 3.11. The package installs editable into `.venv`.
 - No symlinks, no `sys.path` tricks, absolute imports only, no star imports.
 
 ## 2. What is done
@@ -71,7 +71,7 @@ LANGSCI_TARGET=old .venv-old/bin/python -m pytest -o addopts="" -m "not corpus" 
 - Be conservative with messy input: report, do not guess (also the long-term plan for plain-text references,
   `notes/strategy_latex_part.txt`, F21).
 - `ziptex` stays (used on one server for Overleaf); directories are configurable.
-- Backward compatibility is not an issue: Python >= 3.13.
+- Backward compatibility is not an issue: Python >= 3.11 (relaxed from 3.13 by the user on 2026-11-05 so that the web service can run on Ubuntu 24.04 with Python 3.12; the test suite passes on 3.11, 3.12, 3.13).
 - The web application is external (Pyramid) and will be refactored later: the names `convert`, `Document`,
   `ziptex`, `zipfn`, `WD`, `lspskeletond`, `wwwdir` in `convertertools` are treated as public API.
 - `LaTexAccents.py` is copied from someone else's repository (Hayk Aleksanyan): keep it unmodified.

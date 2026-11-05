@@ -60,7 +60,7 @@ the application, the workers, the sandbox, a development server; **Apache 2.4.69
 mounted at `/doc2tex`, static `Alias`, `LimitRequestBody`; requests with curl: pages, odt upload and zip download, 30 MB refused with 413, 1.8 MB textarea, repeated GitHub check, old-URL redirect,
 concurrent requests). **Not tested**: the system-wide steps of the script (`apt`, `useradd`, `a2enmod`, `systemctl reload`, ownership, the `runuser` check), because they need root; and the sandbox together with Apache.
 
-`mod_wsgi` must be built for the same Python as the virtual environment (Debian 13: 3.13); the script checks this and takes the interpreter from `--python`. Supported systems, and replacing the old Ubuntu 18.04 server: `install.md`.
+`mod_wsgi` must be built for the same Python as the virtual environment (Debian 13: 3.13, Ubuntu 24.04: 3.12); the script checks this and takes the interpreter from `--python`. Supported systems, and replacing the old Ubuntu 18.04 server: `install.md`.
 The Apache error log has the application's errors (`request <id> failed`, with the reference shown to the user). A job that crashed keeps
 `DATA_DIR/jobs/<id>/worker.log` (the output and traceback of the worker) without the uploaded manuscript until `JOB_TTL_SECONDS` is over; a job that was
 refused (wrong file, too large, busy) is deleted at once. Logging and reporting: `logging.md`.

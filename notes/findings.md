@@ -18,7 +18,7 @@ Scope: what is in `old/` and was analysed: `langsci/{bib,latex,conversion}` and 
 | One package or several | **Decided: one distribution `langsci`** with optional extras (user decision). |
 | `langsci_tests.py` to `new/tests` | Done: `tests/test_legacy_langsci_tests.py`; the assertion-free `TestSanity` is dropped, 6 cases are an expected failure (F40, same in the old code). |
 
-Python is required to be 3.13 or newer. Pillow (`sanity` extra) and GitPython (`git` extra) are optional.
+Python is required to be 3.11 or newer (was 3.13; relaxed 2026-11-05, tested on 3.11, 3.12, 3.13). Pillow (`sanity` extra) and GitPython (`git` extra) are optional.
 
 ## 2. Findings
 

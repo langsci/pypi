@@ -15,7 +15,7 @@ check BibTeX files, check LaTeX sources against the LangSci guidelines.
 
 ## Installation
 
-Python 3.13 or newer. From the repository root:
+Python 3.11 or newer (tested on 3.11, 3.12 and 3.13). From the repository root:
 
 ```sh
 python -m venv .venv

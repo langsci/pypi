@@ -1,6 +1,6 @@
 # Installing the LangSci web services
 
-For a Debian 13 server (or another system with Python 3.13 or newer, see "Supported systems") with Apache. The script `new/deploy/install.sh` does everything below; this page says what it does and what remains by hand.
+For a Debian 13 server (or another system with Python 3.11 or newer, see "Supported systems") with Apache. The script `new/deploy/install.sh` does everything below; this page says what it does and what remains by hand.
 Background, security and settings: `webapp.md`; logs and reports: `logging.md`.
 
 ## The two ways to get the `langsci` package
@@ -15,16 +15,17 @@ brings the matching files, and an update needs no checkout. The script copies it
 
 ## Supported systems
 
-`langsci` needs **Python 3.13 or newer**, and the Python of `libapache2-mod-wsgi-py3` must be the same one as the virtual environment's (the script checks both and stops with a message).
+`langsci` needs **Python 3.11 or newer** (tested on 3.11, 3.12 and 3.13), and the Python of `libapache2-mod-wsgi-py3` must be the same one as the virtual environment's (the script checks both and stops with a message).
 
 | System | Python | Works? |
 |---|---|---|
-| Debian 13 (trixie) | 3.13 | yes: this is what everything was tested on (all but the root-only steps of the script) |
-| Ubuntu 24.04 LTS | 3.12 | **no**: too old |
+| Debian 13 (trixie) | 3.13 | yes: the system everything was tested on (all but the root-only steps of the script) |
+| Debian 12 (bookworm) | 3.11 | expected to work (the package is tested on 3.11), not tried |
+| Ubuntu 24.04 LTS | 3.12 | expected to work (the package is tested on 3.12), **not tried on Ubuntu itself**; the script only uses package names that exist in Debian and Ubuntu (`writer2latex` is in `universe`) |
+| Ubuntu 22.04 LTS | 3.10 | **no**: the build-tool tests need `tomllib` (3.11); the application itself ran on 3.10 |
 | Ubuntu 18.04 LTS (the old server) | 3.6 | **no**; see "Replacing the old server" |
-| Ubuntu releases that ship Python 3.13 or newer | 3.13+ | expected to work, **not tested**: the script only uses package names that exist in Debian and Ubuntu (`writer2latex` is in Ubuntu's `universe`); check with `python3 --version` first |
 
-On any other system, install a Python 3.13 next to the system one and pass it with `--python`; mod_wsgi would then have to be built against it, which is why a distribution that ships it is the practical choice.
+On any other system, install a Python 3.11+ next to the system one and pass it with `--python`; mod_wsgi would then have to be built against it, which is why a distribution whose own Python is new enough is the practical choice.
 
 ## First deployment
 
@@ -90,7 +91,7 @@ too. Plan it as a cutover, not as two services side by side:
 ## Publishing the package (before the first `--from-pypi`)
 
 `langsci` on PyPI is currently the **old** package (latest 0.0.48, no web service). `install.sh --from-pypi` refuses to continue with it and says so. The refactored package is version `0.1.0`
-(`new/pyproject.toml`; `requires-python >= 3.13`). To publish a release:
+(`new/pyproject.toml`; `requires-python >= 3.11`). To publish a release:
 
 ```sh
 cd new && python -m pip install build twine

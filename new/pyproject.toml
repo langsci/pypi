@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "langsci"
 version = "0.1.0"
 description = "Tools for Language Science Press: LaTeX/BibTeX processing and conversion"
-requires-python = ">=3.13"
+requires-python = ">=3.11"
 dependencies = []
 
 [project.scripts]

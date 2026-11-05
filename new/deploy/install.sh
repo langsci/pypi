@@ -41,7 +41,7 @@ Options (defaults in brackets):
   --data-dir DIR       jobs, repository checkouts, event log [/var/lib/langsci-web]
   --conf-dir DIR       settings file [/etc/langsci-web]
   --user NAME          system user that runs the service [langsciweb]
-  --python PYTHON      interpreter for the virtual environment; must be the one mod_wsgi was built for (Debian 13: 3.13) [python3]
+  --python PYTHON      interpreter for the virtual environment; must be the one mod_wsgi was built for (Debian 13: 3.13, Ubuntu 24.04: 3.12) [python3]
   --apache-dir, --cron-dir, --logrotate-dir   [/etc/apache2, /etc/cron.d, /etc/logrotate.d]
   --skip-system        no apt, user, ownership, a2enmod or reload (to try everything as a normal user in directories you choose)
   --no-sandbox         do not run the workers in the bubblewrap sandbox (the default is to use it; it needs --prefix outside /tmp)
@@ -102,8 +102,8 @@ echo "LangSci web services: langsci from $([ "$SOURCE" = path ] && echo "the sou
 echo "program $PREFIX, data $DATA_DIR, settings $CONF_DIR, mounted at $MOUNT"
 
 # --- the system ------------------------------------------------------------------------------------------------------------
-"$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 13) else 1)' 2>/dev/null \
-    || die "$PYTHON is missing or older than Python 3.13, which langsci needs. Debian 13 and the Ubuntu releases that ship Python 3.13 or newer work; Ubuntu 18.04 (3.6) and 24.04 (3.12) do not: see new/docs/install.md, \"Supported systems\"."
+"$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null \
+    || die "$PYTHON is missing or older than Python 3.11, which langsci needs. Debian 12/13 and Ubuntu 24.04 work; Ubuntu 18.04 (3.6) and 22.04 (3.10) do not: see new/docs/install.md, \"Supported systems\"."
 if [ -r /etc/os-release ]; then
     # shellcheck disable=SC1091
     echo "system: $(. /etc/os-release; echo "$PRETTY_NAME"), $("$PYTHON" --version)"
