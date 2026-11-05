@@ -202,6 +202,7 @@ Not done, and why:
 - Changed: the LaTeX skeleton moved from `langsci/web` to `langsci/conversion/skeleton` (it belongs to `ziptex`; `lspskeletond` now points to it instead of a server path); the extra `web` is now `online` (it was confused with `webapp`); `new/README.md` (overview, index, project metadata for PyPI), `new/docs/architecture.md` (subpackages, dependency graph, data files, four ways to run things, rules), `tests/test_docs.py` (links and paths in the Markdown files exist); stale facts fixed (`books.toml`, test counts).
 - Left as it is, on purpose: scripts in two styles (old plain scripts, new thin ones: moving 30 scripts gains nothing); `downloads/data/zenodo_shared_records.csv` (one row; becomes a `books.csv` column if more of them appear); `catalog` (crawler, records, exports, per-book data) in one subpackage: they share the book record and nothing outside depends on the parts.
 - Open: **no license** in `pyproject.toml` (not invented: needed before publishing on PyPI); `catalogmetadata.ROMANCE` is unused and has duplicates (F41); the tracked `langsci_tests.py` at the repository root duplicates `old/langsci_tests.py` (ported as `tests/test_legacy_langsci_tests.py`): delete it?
+
 ## 6. Working style that the user expects
 
 - Terse, evidence first. Run the thing you changed; do not claim what was not run.
