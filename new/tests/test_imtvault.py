@@ -7,7 +7,7 @@ import pytest
 from langsci.imtvault import named_entities, transitiveclosure, wikidatagraph
 from langsci.imtvault.extractgll import get_abbreviations
 from langsci.imtvault.imtvaultconstants import GLL
-from langsci.imtvault.interlinear import gll
+from langsci.imtvault.interlinear import ExampleError, gll
 from langsci.imtvault.misextractions import misextractions
 from langsci.imtvault.transitiveclosure import OntologyLoopError, closure
 
@@ -40,9 +40,9 @@ def test_translation_and_citation(example):
     assert example.trs == "I see the dog.' (Doe2020: 12)"
 
 
-def test_ids_are_derived_from_file_and_content(example):
+def test_ids_are_derived_from_provider_book_and_content(example):
     assert example.doc_ID == 16
-    assert example.ID.startswith("ch1-") and len(example.ID) == len("ch1-") + 10
+    assert example.ID.startswith("langsci16-") and len(example.ID) == len("langsci16-") + 10
 
 
 def test_html_marks_up_small_caps_and_italics(example):
@@ -54,10 +54,9 @@ def test_footnotes_are_removed_with_their_braces(example):
     assert example.striptex("a \\footnote{note} b") == "a  b"
 
 
-def test_word_count_mismatch_gives_up_without_html(capsys):
-    broken = gll("", "", "a\tb", "x", "t", filename="books/1/c.tex")
-    assert "number of words don't match" in capsys.readouterr().out
-    assert not hasattr(broken, "html")
+def test_word_count_mismatch_is_an_error():
+    with pytest.raises(ExampleError, match="number of words don't match"):
+        gll("", "", "a\tb", "x", "t", filename="books/1/c.tex")
 
 
 def test_gll_pattern_finds_language_source_gloss_and_translation():
@@ -69,7 +68,7 @@ def test_gll_pattern_finds_language_source_gloss_and_translation():
 
 def test_abbreviation_table():
     lines = ["\\textsc{sg} & singular \\\\", "% commented & out", "\\textsc{def} & definite \\\\", "... & ... \\\\"]
-    assert get_abbreviations(lines) == {"sg": "singular", "def": "definite"}
+    assert get_abbreviations(lines) == {"SG": "singular", "DEF": "definite"}  # keys are upper case like the glosses
 
 
 # --- NERD entities and the blacklist ----------------------------------------------------------

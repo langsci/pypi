@@ -1,82 +1,141 @@
-"""Extract interlinear glossed examples (`\\gll`) from the tex files of the books.
+"""Extract interlinear glossed examples (`\\gll`) from the tex files of the books, as JSON for the example store.
 
-usage: python -m langsci.imtvault.extractgll DIRECTORY
+usage: python -m langsci.imtvault.extractgll DIRECTORY [--out DIR] [--rightsholders FILE] [--no-entities] [--parents]
 
-DIRECTORY holds one directory per book ID, which holds the tex files. The examples
-are written to `langscijson/` (which must exist).
+DIRECTORY holds one directory per book ID (`98/`), which holds the tex files (`98/chapter1.tex`) and optionally
+`abbreviations.tex` (rows `\\textsc{sg} & singular \\\\`; a `section*{Abbreviations}` in a chapter is used if there is none).
+For every book one file `DIR/cldfexamples<provider><ID>.json` (default `DIR` is `langscijson`, created if needed) is
+written: a list of examples with the keys of `langsci.imtvault.schema`, e.g. `langscijson/cldfexampleslangsci98.json`.
 
-Known not to run in its present form, see notes/findings.md (F30): the arguments of
-`gll` and the attributes read from it do not match `interlinear.gll`.
+- Books that are superseded or whose license is not plain CC-BY are skipped (`langsci.catalog.books`).
+- The metalanguage of the book (`book_metalanguage`, a glottocode) comes from the catalog data.
+- Language of an example: the name in `\\ili{}`/`\\langinfo{}` is looked up in Glottolog. In a book about exactly one
+  language (`object_language` in the catalog data) every example is assumed to be in that language, unless `\\ili{}`
+  names another language that Glottolog resolves uniquely.
+- `rightsholder` (the citation of the book) is not on the tex files and the press crawler is not usable: it is read from
+  `--rightsholders FILE` (default `DIRECTORY/rightsholders.csv`), a CSV file with the columns `id,rightsholder`.
+  Books without an entry are skipped with a message.
+- NERD (a GROBID service on localhost:8090) finds the entities of the translation unless `--no-entities`;
+  `--parents` adds their ancestors from `closure.csv` in the working directory. `integrate_entities` can do the latter
+  later from the output of `transitiveclosure`.
+- Categories are the capitalized parts of the gloss words (`categories="allcaps"`), as in the sample JSON.
+
+Programmatic use: `extract_examples` and `langsciextract` take `lookups` (a `GlottologLookups`) and the entity finders as
+arguments, so they can run offline.
 """
 
+import argparse
+import csv
 import glob
 import json
+import os
 import sys
 
 from langsci.catalog.books import book as bookinfo
+from langsci.catalog.books import metalanguage
 from langsci.imtvault.imtvaultconstants import GLL
-from langsci.imtvault.interlinear import gll
+from langsci.imtvault.interlinear import ExampleError, gll, web_lookups
+
+
+def read_rightsholders(path):
+    """book ID -> rightsholder, from a CSV file with the columns `id,rightsholder`"""
+    with open(path, encoding="utf-8", newline="") as csvfile:
+        return {int(row["id"]): row["rightsholder"] for row in csv.DictReader(csvfile)}
+
+
+def language_glottocode(language_name, info, lookups):
+    """Glottocode of an example from the language name in `\\ili{}` and the data of its book; None if unknown."""
+    object_language = info.object_language
+    if object_language is not None and language_name in (None, "", object_language.name):
+        return object_language.glottocode
+    if language_name:
+        glottocode = lookups.glottocode(language_name)
+        if glottocode:  # None/False: Glottolog has no unique language of that name
+            return glottocode
+    return object_language.glottocode if object_language is not None else None
 
 
 def extract_examples(
-    s, filename, book_language=None, book_metalanguage="eng", abbrkey={}
+    s,
+    filename,
+    rightsholder,
+    abbrkey=None,
+    lookups=None,
+    extract_entities=True,
+    entity_finder=None,
+    extract_parent_entities=False,
+    parent_entity_finder=None,
+    provider="langsci",
+    categories="allcaps",
 ):
+    """The `gll` examples of the tex source `s` of `filename` (`<...>/<book ID>/<name>.tex`).
+
+    `abbrkey`: abbreviations of the book; if empty, the `section*{Abbreviations}` of `s` is used.
+    Returns [] for a superseded book and for a book whose license is not CC-BY.
+    """
+    book_ID = int(filename.split("/")[-2])
+    info = bookinfo(book_ID)
+    if info.superseded or not info.cc_by:
+        return []
+    lookups = lookups or web_lookups()
+    book_metalanguage = metalanguage(info.metalanguage).glottocode
     s = s.replace(r"{\bfseries ", r"\textbf{")
     s = s.replace(r"{\itshape ", r"\textit{")
     s = s.replace(r"{\scshape ", r"\textsc{")
-    if abbrkey == {}:
+    if not abbrkey:
         try:
             abbr1 = s.split("section*{Abbreviations}")[1]
             abbr2 = abbr1.split(r"\section")[0]
             abbrkey = get_abbreviations(abbr2.split("\n"))
         except IndexError:
-            pass
+            abbrkey = {}
     examples = []
     for g in [m.groupdict() for m in GLL.finditer(s)]:
         presource = g["presourceline"] or ""
-        lg = g["language_name"]
-        if g["imtline2"] in (None, ""):  # standard \gll example¨
+        glottocode = language_glottocode(g["language_name"], info, lookups)
+        if g["imtline2"] in (None, ""):  # standard \gll example
             src = g["sourceline"]
             imt = g["imtline1"]
         else:
             # we ignore the first line of \glll examples as the second line typically contains the morpheme breaks
             src = g["imtline1"]
             imt = g["imtline2"]
-        trs = g["translationline"]
         try:
             thisgll = gll(
                 presource,
-                lg,
+                glottocode,
                 src,
                 imt,
-                trs,
+                g["translationline"],
                 filename=filename,
-                book_language=book_language,
                 book_metalanguage=book_metalanguage,
+                provider=provider,
+                rightsholder=rightsholder,
                 abbrkey=abbrkey,
-                glottolog=True,
-                analyze=False,
-                extract_entities=True,
-                parent_entities=True,
-                provider=None,
-                nercache={},
+                analyze=True,
+                categories=categories,
+                extract_entities=extract_entities,
+                extract_parent_entities=extract_parent_entities,
+                lookups=lookups,
+                entity_finder=entity_finder,
+                parent_entity_finder=parent_entity_finder,
             )
-            if not bookinfo(thisgll.doc_ID).cc_by:
-                continue
-        except AssertionError:
+        except ExampleError as error:
+            print(f"{filename}: skipped, {error}")
             continue
         examples.append(thisgll)
     return examples
 
 
 def get_abbreviations(lines):
+    """abbreviation -> expansion (None if the table gives none) from the rows `\\textsc{sg} & singular \\\\`"""
     result = {}
     for line in lines:
         if line.strip().startswith("%"):
             continue
         cells = line.split("&")
         if len(cells) == 2:
-            abbreviation = gll.resolve_lgr(None, gll.striptex(None, cells[0]).strip())
+            abbreviation = gll.resolve_lgr(None, gll.striptex(None, cells[0]).strip()).upper()
             if abbreviation == "...":
                 continue
             expansion = (
@@ -85,62 +144,93 @@ def get_abbreviations(lines):
                 .strip()
                 .replace(r"\citep", "")
             )
-            result[abbreviation] = expansion
+            result[abbreviation] = expansion or None
     return result
 
 
-def langsciextract(directory):
-    books = glob.glob(f"{directory}/*")
-    # books = glob.glob(f"{directory}/16")
-    for book in books:
-        book_ID = int(book.split("/")[-1])
-        info = bookinfo(book_ID)
-        if info.superseded:
+def langsciextract(
+    directory,
+    out="langscijson",
+    rightsholders=None,
+    provider="langsci",
+    **extract_options,
+):
+    """Write `<out>/cldfexamples<provider><ID>.json` for every book directory in `directory`; returns the file names.
+
+    `rightsholders`: book ID -> rightsholder (default: `directory/rightsholders.csv`).
+    `extract_options`: the other keyword arguments of `extract_examples`.
+    """
+    if rightsholders is None:
+        rightsholders = read_rightsholders(os.path.join(directory, "rightsholders.csv"))
+    os.makedirs(out, exist_ok=True)
+    written = []
+    for book in sorted(glob.glob(f"{directory}/*")):
+        if not os.path.basename(book).isdigit():
             continue
-        book_metalanguage = info.metalanguage
-        book_language = info.object_language or False
+        book_ID = int(os.path.basename(book))
+        info = bookinfo(book_ID)
+        if info.superseded or not info.cc_by:
+            continue
+        if book_ID not in rightsholders:
+            print(f"{book_ID}: no rightsholder, book skipped")
+            continue
         abbrkey = {}
         try:
-            with open(f"{directory}/{book_ID}/abbreviations.tex") as abbrin:
+            with open(f"{book}/abbreviations.tex", encoding="utf-8") as abbrin:
                 abbrkey = get_abbreviations(abbrin.readlines())
         except FileNotFoundError:
             pass
-        files = glob.glob(f"{directory}/{book_ID}/*tex")
-        # print(" found %i tex files for %s" % (len(files), book_ID))
-        for filename in files:
+        examples = {}  # by ID: the same source words in two places are one example
+        for filename in sorted(glob.glob(f"{book}/*tex")):
             try:
-                s = open(filename).read()
+                with open(filename, encoding="utf-8") as texfile:
+                    s = texfile.read()
             except UnicodeDecodeError:
                 print("Unicode problem in %s" % filename)
-            examples = extract_examples(
+                continue
+            for ex in extract_examples(
                 s,
                 filename,
-                book_language=book_language,
-                book_metalanguage=book_metalanguage,
-            )
-            if examples != []:
-                jsons = json.dumps(
-                    [ex.__dict__ for ex in examples],
+                rightsholders[book_ID],
+                abbrkey=abbrkey,
+                provider=provider,
+                **extract_options,
+            ):
+                examples.setdefault(ex.ID, ex)
+        if examples:
+            jsonname = os.path.join(out, f"cldfexamples{provider}{book_ID}.json")
+            print("   ", jsonname)
+            with open(jsonname, "w", encoding="utf8") as jsonout:
+                json.dump(
+                    [ex.__dict__ for ex in examples.values()],
+                    jsonout,
                     sort_keys=True,
                     indent=4,
                     ensure_ascii=False,
                 )
-                jsonname = "langscijson/%sexamples.json" % filename[:-4].replace(
-                    "/", "-"
-                )
-                print("   ", jsonname)
-                with open(jsonname, "w", encoding="utf8") as jsonout:
-                    jsonout.write(jsons)
+            written.append(jsonname)
+    return written
 
-    # with open("glottonames.json", "w") as namesout:
-    # namesout.write(
-    # json.dumps(glottonames, sort_keys=True, indent=4, ensure_ascii=False)
-    # )
-    # with open("glottoiso.json", "w") as glottoisoout:
-    # glottoisoout.write(
-    # json.dumps(glotto_iso6393, sort_keys=True, indent=4, ensure_ascii=False)
-    # )
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Extract interlinear glossed examples from the tex files of the books into JSON."
+    )
+    parser.add_argument("directory", help="directory with one subdirectory per book ID")
+    parser.add_argument("--out", default="langscijson", help="output directory (default: langscijson)")
+    parser.add_argument("--rightsholders", help="CSV file id,rightsholder (default: DIRECTORY/rightsholders.csv)")
+    parser.add_argument("--no-entities", action="store_true", help="do not call the NERD service")
+    parser.add_argument("--parents", action="store_true", help="add the Wikidata ancestors from closure.csv")
+    args = parser.parse_args(argv)
+    rightsholders = read_rightsholders(args.rightsholders) if args.rightsholders else None
+    langsciextract(
+        args.directory,
+        out=args.out,
+        rightsholders=rightsholders,
+        extract_entities=not args.no_entities,
+        extract_parent_entities=args.parents,
+    )
 
 
 if __name__ == "__main__":
-    langsciextract(sys.argv[1])
+    sys.exit(main())

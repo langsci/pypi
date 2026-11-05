@@ -41,7 +41,14 @@ def test_editions():
     assert book(22).superseded and book(22).superseded_by == 157
     assert not book(157).superseded
     # superseded, successor not recorded
-    assert book(109).superseded and book(109).superseded_by is None
+    assert book(241).superseded and book(241).superseded_by is None
+
+
+def test_successive_editions_of_a_one_language_book_treat_the_same_language():
+    # The Verb in Nyakyusa: 141 (first edition) -> 297 (second edition)
+    assert book(141).superseded_by == 297
+    assert book(141).object_language == book(297).object_language
+    assert book(109).superseded_by == 513 and book(109).object_language == book(513).object_language
 
 
 def test_non_cc_by_license():
@@ -71,8 +78,26 @@ def test_data_is_well_formed():
             assert listed.superseded_by != book_id
 
 
-def test_unknown_keys_are_refused():
-    with pytest.raises(ValueError, match="unknown keys"):
-        books._parse({"books": {"1": {"metalangauge": "deu"}}})
-    with pytest.raises(ValueError, match="unknown keys"):
-        books._parse({"books": {"1": {"object_language": {"glottocode": "abcd1234", "nam": "x"}}}})
+def test_wrong_columns_are_refused():
+    with pytest.raises(ValueError, match="expected the columns"):
+        books._rows(["id,metalangauge", "1,deu"], books._BOOK_COLUMNS, "books.csv")
+
+
+def test_row_with_missing_cells_is_refused():
+    header = ",".join(books._BOOK_COLUMNS)
+    with pytest.raises(ValueError, match="does not have"):
+        books._rows([header, "1,deu"], books._BOOK_COLUMNS, "books.csv")
+
+
+def test_object_language_needs_glottocode_and_name():
+    row = dict.fromkeys(books._BOOK_COLUMNS, "")
+    row.update(id="1", object_iso="eng")
+    with pytest.raises(ValueError, match="glottocode and a name"):
+        books._parse_books([row])
+
+
+def test_a_book_may_be_listed_once_only():
+    row = dict.fromkeys(books._BOOK_COLUMNS, "")
+    row["id"] = "1"
+    with pytest.raises(ValueError, match="listed twice"):
+        books._parse_books([row, row])

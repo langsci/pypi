@@ -1,3 +1,4 @@
+import json
 import requests
 from bs4 import BeautifulSoup
 import re
@@ -87,3 +88,39 @@ def glottocode2geocoords(glottocode):
         coords = []
     # print(glottocode, coords)
     return coords
+
+
+TREE_START = "GLOTTOLOG3.Tree.init('tree', "
+
+
+def parse_ancestors(html, glottocode):
+    """The families above a languoid, from the classification tree embedded as JSON in its Glottolog page.
+
+    Returns `[{"id": glottocode, "label": name}, ...]`, the top-level family first, the languoid itself not included;
+    `[]` for a top-level languoid or if the page has no tree or does not contain the languoid.
+    """
+    start = html.find(TREE_START)
+    if start == -1:
+        return []
+    try:
+        tree, _ = json.JSONDecoder().raw_decode(html[start + len(TREE_START) :])
+    except ValueError:
+        return []
+
+    def walk(nodes, path):
+        for node in nodes:
+            if node["id"] == glottocode:
+                return path
+            found = walk(node.get("children", []), path + [node])
+            if found is not None:
+                return found
+        return None
+
+    path = walk(tree, [])
+    # the label of a family carries its size: "Kuliak (3)"
+    return [{"id": n["id"], "label": re.sub(r" \([0-9]+\)$", "", n["label"])} for n in path or []]
+
+
+def glottocode2ancestors(glottocode):
+    request_url = f"https://glottolog.org/resource/languoid/id/{glottocode}"
+    return parse_ancestors(requests.get(request_url).text, glottocode)

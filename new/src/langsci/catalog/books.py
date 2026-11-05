@@ -1,23 +1,31 @@
 """Per-book data that is not part of the catalog crawl: metalanguage, object language, editions, license.
 
-The data lives in `data/books.toml` next to this module; edit that file, not Python code. Books that are not
-listed there have the defaults (English, no single object language, not superseded, CC-BY 4.0).
+The data lives in two CSV files in `data/` next to this module (UTF-8, header row; edit them in a spreadsheet or
+a text editor, not in Python code):
+
+`books.csv`, one row per book that differs from the defaults (English, no single object language, not
+superseded, CC-BY 4.0). Empty cells mean "default".
+
+    id                 book ID of langsci-press.org
+    metalanguage       ISO 639-3 code of the language the book is written in (default: eng)
+    object_iso         the three object_* columns are filled only for books that treat exactly ONE language
+    object_glottocode  ("A grammar of Turkish"); all examples of such a book are assumed to be in that language.
+    object_name        object_iso stays empty when the language has no ISO code of its own (e.g. a family)
+    superseded         "yes" if a newer edition exists but is not recorded in superseded_by
+    superseded_by      ID of the next edition (implies superseded)
+    license            e.g. "CC-BY-SA 4.0" (default: CC-BY 4.0)
+    note               free text
+
+`metalanguages.csv`: the metalanguages in use, ISO 639-3 -> glottocode and name.
 
     >>> from langsci.catalog.books import book
     >>> book(101).metalanguage
     'deu'
     >>> book(17).object_language.name
     'Pite Saami'
-
-- `metalanguage`: ISO 639-3 code of the language the book is written in. The glosses and translations of the
-  examples are in this language.
-- `object_language`: set for books that treat exactly one language ("A grammar of Turkish"). All examples of such
-  a book are assumed to be in that language.
-- `superseded` / `superseded_by`: a newer edition exists; `superseded_by` names it when it is known.
-- `license`: one of the license strings used in the catalog.
 """
 
-import tomllib
+import csv
 from dataclasses import dataclass
 from functools import cache
 from importlib.resources import files
@@ -25,8 +33,18 @@ from importlib.resources import files
 DEFAULT_METALANGUAGE = "eng"
 DEFAULT_LICENSE = "CC-BY 4.0"
 
-_BOOK_KEYS = {"metalanguage", "object_language", "superseded", "superseded_by", "license"}
-_LANGUAGE_KEYS = {"iso", "glottocode", "name"}
+_BOOK_COLUMNS = [
+    "id",
+    "metalanguage",
+    "object_iso",
+    "object_glottocode",
+    "object_name",
+    "superseded",
+    "superseded_by",
+    "license",
+    "note",
+]
+_METALANGUAGE_COLUMNS = ["iso", "glottocode", "name"]
 
 
 @dataclass(frozen=True)
@@ -55,45 +73,63 @@ class Book:
         return self.license == DEFAULT_LICENSE
 
 
-def _parse(raw: dict) -> dict[int, Book]:
+def _rows(lines, columns: list[str], name: str) -> list[dict[str, str]]:
+    reader = csv.DictReader(lines)
+    if reader.fieldnames != columns:
+        raise ValueError(f"{name}: expected the columns {columns}, found {reader.fieldnames}")
+    rows = []
+    for row in reader:
+        if None in row or None in row.values():
+            raise ValueError(f"{name}: line {reader.line_num} does not have {len(columns)} cells")
+        rows.append({key: value.strip() for key, value in row.items()})
+    return rows
+
+
+def _parse_books(rows: list[dict[str, str]]) -> dict[int, Book]:
     books = {}
-    for key, fields in raw.get("books", {}).items():
-        unknown = set(fields) - _BOOK_KEYS
-        if unknown:
-            raise ValueError(f"books.{key}: unknown keys {sorted(unknown)}")
-        language = fields.get("object_language")
-        if language is not None:
-            unknown = set(language) - _LANGUAGE_KEYS
-            if unknown:
-                raise ValueError(f"books.{key}.object_language: unknown keys {sorted(unknown)}")
-            language = Language(**language)
-        superseded_by = fields.get("superseded_by")
-        books[int(key)] = Book(
-            id=int(key),
-            metalanguage=fields.get("metalanguage", DEFAULT_METALANGUAGE),
+    for row in rows:
+        book_id = int(row["id"])
+        if book_id in books:
+            raise ValueError(f"books.csv: book {book_id} is listed twice")
+        language = None
+        if row["object_glottocode"] or row["object_name"] or row["object_iso"]:
+            if not (row["object_glottocode"] and row["object_name"]):
+                raise ValueError(f"books.csv: book {book_id}: object language needs a glottocode and a name")
+            language = Language(row["object_glottocode"], row["object_name"], row["object_iso"] or None)
+        superseded_by = int(row["superseded_by"]) if row["superseded_by"] else None
+        books[book_id] = Book(
+            id=book_id,
+            metalanguage=row["metalanguage"] or DEFAULT_METALANGUAGE,
             object_language=language,
-            superseded=bool(fields.get("superseded", False)) or superseded_by is not None,
+            superseded=bool(row["superseded"]) or superseded_by is not None,
             superseded_by=superseded_by,
-            license=fields.get("license", DEFAULT_LICENSE),
+            license=row["license"] or DEFAULT_LICENSE,
         )
     return books
 
 
-@cache
-def _raw() -> dict:
-    with files("langsci.catalog").joinpath("data/books.toml").open("rb") as datafile:
-        return tomllib.load(datafile)
+def _read(name: str, columns: list[str]) -> list[dict[str, str]]:
+    with files("langsci.catalog").joinpath("data", name).open(encoding="utf-8", newline="") as datafile:
+        return _rows(datafile, columns, name)
 
 
 @cache
 def listed_books() -> dict[int, Book]:
-    """The books of `books.toml`, by ID. Do not modify the result."""
-    return _parse(_raw())
+    """The books of `books.csv`, by ID. Do not modify the result."""
+    return _parse_books(_read("books.csv", _BOOK_COLUMNS))
+
+
+@cache
+def _metalanguages() -> dict[str, Language]:
+    return {
+        row["iso"]: Language(glottocode=row["glottocode"], name=row["name"], iso=row["iso"])
+        for row in _read("metalanguages.csv", _METALANGUAGE_COLUMNS)
+    }
 
 
 def metalanguage(iso: str) -> Language:
     """Glottocode and name of a metalanguage given by its ISO 639-3 code (`book(ID).metalanguage`)"""
-    return Language(iso=iso, **_raw()["metalanguages"][iso])
+    return _metalanguages()[iso]
 
 
 def book(book_id: int) -> Book:

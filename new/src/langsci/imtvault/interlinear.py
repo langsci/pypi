@@ -1,6 +1,18 @@
+"""One interlinear glossed example (`\\gll`) as the dict that goes into the JSON for the example store.
+
+The attributes of `gll` are the keys of the JSON, see `langsci.imtvault.schema` for their meaning.
+Everything that needs a network service is injectable, so that the class can be used offline:
+
+- `lookups`: a `GlottologLookups` (default: the live Glottolog, cached per process), used when `glottocode` is given;
+- `entity_finder` / `parent_entity_finder`: functions `text -> [{"wdid", "label"}]` and `entities -> [...]`
+  (default: the NERD service and the closure file of `langsci.imtvault.named_entities`).
+"""
+
 import hashlib
-import json
 import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import cache
 
 from langsci._vendor import LaTexAccents
 from langsci.catalog.titlemapping import ID_to_title as titlemapping
@@ -20,30 +32,63 @@ from langsci.imtvault.imtvaultconstants import (
     TEXTEXT,
 )
 from langsci.imtvault.named_entities import get_entities, get_parent_entities
-from langsci.services.webglottolog import glottocode2iso, glottocode2name
+from langsci.resources.macroareas import macroarea_d
+from langsci.services import webglottolog
 
 
 SMALLCAPS = re.compile(r"\\textsc\{([-=.:a-zA-Z0-9)(/\[\]]+?)\}")
 
 ALLCAPS = re.compile(r"([-=.:A-Z0-9)(/\[\]]+)")
 
+# an abbreviation in a gloss: capital letters and digits, at least one capital letter ("3PL", "SG")
+ABBREVIATION = re.compile(r"[A-Z0-9]*[A-Z][A-Z0-9]*")
+
+LICENCE_URL = "https://creativecommons.org/licenses/by/4.0"
+
 converter = LaTexAccents.AccentConverter()
 
-# glottocode -> language name; read from the working directory on first use, extended while running
-LANGUAGE_NAMES_FILE = "g2.json"
-_language_names_cache = None
+
+class ExampleError(ValueError):
+    """The example cannot be turned into a record (for example: different numbers of source and gloss words)."""
 
 
-def _language_names():
-    global _language_names_cache
-    if _language_names_cache is None:
-        with open(LANGUAGE_NAMES_FILE, encoding="utf-8") as namesfile:
-            _language_names_cache = json.load(namesfile)
-    return _language_names_cache
+@dataclass(frozen=True)
+class GlottologLookups:
+    """The Glottolog services used for the language fields of an example; replace them to work offline.
+
+    Each field is a function of a glottocode, except `glottocode` (a language name -> glottocode, `None` or `False`
+    if there is no unique one).
+    """
+
+    glottocode: Callable[[str], str | None | bool]
+    name: Callable[[str], str]
+    iso: Callable[[str], str]
+    countries: Callable[[str], list]  # [{"ISO3166": "KE", "label": "Kenya"}, ...]
+    coords: Callable[[str], tuple | list]  # (longitude, latitude) or empty
+    ancestors: Callable[[str], list]  # [{"id": glottocode, "label": name}, ...], top family first
 
 
-# glottocode -> ISO 639-3 code, for the lifetime of the process
-glottotmpiso = {}
+@cache
+def web_lookups() -> GlottologLookups:
+    """The live Glottolog; every answer is remembered for the lifetime of the process."""
+    return GlottologLookups(
+        glottocode=cache(webglottolog.string2glottocode),
+        name=cache(webglottolog.glottocode2name),
+        iso=cache(webglottolog.glottocode2iso),
+        countries=cache(webglottolog.glottocode2countries),
+        coords=cache(webglottolog.glottocode2geocoords),
+        ancestors=cache(webglottolog.glottocode2ancestors),
+    )
+
+
+def macroareas_of(countries):
+    """Macro areas of a list of `{"ISO3166": ..}` in the order of the countries, without repetitions."""
+    areas = []
+    for country in countries:
+        area = macroarea_d.get(country["ISO3166"])
+        if area is not None and area not in areas:
+            areas.append(area)
+    return areas
 
 
 class gll:
@@ -55,11 +100,10 @@ class gll:
         imt,
         trs,
         filename=None,
-        book_language=None,
-        book_metalanguage="eng",
-        provider=None,
-        abbrkey={},
-        glottolog=False,
+        book_metalanguage="stan1293",
+        provider="langsci",
+        rightsholder=None,
+        abbrkey=None,
         analyze=False,
         extract_entities=False,
         extract_parent_entities=False,
@@ -67,31 +111,49 @@ class gll:
         nercache=None,
         external_ID=None,
         provided_citation=None,
+        lookups=None,
+        entity_finder=None,
+        parent_entity_finder=None,
     ):
-        basename = filename.split("/")[-1]
-        self.licence = "https://creativecommons.org/licenses/by/4.0"
+        """
+        presource: the line before `\\gll` (may carry `\\cite`); src, imt, trs: source line, gloss line (words
+        separated by TAB) and translation line (all TeX).
+        glottocode: of the language of the example (`""`/None: unknown, no language fields).
+        filename: `<...>/<book ID>/<file>.tex`; the directory name is the book ID (`doc_ID`).
+        book_metalanguage: glottocode of the metalanguage of the book (the catalog gives the ISO code).
+        rightsholder: the citation string of the book; no attribute if None (then the record is not valid).
+        abbrkey: abbreviation -> expansion of the book; only the abbreviations of this gloss line are kept.
+        categories: "smallcaps": the `\\textsc{}` arguments of the gloss line; "allcaps": the capitalized parts of the bare gloss words.
+        """
+        self.licence = LICENCE_URL
         self.doc_ID = int(filename.split("/")[-2])
+        self.provider = provider
         if provider == "langsci":
             self.doc_URL = f"https://langsci-press.org/catalog/book/{self.doc_ID}"
             self.book_title = titlemapping.get(self.doc_ID)
         elif provider == "glossa":
             self.doc_URL = f"https://www.glossa-journal.org/article/id/{self.doc_ID}"
-        self.provider = provider
+        if rightsholder is not None:
+            self.rightsholder = rightsholder
         self.book_metalanguage = book_metalanguage
-        self.abbrkey = abbrkey
-        self.entities=[]
-        self.parententities=[]
-        if categories == "smallcaps":
-            self.categories = self.tex2categories(imt)
-        else:
-            self.categories = self.allcaps2categories(imt)
+        self.entities = []
+        self.parententities = []
         srcwordstex = self.strip_tex_comment(src).split("\t")
         imtwordstex = [
             self.resolve_lgr(i) for i in self.strip_tex_comment(imt).split("\t")
         ]
         if len(srcwordstex) != len(imtwordstex):
-            print("number of words don't match in\n%s\n%s" % (srcwordstex, imtwordstex))
-            return None
+            raise ExampleError(
+                "number of words don't match in\n%s\n%s" % (srcwordstex, imtwordstex)
+            )
+        self.srcwordsbare = [self.striptex(w) for w in srcwordstex]
+        self.imtwordsbare = [self.striptex(w, sc2upper=True) for w in imtwordstex]
+        if categories == "smallcaps":
+            self.categories = self.tex2categories(imt)
+        else:
+            self.categories = self.allcaps2categories(" ".join(self.imtwordsbare))
+        used = {a for w in self.imtwordsbare for a in ABBREVIATION.findall(w)}
+        self.abbrkey = {a: v for a, v in (abbrkey or {}).items() if a in used}
         imt_html = "\n".join(
             [
                 '\t<div class="imtblock">\n\t\t<div class="srcblock">'
@@ -103,17 +165,16 @@ class gll:
             ]
         )
         self.html = f'<div class="imtblocks">\n{imt_html}\n</div>\n'
-        self.srcwordsbare = [self.striptex(w) for w in srcwordstex]
         if external_ID:
             self.ID = external_ID
         else:
-            self.ID = "%s-%s" % (
-                basename.replace(".tex", "").split("/")[-1],
+            self.ID = "%s%s-%s" % (
+                provider or "",
+                self.doc_ID,
                 hashlib.sha256(" ".join(self.srcwordsbare).encode("utf-8")).hexdigest()[
                     :10
                 ],
             )
-        self.imtwordsbare = [self.striptex(w, sc2upper=True) for w in imtwordstex]
         self.clength = len(src)
         self.wlength = len(self.srcwordsbare)
 
@@ -146,32 +207,33 @@ class gll:
             else:
                 self.trs = re.sub(CITATION, r"(\2)", self.trs)
 
-        self.language_glottocode = glottocode
-        if glottocode not in ("", None):
-            names = _language_names()
-            try:
-                self.language_name = names[glottocode]
-            except KeyError:
-                try:
-                    self.language_name = glottocode2name(glottocode)
-                    print(f"name for {glottocode} set to {self.language_name}")
-                    names[glottocode] = self.language_name
-                except Exception:
-                    self.language_name = None
-                    print(f"{self.ID} has no retrievable language")
-            try:
-                self.language_iso6393 = glottotmpiso[glottocode]
-            except KeyError:
-                self.language_iso6393 = glottocode2iso(glottocode)
-                glottotmpiso[glottocode] = self.language_iso6393
+        if glottocode:
+            self.set_language(glottocode, lookups or web_lookups())
 
         if analyze:
             self.analyze()
-        self.entities = []
         if extract_entities:
-            self.entities = get_entities(self.trs, nercache=nercache)
+            if entity_finder is None:
+                nercache = {} if nercache is None else nercache
+
+                def entity_finder(text):
+                    return get_entities(text, nercache=nercache)
+
+            self.entities = entity_finder(self.trs)
         if extract_parent_entities:
-            self.parententities = get_parent_entities(self.entities)
+            self.parententities = (parent_entity_finder or get_parent_entities)(
+                self.entities
+            )
+
+    def set_language(self, glottocode, lookups):
+        """The language fields; they are all set or (if `glottocode` is empty) none."""
+        self.language_glottocode = glottocode
+        self.language_name = lookups.name(glottocode)
+        self.language_iso6393 = lookups.iso(glottocode)
+        self.ancestors = list(lookups.ancestors(glottocode))
+        self.coords = list(lookups.coords(glottocode))
+        self.countries = list(lookups.countries(glottocode))
+        self.macroareas = macroareas_of(self.countries)
 
     def strip_tex_comment(self, s):
         return re.split(r"(?<!\\)%", s)[0].replace(r"\%", "%")
