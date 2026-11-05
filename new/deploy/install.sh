@@ -1,0 +1,180 @@
+#!/bin/bash
+# Install or update the LangSci web services (Debian 13 / Apache + mod_wsgi). Manual: new/docs/install.md.
+#
+#   sudo new/deploy/install.sh                      first deployment from this checkout: the langsci modules as they are
+#   sudo ./install.sh --from-pypi                   later installs and updates: the newest `langsci` from PyPI
+#   sudo ./install.sh --from-pypi --version 0.2.0   a fixed release
+#
+# Running it again is an update: the virtual environment, the Apache configuration, the cron and logrotate files are brought up to date;
+# your settings file (CONF_DIR/langsci_web.cfg), the data directory and the Overleaf token are never touched.
+set -euo pipefail
+
+PREFIX=/opt/langsci-web
+DATA_DIR=/var/lib/langsci-web
+CONF_DIR=/etc/langsci-web
+APACHE_DIR=/etc/apache2
+CRON_DIR=/etc/cron.d
+LOGROTATE_DIR=/etc/logrotate.d
+SERVICE_USER=langsciweb
+MAIL=info@langsci-press.org
+PUBLIC_URL=""
+MOUNT=/doc2tex
+PYTHON=python3
+SOURCE=""        # path | pypi
+SOURCE_PATH=""
+VERSION=""
+SKIP_SYSTEM=0
+NO_SANDBOX=""
+
+usage() {
+    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    cat <<'EOF'
+
+Options (defaults in brackets):
+  --from-path DIR      install langsci from this source tree (the directory with pyproject.toml) [this checkout, if the script is in one]
+  --from-pypi          install the newest langsci from PyPI [if the script is not in a checkout]
+  --version X          with --from-pypi: this release instead of the newest
+  --public-url URL     scheme and host as seen from outside, e.g. https://tools.langsci-press.org (Overleaf fetches zips from there) [taken from the request]
+  --mail ADDRESS       who gets the cron reports [info@langsci-press.org]
+  --mount PATH         where the service lives in the web server [/doc2tex]
+  --prefix DIR         program directory: virtual environment, wsgi file [/opt/langsci-web]
+  --data-dir DIR       jobs, repository checkouts, event log [/var/lib/langsci-web]
+  --conf-dir DIR       settings file [/etc/langsci-web]
+  --user NAME          system user that runs the service [langsciweb]
+  --python PYTHON      interpreter for the virtual environment; must be the one mod_wsgi was built for (Debian 13: 3.13) [python3]
+  --apache-dir, --cron-dir, --logrotate-dir   [/etc/apache2, /etc/cron.d, /etc/logrotate.d]
+  --skip-system        no apt, user, ownership, a2enmod or reload (to try everything as a normal user in directories you choose)
+  --no-sandbox         do not run the workers in the bubblewrap sandbox (the default is to use it; it needs --prefix outside /tmp)
+EOF
+}
+
+die() { echo "install.sh: $*" >&2; exit 1; }
+step() { echo; echo "==> $*"; }
+
+# options remembered by an earlier run (see the end of the script); the options on the command line override them
+PRE_CONF=$CONF_DIR
+for ((i = 1; i < $#; i++)); do
+    if [ "${!i}" = --conf-dir ]; then j=$((i + 1)); PRE_CONF=${!j}; fi
+done
+# shellcheck disable=SC1091
+if [ -f "$PRE_CONF/install.env" ]; then . "$PRE_CONF/install.env"; fi
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --from-path) SOURCE=path; SOURCE_PATH=${2:?--from-path needs a directory}; shift 2 ;;
+        --from-pypi) SOURCE=pypi; shift ;;
+        --version) VERSION=${2:?--version needs a value}; shift 2 ;;
+        --public-url) PUBLIC_URL=${2?}; shift 2 ;;
+        --mail) MAIL=${2:?}; shift 2 ;;
+        --mount) MOUNT=${2:?}; shift 2 ;;
+        --prefix) PREFIX=${2:?}; shift 2 ;;
+        --data-dir) DATA_DIR=${2:?}; shift 2 ;;
+        --conf-dir) CONF_DIR=${2:?}; shift 2 ;;
+        --user) SERVICE_USER=${2:?}; shift 2 ;;
+        --python) PYTHON=${2:?}; shift 2 ;;
+        --apache-dir) APACHE_DIR=${2:?}; shift 2 ;;
+        --cron-dir) CRON_DIR=${2:?}; shift 2 ;;
+        --logrotate-dir) LOGROTATE_DIR=${2:?}; shift 2 ;;
+        --skip-system) SKIP_SYSTEM=1; shift ;;
+        --no-sandbox) NO_SANDBOX=--no-sandbox; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) usage >&2; die "unknown option: $1" ;;
+    esac
+done
+
+# --- which langsci -----------------------------------------------------------------------------------------------------------
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+if [ -z "$SOURCE" ]; then
+    if [ -f "$HERE/../pyproject.toml" ] && grep -q '^name = "langsci"' "$HERE/../pyproject.toml"; then
+        SOURCE=path; SOURCE_PATH="$HERE/.."
+    else
+        SOURCE=pypi
+    fi
+fi
+if [ "$SOURCE" = path ]; then
+    [ -f "$SOURCE_PATH/pyproject.toml" ] || die "$SOURCE_PATH has no pyproject.toml"
+    SOURCE_PATH=$(cd "$SOURCE_PATH" && pwd)
+    [ -z "$VERSION" ] || die "--version only goes with --from-pypi"
+fi
+[ "$SKIP_SYSTEM" = 1 ] || [ "$(id -u)" = 0 ] || die "run as root (sudo), or use --skip-system for a trial in your own directories"
+
+echo "LangSci web services: langsci from $([ "$SOURCE" = path ] && echo "the source tree $SOURCE_PATH" || echo "PyPI${VERSION:+ ($VERSION)}")"
+echo "program $PREFIX, data $DATA_DIR, settings $CONF_DIR, mounted at $MOUNT"
+
+# --- system packages, user, directories --------------------------------------------------------------------------------------
+if [ "$SKIP_SYSTEM" = 0 ]; then
+    step "system packages"
+    apt-get install -y apache2 libapache2-mod-wsgi-py3 python3-venv git bubblewrap default-jre-headless writer2latex
+    step "user and directories"
+    id -u "$SERVICE_USER" >/dev/null 2>&1 || useradd --system --home-dir "$DATA_DIR" --shell /usr/sbin/nologin "$SERVICE_USER"
+    install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 0700 "$DATA_DIR"
+    install -d -m 0755 "$PREFIX"
+    install -d -o root -g "$SERVICE_USER" -m 0750 "$CONF_DIR"
+else
+    mkdir -p "$DATA_DIR" "$PREFIX" "$CONF_DIR"
+    command -v w2l >/dev/null || echo "note: w2l (Writer2LaTeX) is not installed: doc2tex will not work until it is"
+fi
+
+# --- virtual environment and the package -------------------------------------------------------------------------------------
+step "virtual environment $PREFIX/venv"
+[ -x "$PREFIX/venv/bin/python3" ] || "$PYTHON" -m venv "$PREFIX/venv"
+PIP="$PREFIX/venv/bin/python3 -m pip"
+$PIP install --quiet --upgrade pip
+
+step "installing langsci[webapp]"
+if [ "$SOURCE" = path ]; then
+    # a clean copy: pip builds in place and would leave build/ and egg-info in your checkout
+    BUILD=$(mktemp -d)
+    trap 'rm -rf "$BUILD"' EXIT
+    tar -C "$SOURCE_PATH" --exclude=build --exclude='*.egg-info' --exclude=__pycache__ --exclude=dist -cf - . | tar -C "$BUILD" -xf -
+    $PIP install --quiet --upgrade "$BUILD[webapp]"                      # the dependencies
+    $PIP install --quiet --force-reinstall --no-deps "$BUILD"            # the modules as they are, whatever the version number says
+else
+    $PIP install --quiet --upgrade "langsci[webapp]${VERSION:+==$VERSION}"
+fi
+"$PREFIX/venv/bin/python3" -c 'import langsci.web.deploy' 2>/dev/null \
+    || die "the installed langsci ($($PIP show langsci | sed -n 's/^Version: //p')) has no web service. PyPI needs a release of the refactored package (0.1.0 or later) first: see new/docs/install.md, \"Publishing\"."
+echo "installed: langsci $($PIP show langsci | sed -n 's/^Version: //p') in $("$PREFIX"/venv/bin/python3 -c 'import langsci.web, pathlib; print(pathlib.Path(langsci.web.__file__).parent)')"
+
+# --- configuration files -----------------------------------------------------------------------------------------------------
+step "configuration files"
+"$PREFIX/venv/bin/python3" -m langsci.web.deploy --prefix "$PREFIX" --data-dir "$DATA_DIR" --conf-dir "$CONF_DIR" --apache-dir "$APACHE_DIR" \
+    --cron-dir "$CRON_DIR" --logrotate-dir "$LOGROTATE_DIR" --user "$SERVICE_USER" --mail "$MAIL" --public-url "$PUBLIC_URL" --mount "$MOUNT" $NO_SANDBOX
+
+if [ "$SKIP_SYSTEM" = 0 ]; then
+    chgrp "$SERVICE_USER" "$CONF_DIR/langsci_web.cfg"
+    chown -R "$SERVICE_USER:$SERVICE_USER" "$DATA_DIR"
+    step "Apache"
+    a2enmod wsgi headers >/dev/null
+    a2enconf langsci-web >/dev/null
+    apachectl configtest
+    systemctl reload apache2
+fi
+
+# --- remember, and does it start ---------------------------------------------------------------------------------------------
+# The options of this run are kept in CONF_DIR/install.env (read by the next run; options given then override them), and the script
+# itself is copied to PREFIX/install.sh, so that an update needs no checkout: PREFIX/install.sh --from-pypi
+{
+    echo "# options of the last run of install.sh; edit or delete freely"
+    for name in PREFIX DATA_DIR CONF_DIR APACHE_DIR CRON_DIR LOGROTATE_DIR SERVICE_USER MAIL PUBLIC_URL MOUNT PYTHON NO_SANDBOX; do
+        printf '%s=%q\n' "$name" "${!name}"
+    done
+} > "$CONF_DIR/install.env"
+[ "$(readlink -f "$0")" = "$(readlink -f "$PREFIX/install.sh")" ] || install -m 0755 "$0" "$PREFIX/install.sh"
+
+step "check"
+SMOKE="from langsci.web import create_app; app = create_app(config_file='$CONF_DIR/langsci_web.cfg'); r = app.test_client().get('/health'); assert r.status_code == 200, r.status_code; print('application starts, /health: ok')"
+if [ "$SKIP_SYSTEM" = 0 ]; then
+    runuser -u "$SERVICE_USER" -- "$PREFIX/venv/bin/python3" -c "$SMOKE"   # as the service user: proves it can read the settings and write the data directory
+else
+    "$PREFIX/venv/bin/python3" -c "$SMOKE"
+fi
+
+cat <<EOF
+
+Done. Still to do by hand (new/docs/install.md):
+  - TLS for the site (Overleaf fetches the zip over https) and ${PUBLIC_URL:-PUBLIC_BASE_URL in $CONF_DIR/langsci_web.cfg}
+  - optional: the Overleaf token in $CONF_DIR/overleaf.token (mode 0400, owner $SERVICE_USER) and OVERLEAF_TOKEN_FILE in the settings
+  - open $MOUNT/ in a browser and try an odt file
+Update later:  $PREFIX/install.sh --from-pypi
+EOF

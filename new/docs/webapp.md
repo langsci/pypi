@@ -49,30 +49,18 @@ browser --POST--> Flask view --checks--> job directory --subprocess--> worker --
 - **Sandbox** (recommended; needs `bubblewrap`): `WORKER_PREFIX = BWRAP_PREFIX` runs workers with a read-only file system, a private `/tmp`, only their own job directory
   writable (the other jobs are invisible), and **no network**; `BWRAP_PREFIX_NET` for the repository checks. This also contains a possible XML external entity attack in `w2l`.
   Tested with a real conversion (`tests/test_web.py`). If the converters are installed below `/home`, bind them explicitly.
-- Not built in: authentication (use Apache `AuthType Basic`, see the example) and per-client rate limiting (mod_qos, mod_evasive or fail2ban).
+- Deliberately not built in (decided by the LangSci office): authentication (the service is open to authors worldwide) and per-client rate limiting (the service has run for years
+  without being a target). What bounds the damage anyway: `MAX_JOBS` parallel workers, size limits, timeouts, 24 h job lifetime, and a total cap on the repository caches
+  (`REPO_CACHE_MAX_BYTES`, 5 GB, least recently used first), because anybody can ask for any `langsci/<number>`.
 
 ## Installation with Apache (mod_wsgi)
 
-**Tested**: the application, the workers, the sandbox, a development server, and Apache 2.4.69 with the real `mod_wsgi` 5.0.2 (Python 3.13) started with a private `httpd.conf`
-equivalent to `new/deploy/apache/langsci-web.conf` (daemon mode, mounted at `/doc2tex`, static `Alias`, `LimitRequestBody`; requests with curl: pages, odt upload, 30 MB refused with 413,
-1.8 MB textarea, repeated GitHub check, old-URL redirect, concurrent requests, sandboxed workers). **Not tested**: the system-wide installation steps (`a2enmod`, systemd, user `langsciweb`, cron, logrotate); Debian 13 names:
+**`new/docs/install.md`** is the manual and `new/deploy/install.sh` the script (first deployment from this checkout, later installs and updates from PyPI). What was tested, and what not:
+the application, the workers, the sandbox, a development server; **Apache 2.4.69 with the real `mod_wsgi` 5.0.2 (Python 3.13)** serving a deployment written by `install.sh --skip-system` (daemon mode,
+mounted at `/doc2tex`, static `Alias`, `LimitRequestBody`; requests with curl: pages, odt upload and zip download, 30 MB refused with 413, 1.8 MB textarea, repeated GitHub check, old-URL redirect,
+concurrent requests). **Not tested**: the system-wide steps of the script (`apt`, `useradd`, `a2enmod`, `systemctl reload`, ownership, the `runuser` check), because they need root; and the sandbox together with Apache.
 
-```sh
-apt install apache2 libapache2-mod-wsgi-py3 python3-venv git bubblewrap default-jre-headless   # + w2l (Writer2LaTeX) as for the doc2tex command
-a2enmod wsgi headers
-useradd --system --home-dir /var/lib/langsci-web --shell /usr/sbin/nologin langsciweb
-install -d -o langsciweb -g langsciweb -m 0700 /var/lib/langsci-web
-python3 -m venv /opt/langsci-web/venv
-/opt/langsci-web/venv/bin/pip install "/path/to/langsci_refactor/new[webapp]"
-install -d /etc/langsci-web && install -m 0640 -g langsciweb new/deploy/langsci_web.cfg.example /etc/langsci-web/langsci_web.cfg   # then edit it
-install new/deploy/langsci_web.wsgi /opt/langsci-web/langsci_web.wsgi
-install new/deploy/apache/langsci-web.conf /etc/apache2/conf-available/ && a2enconf langsci-web
-install new/deploy/logrotate/langsci-web /etc/logrotate.d/ && install new/deploy/cron/langsci-web /etc/cron.d/   # edit MAILTO; see logging.md
-# the LangSci LaTeX skeleton for the zip is part of the package (src/langsci/web/skeleton, without fonts); SKELETON_DIR only to use another one
-apachectl configtest && systemctl reload apache2
-```
-
-`mod_wsgi` must be built for the same Python as the virtual environment (Debian 13: 3.13). The static path in `langsci-web.conf` contains `python3.13`; adapt it.
+`mod_wsgi` must be built for the same Python as the virtual environment (Debian 13: 3.13); the script takes the interpreter from `--python`.
 The Apache error log has the application's errors (`request <id> failed`, with the reference shown to the user). A job that crashed keeps
 `DATA_DIR/jobs/<id>/worker.log` (the output and traceback of the worker) without the uploaded manuscript until `JOB_TTL_SECONDS` is over; a job that was
 refused (wrong file, too large, busy) is deleted at once. Logging and reporting: `logging.md`.

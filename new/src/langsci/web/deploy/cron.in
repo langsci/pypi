@@ -1,0 +1,8 @@
+# @CRON_DIR@/langsci-web -- maintenance and reports of the LangSci web services (strategy: new/docs/logging.md)
+MAILTO=@MAILTO@
+# delete expired jobs and repository caches
+17 * * * *  @USER@  LANGSCI_WEB_CONFIG=@CONF_DIR@/langsci_web.cfg @PYTHON@ -m langsci.web.cleanup
+# crashes and time-outs of the last day: mail only if there are any
+0 7 * * *   @USER@  @PYTHON@ -m langsci.web.report @DATA_DIR@/logs/events.jsonl --since 1d --alerts-only
+# usage summary of the last week, Mondays
+0 7 * * 1   @USER@  @PYTHON@ -m langsci.web.report @DATA_DIR@/logs/events.jsonl --since 7d

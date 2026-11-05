@@ -1,7 +1,7 @@
 """Settings of the web application.
 
 The defaults below can be overridden by a Python file (`app.config.from_pyfile`): its path is given in the environment variable
-`LANGSCI_WEB_CONFIG`, or passed to `create_app(config_file=...)`. See `new/deploy/langsci_web.cfg.example`.
+`LANGSCI_WEB_CONFIG`, or passed to `create_app(config_file=...)`. The installer writes the file (template: `deploy/cfg.in`); see new/docs/install.md.
 """
 
 import sys
@@ -36,6 +36,9 @@ DEFAULTS = {
     # Repositories that were checked stay on the server, so that a repeated check only fetches what changed. Unused ones are deleted
     # after this time (six months). Overleaf projects may be private manuscripts: keep it short if that matters.
     "REPO_TTL_SECONDS": 183 * 24 * 3600,
+    # All checked repositories together may not exceed this (anybody on the internet can ask for any langsci/<number>): when a new one
+    # is fetched, the least recently used are deleted first.
+    "REPO_CACHE_MAX_BYTES": 5 * 1024**3,
     "TIMEOUTS": {"doc2tex": 300, "sanity": 120, "txt2bib": 60, "normalizebib": 60, "repo": 240},  # seconds, wall clock
     "CPU_SECONDS": 600,  # RLIMIT_CPU of a worker (the Java converter counts)
     "MAX_FILE_BYTES": 1024 * 1024 * 1024,  # RLIMIT_FSIZE of a worker

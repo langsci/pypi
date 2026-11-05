@@ -1,7 +1,7 @@
 # The old web application (`old/oldapp.zip`): inventory, canonical files, security review
 
 Reviewed 2026-11-05 from `old/oldapp.zip` (unpacked to /tmp, `old/` untouched). The replacement is `langsci.web`
-(`new/src/langsci/web`, deployment in `new/deploy/`, documentation in `new/docs/webapp.md`).
+(`new/src/langsci/web`, deployment templates in `new/src/langsci/web/deploy`, installer `new/deploy/install.sh`, documentation in `new/docs/webapp.md` and `install.md`).
 
 ## 1. What is in the zip
 
@@ -71,8 +71,8 @@ Findings, most serious first. "New" says what `langsci.web` does about it.
    exception, other handlers `Response` with file type text); `print()` of paths and URLs into the server log. New: error pages with
    fixed messages and a request id, details only in the log.
 10. **No CSRF concern for state**, there are no sessions, but also **no authentication, no rate limit**. Anyone can start expensive jobs.
-    New: concurrency cap; per-client rate limiting is left to Apache (`mod_evasive`/`mod_qos`, see `new/docs/webapp.md`); an authentication
-    option (HTTP basic in Apache) is documented, nothing is built in.
+    New: concurrency cap, size caps and lifetimes. Authentication and per-client rate limiting were considered and **dropped** on the LangSci office's decision
+    (open service by design, no history of abuse); Apache can add either later (`mod_qos`, fail2ban, `AuthType Basic`) without changes to the application.
 11. **Front end**: Bootstrap and jQuery from CDNs with `onclick` handlers in the sanity result (inline JS, XSS surface via IDs), the logo is
     hot-linked over plain http (mixed content). New: no JavaScript at all, one ~3 KB stylesheet, templates are auto-escaped,
     `Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`.

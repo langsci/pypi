@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import re
 import shutil
 import stat
 import time
@@ -676,15 +677,88 @@ def test_doc2tex_runs_inside_the_sandbox(tmp_path, skeleton):
     assert response.status_code == 303
 
 
-def test_the_example_configuration_and_wsgi_file_work(tmp_path):
-    deploy = Path(__file__).parents[1] / "deploy"
-    text = (deploy / "langsci_web.cfg.example").read_text().replace("/var/lib/langsci-web", str(tmp_path / "data"))
-    config = tmp_path / "langsci_web.cfg"
-    config.write_text(text)
-    app = create_app(config_file=str(config))
-    assert app.config["MAX_JOBS"] == 2 and app.config["WORKER_PREFIX"][0] == "/bin/sh" and app.config["OVERLEAF_TOKEN_FILE"] is None
-    wsgi = (deploy / "langsci_web.wsgi").read_text()
-    assert "application = create_app(config_file=" in wsgi and "/etc/langsci-web/langsci_web.cfg" in wsgi
+# --- deployment files (python -m langsci.web.deploy) -----------------------------------------------------------------------------
+
+
+def deployed(tmp_path, **overrides):
+    from langsci.web import deploy
+
+    settings = deploy.Settings(
+        prefix=str(tmp_path / "opt"), data_dir=str(tmp_path / "data"), conf_dir=str(tmp_path / "etc"), apache_dir=str(tmp_path / "apache"),
+        cron_dir=str(tmp_path / "cron"), logrotate_dir=str(tmp_path / "logrotate"), user="langsciweb", mail="info@langsci-press.org",
+        public_url="https://tools.example.org", venv="/opt/langsci-venv",  # a path that need not exist: only text goes into the files
+    )  # fmt: skip
+    for name, value in overrides.items():
+        setattr(settings, name, value)
+    return settings, deploy.deploy(settings)
+
+
+def test_deploy_writes_every_file_without_leftover_placeholders(tmp_path):
+    _, report = deployed(tmp_path)
+    assert [line.split()[0] for line in report] == ["wrote"] * 5
+    files = [p for p in tmp_path.rglob("*") if p.is_file()]
+    assert len(files) == 5
+    for path in files:
+        assert not re.findall(r"@[A-Z_]+@", path.read_text()), path  # every placeholder was replaced
+    apache = (tmp_path / "apache" / "conf-available" / "langsci-web.conf").read_text()
+    assert "python-home=/opt/langsci-venv" in apache and f"home={tmp_path}/data" in apache and f"WSGIScriptAlias /doc2tex {tmp_path}/opt/langsci_web.wsgi" in apache
+    assert "Alias /doc2tex/static/ " in apache and str(Path(DEFAULTS["SKELETON_DIR"]).parent / "static") in apache
+    cron = (tmp_path / "cron" / "langsci-web").read_text()
+    assert "MAILTO=info@langsci-press.org" in cron and f"/opt/langsci-venv/bin/python3 -m langsci.web.report {tmp_path}/data/logs/events.jsonl" in cron
+    assert f"{tmp_path}/data/logs/events.jsonl {{" in (tmp_path / "logrotate" / "langsci-web").read_text()
+
+
+def test_the_written_configuration_and_wsgi_file_run_the_application(tmp_path):
+    deployed(tmp_path)
+    namespace = {}
+    exec((tmp_path / "opt" / "langsci_web.wsgi").read_text(), namespace)  # create_app(config_file=<the written settings>)
+    app = namespace["application"]
+    assert app.config["DATA_DIR"] == str(tmp_path / "data") and app.config["PUBLIC_BASE_URL"] == "https://tools.example.org"
+    assert app.config["WORKER_PYTHON"] == "/opt/langsci-venv/bin/python3" and app.config["WORKER_PREFIX"][0] == "/bin/sh"
+    assert app.config["MAX_JOBS"] == 2 and app.config["OVERLEAF_TOKEN_FILE"] is None
+    assert app.test_client().get("/health").status_code == 200
+
+
+def test_a_second_run_changes_nothing_and_never_overwrites_the_users_settings(tmp_path):
+    from langsci.web import deploy
+
+    settings, _ = deployed(tmp_path)
+    cfg = tmp_path / "etc" / "langsci_web.cfg"
+    assert all(line.startswith("unchanged") for line in deploy.deploy(settings))
+    cfg.write_text(cfg.read_text() + "\nMAX_JOBS = 5\n")  # the operator edits the settings
+    settings.public_url = "https://other.example.org"  # ... and the next version of the template differs
+    report = deploy.deploy(settings)
+    assert any(line.startswith("kept") and "langsci_web.cfg.new" in line for line in report)
+    assert "MAX_JOBS = 5" in cfg.read_text() and "other.example.org" not in cfg.read_text()
+    assert "other.example.org" in (tmp_path / "etc" / "langsci_web.cfg.new").read_text()
+    assert "other.example.org" not in (tmp_path / "apache" / "conf-available" / "langsci-web.conf").read_text()  # no such value there
+    assert stat.S_IMODE(cfg.stat().st_mode) == 0o640
+
+
+def test_deploy_refuses_values_that_could_break_a_config_file(tmp_path):
+    from langsci.web import deploy
+
+    for bad in ({"prefix": "/opt/x y"}, {"data_dir": "relative"}, {"user": "Bad User"}, {"mail": "a b@c"}, {"public_url": "https://x/path"}, {"mount": "/a/b"},
+                {"mount": "doc2tex"}, {"conf_dir": '/etc/"x"'}):
+        with pytest.raises(deploy.DeployError):
+            deployed(tmp_path / "x", **bad)
+    assert not (tmp_path / "x").exists()  # nothing written
+    assert deploy.main(["--user", "Bad User", "--prefix", str(tmp_path / "y")]) == 2 and not (tmp_path / "y").exists()
+
+
+def test_deploy_dry_run_writes_nothing(tmp_path):
+    from langsci.web import deploy
+
+    settings = deploy.Settings(prefix=str(tmp_path / "opt"), conf_dir=str(tmp_path / "etc"), apache_dir=str(tmp_path / "ap"), cron_dir=str(tmp_path / "c"),
+                               logrotate_dir=str(tmp_path / "l"), data_dir=str(tmp_path / "d"), venv="/opt/v")  # fmt: skip
+    assert all(line.startswith("would write") for line in deploy.deploy(settings, dry_run=True)) and not list(tmp_path.iterdir())
+
+
+def test_a_placeholder_without_a_value_is_an_error():
+    from langsci.web import deploy
+
+    with pytest.raises(deploy.DeployError, match="@TYPO@"):
+        deploy.render("x @PREFIX@ @TYPO@", {"PREFIX": "/opt"})
 
 
 def test_a_crashed_job_keeps_its_log_but_not_the_manuscript_and_a_refused_one_is_deleted(tmp_path):
@@ -949,3 +1023,58 @@ def test_the_repository_form_carries_the_view_to_the_next_check(client):
     for name, value in (("hide", "12,34"), ("skip", "ab12"), ("group", "class"), ("fold", "1")):
         assert f'<input type="hidden" name="{name}" value="{value}">' in html
     assert 'type="hidden"' not in page(client.get("/sanity/github"))
+
+
+# --- the repository caches have a total size cap (open internet: anybody can ask for any langsci/<number>) ---------------------
+
+
+def fill(directory: Path, size: int, age: float) -> None:
+    directory.mkdir()
+    (directory / "checkout").mkdir()
+    (directory / "checkout" / "big.bin").write_bytes(b"x" * size)
+    os.utime(directory, (time.time() - age, time.time() - age))
+
+
+def test_new_repository_cache_evicts_the_least_recently_used_ones(tmp_path):
+    jobs = Jobs(DEFAULTS | {"DATA_DIR": str(tmp_path), "REPO_CACHE_MAX_BYTES": 900, "MAX_REPO_BYTES": 400})
+    for name, age in (("github-11", 300), ("github-22", 200), ("github-33", 100)):
+        fill(jobs.repos / name, 300, age)  # 900 bytes in all
+    jobs.repo_dir("github-44")  # needs room for 400 more: the two oldest go
+    assert sorted(p.name for p in jobs.repos.iterdir()) == ["github-33", "github-44"]
+    jobs.repo_dir("github-33")  # already there: nothing is evicted
+    assert (jobs.repos / "github-33").exists()
+
+
+def test_a_cache_in_use_is_never_evicted(tmp_path):
+    import fcntl
+
+    jobs = Jobs(DEFAULTS | {"DATA_DIR": str(tmp_path), "REPO_CACHE_MAX_BYTES": 500, "MAX_REPO_BYTES": 400})
+    fill(jobs.repos / "github-11", 300, 300)
+    fill(jobs.repos / "github-22", 300, 200)
+    with open(jobs.repos / "github-11" / "lock", "a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)  # a running check holds the lock
+        jobs.repo_dir("github-33")
+    assert (jobs.repos / "github-11").exists() and not (jobs.repos / "github-22").exists()
+
+
+def test_cleanup_enforces_the_cap_too_and_logs_it(tmp_path):
+    app = create_app({"DATA_DIR": str(tmp_path), "REPO_CACHE_MAX_BYTES": 400})
+    jobs = app.extensions["langsci_jobs"]
+    fill(jobs.repos / "github-11", 300, 200)
+    fill(jobs.repos / "github-22", 300, 100)
+    jobs.cleanup()
+    assert [p.name for p in jobs.repos.iterdir()] == ["github-22"]
+    assert [e for e in read_log(app) if e["event"] == "evict"][0]["repos"] == 1
+
+
+def test_deploy_without_sandbox_comments_the_sandbox_out_and_refuses_a_venv_the_sandbox_would_hide(tmp_path):
+    from langsci.web import deploy
+
+    _, _ = deployed(tmp_path / "a", sandbox=False, venv="/opt/x")
+    config = (tmp_path / "a" / "etc" / "langsci_web.cfg").read_text()
+    assert "#WORKER_PREFIX = BWRAP_PREFIX" in config and "\nWORKER_PREFIX = BWRAP_PREFIX" not in config
+    _, _ = deployed(tmp_path / "b", venv="/opt/x")
+    assert "\nWORKER_PREFIX = BWRAP_PREFIX" in (tmp_path / "b" / "etc" / "langsci_web.cfg").read_text()
+    with pytest.raises(deploy.DeployError, match="under /tmp"):
+        deployed(tmp_path / "c", venv="/tmp/venv")  # bubblewrap shows the workers an empty /tmp
+    deployed(tmp_path / "d", venv="/tmp/venv", sandbox=False)  # fine without the sandbox

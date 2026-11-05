@@ -11,7 +11,7 @@ monitor, the retention periods below.
 | A user reports "reference a1b2c3d4" | event log → job → `worker.log` + Apache error log (below) |
 | Which tools are used, how often, how long do they take, how often is the server busy? | `python -m langsci.web.report` |
 | Do conversions crash or time out? Since when? | `report --alerts-only` (cron mail), `report --since 7d` |
-| Abuse (floods, probing)? | Apache access log (fail2ban / mod_qos work from it) |
+| Abuse (floods, probing)? | Apache access log (no rate limiting is configured; see `webapp.md`) |
 
 ## Four streams, each with one job
 
@@ -58,7 +58,7 @@ python -m langsci.web.report events.jsonl --since 1d --alerts-only              
 ```
 
 The summary shows requests per page and status, worker outcomes per task with median/95%/maximum seconds, the most frequent
-refusals, form submissions per day and the problems (crashes, time-outs) with their references. Cron lines (`new/deploy/cron/langsci-web`):
+refusals, form submissions per day and the problems (crashes, time-outs) with their references. Cron lines (`langsci/web/deploy/cron.in`, installed to `/etc/cron.d/langsci-web`):
 
 ```
 MAILTO=info@langsci-press.org
@@ -70,7 +70,7 @@ cron mails output only when there is some: nothing arrives on quiet days.
 
 ## Operation
 
-- logrotate: `new/deploy/logrotate/langsci-web` (weekly, 52 rotations, `missingok`, no `copytruncate` needed because the file is reopened for every line).
+- logrotate: `langsci/web/deploy/logrotate.in` (written to `/etc/logrotate.d/langsci-web` by the installer; weekly, 52 rotations, `missingok`, no `copytruncate` needed because the file is reopened for every line).
 - Disk: `DATA_DIR/repos` (checked repositories, six months unused) and `jobs` (24 h) are the only things that grow; `python -m langsci.web.cleanup` (cron) removes expired ones and
   logs a `cleanup` event.
 - Capacity signals to watch in the report: many `user_error:503` (raise `MAX_JOBS` or `SLOT_WAIT_SECONDS`, or add cores), median seconds of `doc2tex` rising

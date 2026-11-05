@@ -1,0 +1,22 @@
+# Settings of the LangSci web services (Python syntax). Written once by `python -m langsci.web.deploy`; updates never overwrite it
+# (a changed template is put next to it as langsci_web.cfg.new). All settings and their defaults: langsci/web/config.py
+
+DATA_DIR = "@DATA_DIR@"                           # writable by the web server's user only (mode 0700), outside the document root
+#SKELETON_DIR = "@PREFIX@/skeleton"               # a LangSci LaTeX skeleton for the zip; default: the one in the package (no fonts)
+PUBLIC_BASE_URL = "@PUBLIC_URL@"                  # scheme + host as seen from outside; Overleaf fetches the zip from here
+
+# Run the converters and checkers in a sandbox (bubblewrap): read-only file system, only the own job directory is writable,
+# no network (the repository checks keep it). Needs the program directory outside /tmp and /var/tmp.
+@SANDBOX@from langsci.web.config import BWRAP_PREFIX, BWRAP_PREFIX_NET
+@SANDBOX@WORKER_PREFIX = BWRAP_PREFIX
+@SANDBOX@WORKER_PREFIX_NET = BWRAP_PREFIX_NET
+
+# Python of the virtual environment (under mod_wsgi sys.executable is the Apache binary; the default looks in sys.prefix/bin)
+WORKER_PYTHON = "@PYTHON@"
+
+# Overleaf checks need a git token of the LangSci office account; None switches the Overleaf check off.
+OVERLEAF_TOKEN_FILE = None                        # e.g. "@CONF_DIR@/overleaf.token" (mode 0400, owner @USER@)
+
+MAX_JOBS = 2                                      # conversions/checks at the same time; more get "busy" (503)
+JOB_TTL_SECONDS = 24 * 3600                       # results and zips are deleted after a day
+REPO_TTL_SECONDS = 183 * 24 * 3600                # checked repositories are kept six months after their last check

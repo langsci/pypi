@@ -178,11 +178,11 @@ Not done, and why:
 
 - **At the start of every session read `old/further_instructions`** (the user adds instructions there; check for updates).
 - `langsci.web` is done and committed: Flask, no JS, worker subprocesses, event log + `report`, repository checkouts cached in `DATA_DIR/repos`, packaged
-  skeleton without fonts (`langsci/web/skeleton`), Apache/mod_wsgi files in `new/deploy/`. Docs: `new/docs/webapp.md`, `new/docs/logging.md`; review of the old app
-  and the canonical/stale verdict: `notes/webapp_review.md`; findings F52-F55.
+  skeleton without fonts (`langsci/web/skeleton`), deployment templates in `langsci/web/deploy/*.in` (written by `python -m langsci.web.deploy`), `new/deploy/install.sh` (first deployment from the
+  checkout, updates from PyPI), manual `new/docs/install.md`. Docs: `new/docs/webapp.md`, `new/docs/logging.md`; review of the old app and the canonical/stale verdict: `notes/webapp_review.md`; findings F52-F56.
 - Verified with a private Apache 2.4.69 + mod_wsgi 5.0.2 (`apt-get download libapache2-mod-wsgi-py3`, `dpkg -x`, no root needed). The system-wide install (a2enmod, user, cron, logrotate) is untested.
 - Placeholders `/eaf2cldf`, `/flex2cldf` (501): the CLDF code will come from the package `eldpy`, to be reviewed. Pandoc may replace soffice/w2l (task function `doc2tex` in `worker.py` is the only place).
-- Decided: logging/monitoring (`logging.md`): mails to info@langsci-press.org, no uptime monitor, retention as proposed. Open: F55 (skeleton class vs TeX Live 2026), sandbox adoption in production, authentication/rate limiting (Apache).
+- Decided: logging/monitoring (`logging.md`): mails to info@langsci-press.org, no uptime monitor, retention as proposed; **no authentication and no rate limiting** (open service, not a target). Open: F55 (skeleton class vs TeX Live 2026), sandbox adoption in production.
 
 ## 6. Working style that the user expects
 

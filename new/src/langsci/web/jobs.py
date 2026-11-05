@@ -107,17 +107,45 @@ class Jobs:
             if path.is_dir() and now - path.stat().st_mtime > self.config["REPO_TTL_SECONDS"]:
                 shutil.rmtree(path, ignore_errors=True)
                 expired_repos += 1
+        self.evict_repos()
         if self.events and (deleted or expired_repos):
             self.events.write("cleanup", jobs=deleted, repos=expired_repos)
         return deleted
 
     def repo_dir(self, key: str) -> Path:
-        """The cache directory of a repository (`RepoRef.key`: kind and validated id); created, mode 0700"""
+        """The cache directory of a repository (`RepoRef.key`: kind and validated id); created, mode 0700. Creating a new one first
+        makes room: the caches together stay below REPO_CACHE_MAX_BYTES (anybody can ask for any langsci/<number>)."""
         if not re.fullmatch(r"(github|overleaf)-[0-9a-f]+a?", key):
             raise ValueError(f"not a repository key: {key!r}")
         path = self.repos / key
+        if not path.exists():
+            self.evict_repos(keep=key, room=int(self.config["MAX_REPO_BYTES"]))
         path.mkdir(mode=0o700, exist_ok=True)
         return path
+
+    def evict_repos(self, keep: str | None = None, room: int = 0) -> int:
+        """Delete the least recently used repository caches until the rest plus `room` bytes fits into REPO_CACHE_MAX_BYTES; a cache
+        that is in use (its lock is held) or named `keep` is not touched. Returns the number deleted."""
+        limit = int(self.config["REPO_CACHE_MAX_BYTES"])
+        caches = sorted((p for p in self.repos.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
+        sizes = {p: sum(f.stat().st_size for f in p.rglob("*") if f.is_file() and not f.is_symlink()) for p in caches}
+        total, deleted = sum(sizes.values()), 0
+        for path in caches:
+            if total + room <= limit:
+                break
+            if path.name == keep:
+                continue
+            try:
+                with open(path / "lock", "a") as handle:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)  # held by a running check: leave it
+                    shutil.rmtree(path, ignore_errors=True)
+            except (BlockingIOError, OSError):
+                continue
+            total -= sizes[path]
+            deleted += 1
+        if deleted and self.events:
+            self.events.write("evict", repos=deleted)
+        return deleted
 
     # --- running -------------------------------------------------------------------------------------------------
 

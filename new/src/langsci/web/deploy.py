@@ -1,0 +1,145 @@
+"""Write the deployment files of the web services (Apache configuration, WSGI file, settings, cron, logrotate).
+
+    python -m langsci.web.deploy [--prefix /opt/langsci-web] [--data-dir /var/lib/langsci-web] [--conf-dir /etc/langsci-web]
+                                 [--apache-dir /etc/apache2] [--cron-dir /etc/cron.d] [--logrotate-dir /etc/logrotate.d]
+                                 [--user langsciweb] [--mail ADDRESS] [--public-url https://tools.example.org] [--mount /doc2tex]
+
+Run it with the Python of the virtual environment that has `langsci` installed: the templates (`langsci/web/deploy/*.in`) are part of
+the package, so every version of the package brings the matching files. `new/deploy/install.sh` calls it; see new/docs/install.md.
+
+The files are overwritten by every run, except the settings file (`langsci_web.cfg`), which is yours: it is only created if it does not
+exist, and if the template has changed since, the new one is written next to it as `langsci_web.cfg.new`.
+Every value is checked before it goes into a file that Apache or cron will read.
+"""
+
+import argparse
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+TEMPLATES = Path(__file__).parent / "deploy"
+_PATH = re.compile(r"/[A-Za-z0-9_./+@-]*")
+_PLACEHOLDER = re.compile(r"@[A-Z_]+@")
+
+
+class DeployError(Exception):
+    """A value is not acceptable; the message says which"""
+
+
+@dataclass
+class Settings:
+    prefix: str = "/opt/langsci-web"
+    data_dir: str = "/var/lib/langsci-web"
+    conf_dir: str = "/etc/langsci-web"
+    apache_dir: str = "/etc/apache2"
+    cron_dir: str = "/etc/cron.d"
+    logrotate_dir: str = "/etc/logrotate.d"
+    user: str = "langsciweb"
+    mail: str = "info@langsci-press.org"
+    public_url: str = ""
+    mount: str = "/doc2tex"
+    venv: str = ""  # the virtual environment that runs this code
+    sandbox: bool = True  # run the workers in bubblewrap (see langsci.web.config.BWRAP_PREFIX)
+
+    def check(self) -> None:
+        for name in ("prefix", "data_dir", "conf_dir", "apache_dir", "cron_dir", "logrotate_dir", "venv"):
+            value = getattr(self, name) or (sys.prefix if name == "venv" else "")
+            if not _PATH.fullmatch(value):
+                raise DeployError(f"{name}: {value!r} is not an absolute path of plain characters")
+        if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", self.user):
+            raise DeployError(f"user: {self.user!r} is not a user name")
+        if not re.fullmatch(r"[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+", self.mail):
+            raise DeployError(f"mail: {self.mail!r} is not an e-mail address")
+        if not re.fullmatch(r"(https?://[A-Za-z0-9.-]+(:[0-9]+)?)?", self.public_url):
+            raise DeployError(f"public-url: {self.public_url!r} must be scheme and host only, e.g. https://tools.example.org (or empty)")
+        if not re.fullmatch(r"/[A-Za-z0-9_-]+", self.mount):
+            raise DeployError(f"mount: {self.mount!r} must be one path segment such as /doc2tex")
+        venv = self.venv or sys.prefix
+        if self.sandbox and any(venv == hidden or venv.startswith(hidden + "/") for hidden in ("/tmp", "/var/tmp")):
+            raise DeployError(
+                f"venv: {venv} is under /tmp, which the worker sandbox replaces by an empty directory, so the workers could not start. "
+                "Use another directory (--prefix), or --no-sandbox for a trial."
+            )
+
+    def values(self) -> dict[str, str]:
+        venv = self.venv or sys.prefix
+        return {
+            "PREFIX": self.prefix, "DATA_DIR": self.data_dir, "CONF_DIR": self.conf_dir, "APACHE_DIR": self.apache_dir,
+            "CRON_DIR": self.cron_dir, "LOGROTATE_DIR": self.logrotate_dir, "USER": self.user, "MAILTO": self.mail,
+            "PUBLIC_URL": self.public_url.rstrip("/"), "MOUNT": self.mount, "VENV": venv, "PYTHON": f"{venv}/bin/python3",
+            "SANDBOX": "" if self.sandbox else "#",  # the sandbox lines of the settings are commented out without it
+            "STATIC_DIR": str(Path(__file__).parent / "static"),
+        }  # fmt: skip
+
+
+def render(template: str, values: dict[str, str]) -> str:
+    """`@NAME@` replaced by its value; a name without a value is an error (a typo in a template must not reach Apache)"""
+    text = template
+    for name, value in values.items():
+        text = text.replace(f"@{name}@", value)
+    left = _PLACEHOLDER.findall(text)
+    if left:
+        raise DeployError(f"unknown placeholder in a template: {', '.join(sorted(set(left)))}")
+    return text
+
+
+def targets(settings: Settings) -> list[tuple[str, Path, bool]]:
+    """(template, target file, overwrite?) for every file"""
+    return [
+        ("wsgi.in", Path(settings.prefix) / "langsci_web.wsgi", True),
+        ("apache.conf.in", Path(settings.apache_dir) / "conf-available" / "langsci-web.conf", True),
+        ("cron.in", Path(settings.cron_dir) / "langsci-web", True),
+        ("logrotate.in", Path(settings.logrotate_dir) / "langsci-web", True),
+        ("cfg.in", Path(settings.conf_dir) / "langsci_web.cfg", False),
+    ]
+
+
+def deploy(settings: Settings, dry_run: bool = False) -> list[str]:
+    """Write the files; returns one line per file saying what happened"""
+    settings.check()
+    values = settings.values()
+    report = []
+    for name, target, overwrite in targets(settings):
+        text = render((TEMPLATES / name).read_text(encoding="utf-8"), values)
+        mode = 0o640 if name == "cfg.in" else 0o644
+        existing = target.read_text(encoding="utf-8") if target.is_file() else None
+        if existing == text:
+            report.append(f"unchanged  {target}")
+            continue
+        if existing is not None and not overwrite:
+            kept = target.with_name(target.name + ".new")
+            report.append(f"kept       {target} (yours; the template differs: see {kept.name})")
+            target, text = kept, text
+        else:
+            report.append(f"{'would write' if dry_run else 'wrote'}      {target}")
+        if not dry_run:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+            target.chmod(mode)
+    return report
+
+
+def main(argv=None) -> int:
+    defaults = Settings()
+    parser = argparse.ArgumentParser(description="Write the Apache, WSGI, settings, cron and logrotate files of the LangSci web services")
+    for field in ("prefix", "data_dir", "conf_dir", "apache_dir", "cron_dir", "logrotate_dir", "user", "mail", "public_url", "mount"):
+        flag = "--" + field.replace("_", "-")
+        parser.add_argument(flag, default=getattr(defaults, field), help="default: %(default)r")
+    parser.add_argument("--venv", default="", help="the virtual environment (default: the one running this command)")
+    parser.add_argument("--no-sandbox", action="store_true", help="leave the bubblewrap sandbox of the workers out of the settings")
+    parser.add_argument("--dry-run", action="store_true", help="say what would be written")
+    args = parser.parse_args(argv)
+    fields = {k: v for k, v in vars(args).items() if k not in ("dry_run", "no_sandbox")}
+    settings = Settings(**fields, sandbox=not args.no_sandbox)
+    try:
+        for line in deploy(settings, args.dry_run):
+            print(line)
+    except DeployError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
