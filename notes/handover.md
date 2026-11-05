@@ -203,6 +203,12 @@ Not done, and why:
 - Left as it is, on purpose: scripts in two styles (old plain scripts, new thin ones: moving 30 scripts gains nothing); `downloads/data/zenodo_shared_records.csv` (one row; becomes a `books.csv` column if more of them appear); `catalog` (crawler, records, exports, per-book data) in one subpackage: they share the book record and nothing outside depends on the parts.
 - Open: **no license** in `pyproject.toml` (not invented: needed before publishing on PyPI). Done on 2026-11-05 by the user's decision: the root `langsci_tests.py` is deleted, `catalogmetadata.ROMANCE` is deleted (F44), book 77 is no longer in `books.csv` (it has the default metalanguage), book 401 is "French schwa: Phonological analysis in light of quantitative data" (added to `titles.csv`).
 
+### 5.9 Next session (decided by the user, 2026-11-05)
+
+- **First: reflect on the integration of `eldpy`** (to be reviewed and converted; the web service will eventually require it, see 5.5). Questions to bring: where it sits in the layering (`tests/test_layering.py`, `new/docs/architecture.md`: a subpackage of `langsci`, or an external dependency of the `webapp` extra); what `/eaf2cldf` and `/flex2cldf` need from it (input types, the old options in `notes/webapp_review.md` section 2); how its work runs in the web worker (`langsci.web.worker` task functions, limits, sandbox, timeouts); tests that do not need real corpus data.
+- Read `old/further_instructions` first (the user adds instructions there), then this file.
+- Nothing is half-done: the working tree is committed (last commit `29dafdc` and the notes commit after it); the local dev server was stopped.
+
 ## 6. Working style that the user expects
 
 - Terse, evidence first. Run the thing you changed; do not claim what was not run.
