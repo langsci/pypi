@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p>The output of the conversion is below, in several versions.</p>
+<ul>
+<li><b>book</b> is suitable for a monograph;</li>
+<li><b>chapter</b> is suitable for a chapter in an edited volume;</li>
+<li>copy <b>preamble</b> to your file <code>localcommands.tex</code>: it contains all packages and commands the converter inserted;</li>
+<li><b>expert</b> is the output of the converter without further processing; it is rarely useful.</li>
+</ul>
+{% if overleaf %}
+<p><a class="button" href="{{ overleaf }}" target="_blank" rel="noopener noreferrer">Open the project in Overleaf</a>
+<a href="{{ download_path }}">Download the project as a zip</a></p>
+{% endif %}
+{% for name, text in texts.items() %}
+<details{% if loop.first %} open{% endif %}>
+<summary>{{ name }}</summary>
+<textarea readonly rows="30" aria-label="{{ name }}">{{ text }}</textarea>
+</details>
+{% endfor %}
+{% endblock %}

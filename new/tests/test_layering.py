@@ -24,6 +24,7 @@ ALLOWED = {
     "services": {"latex"},
     "_vendor": set(),
     "imtvault": {"_vendor", "catalog", "resources", "services"},
+    "web": {"bib", "latex", "conversion"},
 }
 
 

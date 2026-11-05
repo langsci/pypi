@@ -1,0 +1,257 @@
+"""The pages: one function per entry point of the old application (see notes/webapp_review.md)."""
+
+import contextlib
+import json
+import shutil
+from pathlib import Path
+from urllib.parse import quote
+
+from flask import Blueprint, abort, current_app, redirect, render_template, request, send_file, url_for
+
+from langsci.web import repos
+from langsci.web.uploads import UserError, check_suffix, display_name, read_text, save_upload, validate_odt
+
+bp = Blueprint("main", __name__)
+
+
+@contextlib.contextmanager
+def _guard(job):
+    """A job that was refused (UserError) is deleted at once; one that crashed keeps its directory for the operator (the
+    `worker.log`), without the uploaded manuscript, until the time to live is over"""
+    try:
+        yield
+    except UserError:
+        _jobs().discard(job)
+        raise
+    except BaseException:
+        shutil.rmtree(job.input, ignore_errors=True)
+        raise
+
+
+EXAMPLE_REFERENCES = """Bloomfield, Leonard. 1925. On the sound-system of central Algonquian. Language 1(4). 130-156.
+
+Lahiri, Aditi (ed.). 2000. Analogy, leveling, markedness: Principles of change in phonology and morphology (Trends in Linguistics 127). Berlin: Mouton de Gruyter.
+"""
+
+EXAMPLE_BIB = """%This is a comment
+
+@article{Jones1999,
+  author = {Jane Jones et al},
+  year = {1999},
+  title = {Exploring unknown movements of NP},
+  journal = {Annals of Improbable research}
+}
+
+@BOOK{Smith2000,
+  author = {John Smith},
+  year = {2000},
+  title = {A Grammar of the Turkish Language},
+  publisher = {Oxford University Press}
+}
+"""
+
+
+def _jobs():
+    return current_app.extensions["langsci_jobs"]
+
+
+def _cfg(name):
+    return current_app.config[name]
+
+
+def _store_meta(job, kind: str, title: str) -> None:
+    (job.path / "meta.json").write_text(json.dumps({"kind": kind, "title": title}), encoding="utf-8")
+
+
+def _finish(job, kind: str, title: str):
+    """Keep the result of a job for a while and send the browser to it (so that reloading does not upload again)"""
+    shutil.rmtree(job.input, ignore_errors=True)  # the manuscript itself is not kept, only the result
+    _store_meta(job, kind, title)
+    return redirect(url_for("main.result", job_id=job.id), 303)
+
+
+# --- home ------------------------------------------------------------------------------------------------------------------
+
+
+@bp.get("/")
+def index():
+    return render_template(
+        "index.html",
+        suffixes=", ".join(_cfg("UPLOAD_SUFFIXES")),
+        overleaf=bool(_cfg("OVERLEAF_TOKEN_FILE")),
+        organisation=_cfg("GITHUB_ORGANISATION"),
+    )
+
+
+@bp.get("/health")
+def health():
+    return "ok\n", 200, {"Content-Type": "text/plain; charset=utf-8"}
+
+
+# --- doc2tex ---------------------------------------------------------------------------------------------------------------
+
+
+@bp.post("/doc2tex")
+def doc2tex():
+    storage = request.files.get("docfile")
+    if storage is None or not storage.filename:
+        raise UserError("You did not choose a file.")
+    suffix = check_suffix(storage.filename, _cfg("UPLOAD_SUFFIXES"))
+    job = _jobs().new("doc2tex")
+    with _guard(job):
+        path = job.input / f"upload{suffix}"
+        save_upload(storage, path, _cfg("MAX_CONTENT_LENGTH"))
+        if suffix == ".odt":
+            validate_odt(path, _cfg("MAX_ODT_UNCOMPRESSED_BYTES"), _cfg("MAX_ODT_ENTRIES"), _cfg("MAX_ODT_RATIO"))
+        _jobs().run(job, "doc2tex", {})
+    return _finish(job, "doc2tex", display_name(storage.filename))
+
+
+@bp.get("/doc2tex")
+def doc2tex_form():
+    return redirect(url_for("main.index") + "#doc2tex", 303)
+
+
+# --- bibliography tools ----------------------------------------------------------------------------------------------------
+
+
+def _bib_tool(task: str, template: str, example: str):
+    text, output = example, ""
+    if request.method == "POST":
+        text = read_text(request.form.get("bibinput", ""), _cfg("MAX_TEXT_BYTES"), "The text")
+        job = _jobs().new(task)
+        try:
+            output = _jobs().run(job, task, {"text": text})["output"]
+        finally:
+            _jobs().discard(job)  # nothing to keep
+    return render_template(template, bibinput=text, biboutput=output)
+
+
+@bp.route("/txt2bib", methods=["GET", "POST"])
+def txt2bib():
+    return _bib_tool("txt2bib", "txt2bib.html", EXAMPLE_REFERENCES)
+
+
+@bp.route("/normalizebib", methods=["GET", "POST"])
+def normalizebib():
+    return _bib_tool("normalizebib", "normalizebib.html", EXAMPLE_BIB)
+
+
+# --- guideline checks ------------------------------------------------------------------------------------------------------
+
+
+@bp.route("/sanity", methods=["GET", "POST"])
+def sanity():
+    if request.method == "GET":
+        return render_template("sanity.html")
+    storage = request.files.get("texbib")
+    if storage is None or not storage.filename:
+        raise UserError("You did not choose a file.")
+    suffix = check_suffix(storage.filename, {".tex", ".bib"})
+    text = read_text(storage.stream.read(_cfg("MAX_TEXT_BYTES") + 1), _cfg("MAX_TEXT_BYTES"), "The file")
+    job = _jobs().new("sanity")
+    with _guard(job):
+        (job.input / f"local-upload{suffix}").write_text(text, encoding="utf-8")  # SanityDir only looks at local*.tex|bib
+        _jobs().run(job, "sanity", {"display_name": display_name(storage.filename)})
+    return _finish(job, "sanity", display_name(storage.filename))
+
+
+def _repo_check(kind: str, label: str):
+    if kind == "overleaf" and not (_cfg("OVERLEAF_TOKEN_FILE") and Path(_cfg("OVERLEAF_TOKEN_FILE")).is_file()):
+        raise UserError("Overleaf projects cannot be checked on this server.", 404)
+    if request.method == "GET":
+        return render_template("sanity_repo.html", kind=kind, label=label, url=request.args.get("url", "")[:300])
+    try:
+        ref = repos.parse_url(request.form.get("url", ""), kind, _cfg("GITHUB_ORGANISATION"))
+    except repos.RepoError as error:
+        raise UserError(str(error)) from None
+    params = {"kind": ref.kind, "id": ref.id}
+    if kind == "overleaf":
+        params["token_file"] = str(_cfg("OVERLEAF_TOKEN_FILE"))
+        params["askpass"] = str(repos.write_askpass(Path(_cfg("DATA_DIR")) / "bin"))
+    job = _jobs().new("sanity")
+    with _guard(job):
+        _jobs().run(job, "sanity_repo", params, network=True)
+    return _finish(job, "sanity", f"{kind}: {ref.id}")
+
+
+@bp.route("/sanity/github", methods=["GET", "POST"])
+def sanity_github():
+    return _repo_check("github", "GitHub project")
+
+
+@bp.route("/sanity/overleaf", methods=["GET", "POST"])
+def sanity_overleaf():
+    return _repo_check("overleaf", "Overleaf project")
+
+
+# --- results and downloads -------------------------------------------------------------------------------------------------
+
+
+@bp.get("/result/<job_id>")
+def result(job_id):
+    job = _jobs().get(job_id)
+    if job is None or not job.result_file.is_file() or not (job.path / "meta.json").is_file():
+        raise UserError("This result does not exist (any more). Results are kept for a day.", 404)
+    meta = json.loads((job.path / "meta.json").read_text(encoding="utf-8"))
+    data = json.loads(job.result_file.read_text(encoding="utf-8"))["data"]
+    if meta["kind"] == "doc2tex":
+        zip_url = overleaf = download_path = None
+        if data["zip"] and job.zip_file.is_file():
+            download_path = url_for("main.download", job_id=job.id)
+            public = _cfg("PUBLIC_BASE_URL").rstrip("/")  # Overleaf has to be able to fetch the zip from outside
+            zip_url = public + download_path if public else url_for("main.download", job_id=job.id, _external=True)
+            overleaf = f"https://www.overleaf.com/docs?snip_uri={quote(zip_url, safe='')}&engine=xelatex"
+        return render_template("result_doc2tex.html", title=meta["title"], texts=data["texts"], overleaf=overleaf, download_path=download_path)
+    return render_template("result_sanity.html", title=meta["title"], files=data["files"], images=data["images"])
+
+
+@bp.get("/download/<job_id>.zip")
+def download(job_id):
+    job = _jobs().get(job_id)
+    if job is None or not job.zip_file.is_file():
+        abort(404)
+    return send_file(job.zip_file, mimetype="application/zip", as_attachment=True, download_name="langsci-project.zip")
+
+
+# --- CLDF conversions: placeholders ----------------------------------------------------------------------------------------
+
+CLDF_PLANNED = {
+    "eaf2cldf": ("ELAN (eaf) to CLDF", "ELAN annotation files (.eaf)", "tiers for transcription, translation, glosses and comments"),
+    "flex2cldf": ("FLEx (flextext) to CLDF", "FLEx text exports (.flextext)", "the examples of the text"),
+}
+
+
+def _planned(name: str):
+    title, source, what = CLDF_PLANNED[name]
+    if request.method == "POST":
+        raise UserError(f"The conversion of {source} is not implemented yet.", 501)
+    return render_template("planned.html", title=title, source=source, what=what)
+
+
+@bp.route("/eaf2cldf", methods=["GET", "POST"])
+def eaf2cldf():
+    return _planned("eaf2cldf")
+
+
+@bp.route("/flex2cldf", methods=["GET", "POST"])
+def flex2cldf():
+    return _planned("flex2cldf")
+
+
+# --- addresses of the old application --------------------------------------------------------------------------------------
+
+
+@bp.get("/doc2bib")
+def old_doc2bib():
+    return redirect(url_for("main.txt2bib"), 301)
+
+
+@bp.get("/githubsanity")
+def old_githubsanity():
+    return redirect(url_for("main.sanity_github", url=request.args.get("githuburl", "")), 301)
+
+
+@bp.get("/overleafsanity")
+def old_overleafsanity():
+    return redirect(url_for("main.sanity_overleaf", url=request.args.get("overleafurl", "")), 301)

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Check: {{ title }}{% endblock %}
+{% block content %}
+<h1>Check: {{ title }}</h1>
+{% for file in files %}
+<h2>{{ file.name }}</h2>
+<p class="count">{{ file.errors|length }} possible errors</p>
+{% for error in file.errors %}
+<div class="issue c{{ error.color }}">
+<div class="context"><span class="line">@{{ error.line }}</span>
+<span class="pre">{{ error.pre }}</span><span class="offending">{{ error.offending }}</span><span class="post">{{ error.post }}</span></div>
+<div class="msg">{{ error.msg }}</div>
+</div>
+{% endfor %}
+{% endfor %}
+{% for image in images %}
+<h2>{{ image.name }}</h2>
+{% for message in image.errors %}<div class="issue c0"><div class="msg">{{ message }}</div></div>{% endfor %}
+{% endfor %}
+{% if not files and not images %}<p>Nothing to check: the file is empty.</p>{% endif %}
+{% endblock %}

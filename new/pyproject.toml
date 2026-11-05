@@ -25,7 +25,8 @@ exports = ["requests", "beautifulsoup4", "openpyxl"]
 onix = ["lxml"]  # validate_onix.py; ONIX 2.1 also needs a JDK (java)
 proofreading = ["requests", "beautifulsoup4", "pypdf", "numpy", "matplotlib"]
 bod = ["requests", "beautifulsoup4", "pyyaml", "PyPDF2<3"]
-test = ["pytest", "Pillow", "GitPython", "requests", "beautifulsoup4", "openpyxl", "lxml"]
+webapp = ["Flask", "Pillow"]  # langsci.web (Apache + mod_wsgi); Pillow because the guideline checks read images
+test = ["pytest", "Pillow", "GitPython", "requests", "beautifulsoup4", "openpyxl", "lxml", "Flask"]
 # everything the scripts need; for building the binaries (new/packaging/build_binaries.py)
 all = ["Pillow", "GitPython", "requests", "beautifulsoup4", "wptools", "openpyxl", "pypdf", "numpy", "matplotlib", "pyyaml", "PyPDF2<3", "lxml"]
 build = ["pyinstaller"]
@@ -35,6 +36,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "langsci.catalog" = ["data/*.csv"]
+"langsci.web" = ["templates/*.html", "static/*.css"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

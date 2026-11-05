@@ -1,0 +1,21 @@
+# Settings of the LangSci web services; copy to /etc/langsci-web/langsci_web.cfg (Python syntax).
+# All settings and their defaults: src/langsci/web/config.py
+
+DATA_DIR = "/var/lib/langsci-web"                 # writable by the web server's user only (mode 0700), outside the document root
+SKELETON_DIR = "/opt/langsci-web/skeletonbase"    # the LangSci LaTeX skeleton (langscibook.cls, ...); without it there is no zip/Overleaf link
+PUBLIC_BASE_URL = "https://tools.example.org"     # scheme + host as seen from outside; Overleaf fetches the zip from here
+
+# Run the converters and checkers in a sandbox (bubblewrap): read-only file system, only the own job directory is writable,
+# no network (the repository checks keep it).
+from langsci.web.config import BWRAP_PREFIX, BWRAP_PREFIX_NET
+WORKER_PREFIX = BWRAP_PREFIX
+WORKER_PREFIX_NET = BWRAP_PREFIX_NET
+
+# Python of the virtual environment (under mod_wsgi sys.executable is the Apache binary; the default looks in sys.prefix/bin)
+WORKER_PYTHON = "/opt/langsci-web/venv/bin/python3"
+
+# Overleaf checks need a git token of the LangSci office account; None switches the Overleaf check off.
+OVERLEAF_TOKEN_FILE = None                        # e.g. "/etc/langsci-web/overleaf.token" (mode 0400, owner langsciweb)
+
+MAX_JOBS = 2                                      # conversions/checks at the same time; more get "busy" (503)
+JOB_TTL_SECONDS = 24 * 3600                       # results and zips are deleted after a day

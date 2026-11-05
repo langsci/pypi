@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Web services</h1>
+<p>These services help you with the manuscript you prepare for Language Science Press.</p>
+
+<section id="doc2tex">
+<h2>Convert a Word or LibreOffice file to LaTeX</h2>
+<form action="{{ url_for('main.doc2tex') }}" method="post" enctype="multipart/form-data">
+<p><label for="docfile">Choose a file ({{ suffixes }}). In Word or LibreOffice use <em>Save as ... OpenDocument Text</em> first.</label><br>
+<input id="docfile" name="docfile" type="file" accept="{{ suffixes }}" required></p>
+<p><button type="submit">Convert</button></p>
+</form>
+</section>
+
+<section id="check">
+<h2>Check files for compliance with the guidelines</h2>
+<form action="{{ url_for('main.sanity') }}" method="post" enctype="multipart/form-data">
+<p><label for="texbib">Choose a tex file or a bib file</label><br>
+<input id="texbib" name="texbib" type="file" accept=".tex,.bib" required></p>
+<p><button type="submit">Check</button></p>
+</form>
+<form action="{{ url_for('main.sanity_github') }}" method="post">
+<p><label for="ghurl">URL of a <a href="https://github.com/{{ organisation }}">{{ organisation }} project on GitHub</a></label><br>
+<input id="ghurl" name="url" type="text" size="50" value="github.com/{{ organisation }}/"></p>
+<p><button type="submit">Check</button></p>
+</form>
+{% if overleaf %}
+<form action="{{ url_for('main.sanity_overleaf') }}" method="post">
+<p><label for="olurl">URL of an Overleaf project (the LangSci office must have access to it)</label><br>
+<input id="olurl" name="url" type="text" size="50" value="https://www.overleaf.com/project/"></p>
+<p><button type="submit">Check</button></p>
+</form>
+{% endif %}
+</section>
+
+<section id="bib">
+<h2>Bibliographies</h2>
+<ul>
+<li><a href="{{ url_for('main.txt2bib') }}">txt2bib</a>: turn a list of references (Unified Style Sheet) into BibTeX</li>
+<li><a href="{{ url_for('main.normalizebib') }}">normalizebib</a>: normalize a BibTeX file</li>
+</ul>
+</section>
+
+<section id="cldf">
+<h2>Planned: conversion to CLDF</h2>
+<ul>
+<li><a href="{{ url_for('main.eaf2cldf') }}">eaf2cldf</a> (ELAN)</li>
+<li><a href="{{ url_for('main.flex2cldf') }}">flex2cldf</a> (FLEx)</li>
+</ul>
+</section>
+{% endblock %}

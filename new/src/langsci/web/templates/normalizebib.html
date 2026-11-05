@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}normalizebib{% endblock %}
+{% block content %}
+<h1>normalizebib: normalize a BibTeX file</h1>
+<p>Paste the contents of your bib file. Records are never deleted; what cannot be handled is copied unchanged with a message.</p>
+<form action="{{ url_for('main.normalizebib') }}" method="post">
+<p><button type="submit">Convert</button></p>
+<div class="panes">
+<textarea name="bibinput" rows="30" aria-label="input">{{ bibinput }}</textarea>
+<textarea readonly rows="30" aria-label="output">{{ biboutput }}</textarea>
+</div>
+</form>
+{% endblock %}

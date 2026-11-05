@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Check{% endblock %}
+{% block content %}
+<h1>Check a file for compliance with the guidelines</h1>
+<form action="{{ url_for('main.sanity') }}" method="post" enctype="multipart/form-data">
+<p><label for="texbib">Choose a tex file or a bib file (UTF-8)</label><br>
+<input id="texbib" name="texbib" type="file" accept=".tex,.bib" required></p>
+<p><button type="submit">Check</button></p>
+</form>
+<p>Projects: <a href="{{ url_for('main.sanity_github') }}">GitHub</a>, <a href="{{ url_for('main.sanity_overleaf') }}">Overleaf</a>.</p>
+{% endblock %}

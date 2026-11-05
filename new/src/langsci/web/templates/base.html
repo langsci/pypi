@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Web services{% endblock %} - Language Science Press</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+<a class="home" href="{{ url_for('main.index') }}">Language Science Press: web services</a>
+<nav>
+<a href="{{ url_for('main.index') }}#doc2tex">doc2tex</a>
+<a href="{{ url_for('main.txt2bib') }}">txt2bib</a>
+<a href="{{ url_for('main.normalizebib') }}">normalizebib</a>
+<a href="{{ url_for('main.sanity') }}">check</a>
+<a href="{{ url_for('main.eaf2cldf') }}">eaf2cldf</a>
+<a href="{{ url_for('main.flex2cldf') }}">flex2cldf</a>
+</nav>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer>Language Science Press. Bug reports and requests: sebastian dot nordhoff at langsci minus press dot org.
+Uploaded files are processed and then deleted; results are kept for one day.</footer>
+</body>
+</html>

@@ -1,0 +1,160 @@
+"""The worker: does one task for one job in its own process.
+
+    python -m langsci.web.worker JOBDIR
+
+Reads `JOBDIR/request.json` (`task`, `params`, `limits`, `config`), writes `JOBDIR/result.json`:
+
+    {"ok": true, "data": {...}}                                  the task's result
+    {"ok": false, "message": "...", "status": 422}               a problem with the input, shown to the user
+
+Anything else that goes wrong is logged (the job's `worker.log`) and reported as a failure without details. All printing of the
+library code (the converters print a lot) goes to that log too.
+"""
+
+import json
+import resource
+import shutil
+import sys
+import traceback
+from pathlib import Path
+
+
+class TaskError(Exception):
+    """A problem with the input that the user should see"""
+
+    def __init__(self, message: str, status: int = 422):
+        super().__init__(message)
+        self.message = message
+        self.status = status
+
+
+def _limits(limits: dict) -> None:
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    if limits.get("cpu"):
+        resource.setrlimit(resource.RLIMIT_CPU, (limits["cpu"], limits["cpu"]))
+    if limits.get("fsize"):
+        resource.setrlimit(resource.RLIMIT_FSIZE, (limits["fsize"], limits["fsize"]))
+
+
+# --- tasks ---------------------------------------------------------------------------------------------------------------
+
+
+def doc2tex(job: Path, params: dict, config: dict) -> dict:
+    """odt -> the four texts and, if a skeleton is configured, the zip for Overleaf"""
+    from langsci.conversion.convertertools import convert
+
+    odt = job / "input" / "upload.odt"
+    work = job / "work"
+    try:
+        document = convert(str(odt), wd=str(work), tmpdir=str(work))
+    except (UnicodeEncodeError, FileNotFoundError, ValueError, IndexError):
+        traceback.print_exc()
+        raise TaskError(
+            "The file could not be converted. Common causes: 1. an automatic table of contents or index (remove it, save, try again); "
+            "2. faulty Unicode; 3. many graphics; 4. complicated tables. Remove problematic elements, save as odt and retry."
+        ) from None
+    zipped = False
+    skeleton = config.get("SKELETON_DIR")
+    if skeleton and Path(skeleton).is_dir():
+        document.ziptex(skeletondir=skeleton, outdir=str(job), workdir=str(work))
+        (job / f"{document.zipfn}.zip").rename(job / "project.zip")
+        zipped = True
+    preamble = "\n\n".join(
+        ["%Copy this to localcommands.tex", document.packages, document.environments, document.commands, document.counters]
+    )
+    return {
+        "texts": {"book": document.modtext, "chapter": document.papertext, "preamble": preamble, "expert": document.text},
+        "zip": zipped,
+    }
+
+
+def txt2bib(job: Path, params: dict, config: dict) -> dict:
+    """One reference per line -> BibTeX"""
+    from langsci.bib.bibtools import Record
+
+    lines = [line for line in params["text"].splitlines() if line.strip()]
+    return {"output": "\n\n".join(Record(line).bibstring for line in lines)}
+
+
+def normalizebib(job: Path, params: dict, config: dict) -> dict:
+    """Same as the command `normalizebib` (the old web application passed split_preamble=False, which doubled the @ of a first
+    record and dropped a comment at the top of the file)"""
+    from langsci.bib.bibtools import normalize
+
+    return {"output": normalize(params["text"])}
+
+
+def _error_data(error) -> dict:
+    return {
+        "line": error.linenr + 1 if isinstance(error.linenr, int) else "",
+        "pre": error.pre[-100:],
+        "offending": error.offendingstring,
+        "post": error.post[:100],
+        "msg": error.msg,
+        "color": int(error.name) % 12,  # one of 12 colours in the stylesheet, the same for the same message
+    }
+
+
+def _sanity(directory: Path) -> dict:
+    from langsci.latex.sanity import SanityDir
+
+    checked = SanityDir(str(directory), ignorecodes=[])
+    checked.check()
+    files = [
+        {"name": Path(name).name, "errors": [_error_data(e) for e in errors]} for name, errors in sorted(checked.texterrors.items())
+    ]
+    images = [{"name": Path(name).name, "errors": [str(e) for e in errors]} for name, errors in sorted(checked.imgerrors.items()) if errors]
+    return {"files": files, "images": images}
+
+
+def sanity(job: Path, params: dict, config: dict) -> dict:
+    """One uploaded tex or bib file (stored as input/local-upload.tex|bib, the name SanityDir looks for); it is shown under the
+    client's file name `display_name`"""
+    data = _sanity(job / "input")
+    for file in data["files"]:
+        file["name"] = params.get("display_name", file["name"])
+    return data
+
+
+def sanity_repo(job: Path, params: dict, config: dict) -> dict:
+    from langsci.web import repos
+
+    ref = repos.RepoRef(params["kind"], params["id"])
+    target = job / "repo"
+    try:
+        repos.clone(ref, target, home=job / "home", token_file=params.get("token_file"), askpass=params.get("askpass"))
+        repos.prepare(target, config["MAX_REPO_BYTES"])
+    except repos.RepoError as error:
+        raise TaskError(str(error)) from None
+    try:
+        return _sanity(target)
+    finally:
+        shutil.rmtree(target, ignore_errors=True)
+
+
+TASKS = {"doc2tex": doc2tex, "txt2bib": txt2bib, "normalizebib": normalizebib, "sanity": sanity, "sanity_repo": sanity_repo}
+
+
+def main(argv=None) -> int:
+    job = Path(sys.argv[1] if argv is None else argv[0]).resolve()
+    request = json.loads((job / "request.json").read_text(encoding="utf-8"))
+    log = open(job / "worker.log", "a", encoding="utf-8", buffering=1)
+    sys.stdout = log  # the converters print
+    result_file = job / "result.json"
+    try:
+        _limits(request.get("limits", {}))
+        data = TASKS[request["task"]](job, request.get("params", {}), request.get("config", {}))
+        result = {"ok": True, "data": data}
+    except TaskError as error:
+        result = {"ok": False, "message": error.message, "status": error.status}
+    except MemoryError:
+        result = {"ok": False, "message": "The job needed too much memory.", "status": 422}
+    except Exception:  # noqa: BLE001 (reported without details, logged with them)
+        traceback.print_exc(file=log)
+        result = {"ok": False, "message": "The job failed unexpectedly. The error was logged.", "status": 500}
+    result_file.write_text(json.dumps(result), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
