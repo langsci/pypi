@@ -702,7 +702,9 @@ def test_deploy_writes_every_file_without_leftover_placeholders(tmp_path):
         assert not re.findall(r"@[A-Z_]+@", path.read_text()), path  # every placeholder was replaced
     apache = (tmp_path / "apache" / "conf-available" / "langsci-web.conf").read_text()
     assert "python-home=/opt/langsci-venv" in apache and f"home={tmp_path}/data" in apache and f"WSGIScriptAlias /doc2tex {tmp_path}/opt/langsci_web.wsgi" in apache
-    assert "Alias /doc2tex/static/ " in apache and str(Path(DEFAULTS["SKELETON_DIR"]).parent / "static") in apache
+    from langsci.web import deploy  # (the static directory is the one of the installed package)
+
+    assert "Alias /doc2tex/static/ " in apache and str(Path(deploy.__file__).parent / "static") in apache
     cron = (tmp_path / "cron" / "langsci-web").read_text()
     assert "MAILTO=info@langsci-press.org" in cron and f"/opt/langsci-venv/bin/python3 -m langsci.web.report {tmp_path}/data/logs/events.jsonl" in cron
     assert f"{tmp_path}/data/logs/events.jsonl {{" in (tmp_path / "logrotate" / "langsci-web").read_text()

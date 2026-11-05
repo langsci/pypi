@@ -21,7 +21,7 @@ from langsci.conversion.converter_helpers import (
 )
 
 WD = "/tmp"
-lspskeletond = "/home/doc2tex/skeletonbase"
+lspskeletond = os.path.join(os.path.dirname(__file__), "skeleton")  # the LangSci LaTeX skeleton of the package, without fonts (formerly /home/doc2tex/skeletonbase)
 wwwdir = "/var/www/wlport"
 
 SURROGATE_MARKER = "UNICODESURROGATE"

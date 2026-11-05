@@ -1,6 +1,6 @@
 """Catalog data that is not per book: the ISSN of each series.
 
-Per-book data (metalanguage, object language, editions, license) is in `books.toml`, see `langsci.catalog.books`.
+Per-book data (metalanguage, object language, editions, license) is in `data/books.csv`, see `langsci.catalog.books`.
 """
 
 # Book IDs; purpose not documented and nothing uses the list. It has duplicates (see notes/findings.md F41).

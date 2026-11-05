@@ -16,24 +16,24 @@ instead: `doc2tex` and `normalizebib` (see `src/langsci/cli/`).
 | `textools/sanitylocal.py [DIR [CODE...]]` | Check a local project directory against the LangSci guidelines |
 | `textools/sanitygit.py URL [TOKEN]` | Clone/pull a GitHub or Overleaf repository and run the sanity checks (needs network, GitPython) |
 
-Press scripts (they use `langsci.catalog` and `langsci.services`, i.e. the `web` extra: `pip install -e "new/[web]"`).
+Press scripts (they use `langsci.catalog` and `langsci.services`, i.e. the `online` extra: `pip install -e "new/[online]"`).
 The crawler reads langsci-press.org; its HTML is unstable (the "Cite as" block is to return), so these scripts depend on
 the site's current layout and are not tested live. Network is needed for all of them.
 
 | Script | Purpose | Extra |
 | --- | --- | --- |
-| `omptools/getforthcoming.py` | Print title and creators of the forthcoming books (IDs 300-499) | `web` |
-| `omptools/proofreadingqueue.py ID...` | Print the HTML list item of each book for the proofreading page | `web` |
-| `omptools/refubium.py ID...` | Print title, series, creators, DOI and URL of each book (Refubium deposit) | `web` |
-| `omptools/wikicite.py ID` | Print a Wikipedia `{{Cite book}}` reference for a book | `web` |
+| `omptools/getforthcoming.py` | Print title and creators of the forthcoming books (IDs 300-499) | `online` |
+| `omptools/proofreadingqueue.py ID...` | Print the HTML list item of each book for the proofreading page | `online` |
+| `omptools/refubium.py ID...` | Print title, series, creators, DOI and URL of each book (Refubium deposit) | `online` |
+| `omptools/wikicite.py ID` | Print a Wikipedia `{{Cite book}}` reference for a book | `online` |
 | `exports/generate_catalog.py` | see "Distributor exports" below | |
 | `proofreadingtools/assignproofreaders.py GITHUBID AUTHOR` | Template e-mails for community proofreaders from `chapternames` and `assignments` | none |
 | `proofreadingtools/proofreadingdensity.py ID` | PaperHive comments per page of a book: `ID.tsv` and a plot | `proofreading` |
 | `proofreadingtools/proofreading_email.py` | Print the e-mail asking proofreaders to take chapters, built from the catalog entry, `localmetadata.tex`, `main.pdf` and `main.toc` | `proofreading` |
-| `zenodotools/registerzenodo.py [OFFSET [COMMUNITIES]]` | Register a book and its chapters with Zenodo. Reads the token from `zenodo.token` in the current directory (never commit it). Needs title, author, `\BackBody`, digital ISBN (`\ISBNdigital{..}` or `\renewcommand{\lsISBNdigital}{..}`) and `\BookDOI` in `localmetadata.tex`; if one is missing, empty or a placeholder it stops with a message naming it | `web` |
+| `zenodotools/registerzenodo.py [OFFSET [COMMUNITIES]]` | Register a book and its chapters with Zenodo. Reads the token from `zenodo.token` in the current directory (never commit it). Needs title, author, `\BackBody`, digital ISBN (`\ISBNdigital{..}` or `\renewcommand{\lsISBNdigital}{..}`) and `\BookDOI` in `localmetadata.tex`; if one is missing, empty or a placeholder it stops with a message naming it | `online` |
 | `statstools/downloadstats.py [--dir DIR] [--out DIR] [--month YYYY_MM] [--no-plots] [--show BOOK ...] [--rebuild]` | Download statistics: reads the history table, the monthly OMP reports, the OAPEN exports and the Zenodo database (`downloads.db`), adds them up per book and month, writes a plot per book, plots of the books with most downloads, `langscidownloads.csv` and rankings. What was read is kept in `downloadstats_state.db`, so every report is read once. Monthly, on one local computer. Logic in `langsci.downloads`; manual: `new/docs/downloadstats.md` | `stats` |
 | `bodtools/bodxml2.py ID [EDITION]` | Book-on-demand ordering files: `bod/<ISBN>_MasteringOrder.xml` and a zip per softcover/hardcover (needs `Bookblock.pdf`, cover pdfs, optional `colorpages`) | `bod` |
-| `paperhivetools/analyzepaperhive.py` | PaperHive comment statistics for book IDs 16-349; writes `paperhive.json` | `web` |
+| `paperhivetools/analyzepaperhive.py` | PaperHive comment statistics for book IDs 16-349; writes `paperhive.json` | `online` |
 | `imtvault/integrate_entities.py` | Merge `langscijson/*.json` with `closurejson/*.json` into `fulljson/*.json` (entities, `book_URL`, `language`, `label`); the result passes `langsci.imtvault.schema.validate_integrated` | none |
 
 Distributor exports (EBSCO, KU, ProQuest, Scopus, VLB, catalog table), built from one `BookRecord` per book; they replace

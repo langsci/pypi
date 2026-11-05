@@ -1,7 +1,9 @@
 # langsci user guide
 
 Tools for Language Science Press: convert Word/OpenDocument manuscripts to LaTeX, clean and
-check BibTeX files, check LaTeX sources against the LangSci guidelines.
+check BibTeX files, check LaTeX sources against the LangSci guidelines. This guide covers the commands, the scripts and the
+library; the other manuals: [package organisation](architecture.md), [download statistics](downloadstats.md),
+[web services](webapp.md), [installing them on a server](install.md), [logs and monitoring](logging.md). Overview: [README](../README.md).
 
 - [Installation](#installation)
 - [Commands](#commands): `doc2tex`, `normalizebib`
@@ -26,7 +28,7 @@ python -m venv .venv
 |---|---|
 | `sanity` | Pillow: image checks in `sanitylocal` / `sanitygit` (`langsci.latex.sanity` cannot be imported without it) |
 | `git` | GitPython: `sanitygit` |
-| `web` | requests, beautifulsoup4: `langsci.catalog`, `langsci.services`, `langsci.imtvault`, and most press scripts |
+| `online` | requests, beautifulsoup4: `langsci.catalog`, `langsci.services`, `langsci.imtvault`, and most press scripts |
 | `wikidata` | wptools: `langsci.imtvault.wikidatagraph` |
 | `exports`, `proofreading`, `bod` | extra packages of single press scripts, see `new/scripts/README.md` |
 | `stats` | matplotlib: the plots of `downloadstats` (`langsci.downloads`), see `new/docs/downloadstats.md` |
@@ -220,14 +222,15 @@ doc.zipfn       # name (a UUID) of the zip archive that was moved to outdir
 
 `convert` runs `soffice` (docx/doc) in `tmpdir` and `w2l` in `wd`; it **does not change the working directory
 of your process**. `ziptex` copies the skeleton project to `workdir/skeleton`, adds the converted text and
-definitions, zips it and moves the archive to `outdir`. The defaults of the three directories are the old
-server paths (`/home/doc2tex/skeletonbase`, `/var/www/wlport`, `/tmp`).
+definitions, zips it and moves the archive to `outdir`. The default skeleton is the LangSci LaTeX skeleton that comes with the package
+(`langsci/conversion/skeleton`: `langscibook.cls`, `main.tex`, ..., without the fonts); the other defaults are the old server paths
+(`/var/www/wlport`, `/tmp`).
 
 Module-level state is gone; calls do not influence each other.
 
 ## Press code: `catalog`, `services`, `imtvault`
 
-Install with `pip install -e "new/[web]"` (`wikidata` adds `wptools`). None of this is needed for the commands.
+Install with `pip install -e "new/[online]"` (`wikidata` adds `wptools`). None of this is needed for the commands.
 
 - `langsci.catalog`: parses book pages of langsci-press.org (`langscipressorg_webcrawler`: citation, ISBNs,
   chapters, blurb, biosketches), book metadata tables (`catalogmetadata`), ID <-> title (`titlemapping`).
@@ -354,4 +357,5 @@ collects them with `README.txt`, `SHA256SUMS` and a tar.gz for download (see `ne
 - Tests that need `w2l`, `soffice` skip themselves when the program is missing.
 - `new/tests/test_catalog.py`, `test_imtvault.py`: offline. The press site is not contacted; the HTML in
   `test_catalog.py` is synthetic and encodes what the crawler expects from an OMP book page.
-- `new/tests/test_layering.py`: `latex`, `bib`, `conversion` must not import `catalog`, `services`, `imtvault`.
+- `new/tests/test_layering.py`: the subpackages may only import each other as shown in [architecture.md](architecture.md) (the core must not import the press code).
+- `new/tests/test_docs.py`: every link in the Markdown files of `new/` and every `new/...` path named in them exists.

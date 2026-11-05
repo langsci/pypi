@@ -5,7 +5,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "langsci"
 version = "0.1.0"
-description = "Tools for Language Science Press: LaTeX/BibTeX processing and conversion"
+description = "Tools for Language Science Press: LaTeX/BibTeX processing and conversion, catalog and distributor exports, download statistics, web services"
+readme = "README.md"
+authors = [{ name = "Sebastian Nordhoff", email = "sebastian.nordhoff@glottotopia.de" }]
+classifiers = ["Programming Language :: Python :: 3", "Operating System :: OS Independent"]
 requires-python = ">=3.11"
 dependencies = []
 
@@ -19,7 +22,7 @@ transitiveclosure = "langsci.imtvault.transitiveclosure:main"
 [project.optional-dependencies]
 sanity = ["Pillow"]
 git = ["GitPython"]
-web = ["requests", "beautifulsoup4"]
+online = ["requests", "beautifulsoup4"]  # the press code that talks to langsci-press.org, Zenodo, Wikidata, ...: langsci.catalog, .services, .imtvault
 wikidata = ["requests", "wptools"]
 exports = ["requests", "beautifulsoup4", "openpyxl"]
 onix = ["lxml"]  # validate_onix.py; ONIX 2.1 also needs a JDK (java)
@@ -38,7 +41,8 @@ where = ["src"]
 [tool.setuptools.package-data]
 "langsci.catalog" = ["data/*.csv"]
 "langsci.downloads" = ["data/*.csv"]
-"langsci.web" = ["templates/*.html", "static/*.css", "skeleton/*", "skeleton/*/*", "deploy/*.in"]
+"langsci.conversion" = ["skeleton/*", "skeleton/*/*"]
+"langsci.web" = ["templates/*.html", "static/*.css", "deploy/*.in"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

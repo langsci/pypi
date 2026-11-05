@@ -5,6 +5,7 @@ The defaults below can be overridden by a Python file (`app.config.from_pyfile`)
 """
 
 import sys
+from importlib.resources import files
 from pathlib import Path
 
 ENV_CONFIG_FILE = "LANGSCI_WEB_CONFIG"
@@ -15,8 +16,8 @@ DEFAULTS = {
     # must NOT be inside the document root.
     "DATA_DIR": "/var/lib/langsci-web",
     # The LangSci LaTeX skeleton (langscibook.cls, ...) that ziptex copies into the zip for Overleaf. Default: the one in the package
-    # (`langsci/web/skeleton`, without the fonts: it uses the standard fonts of the TeX installation). "" switches the zip off.
-    "SKELETON_DIR": str(Path(__file__).parent / "skeleton"),
+    # (`langsci/conversion/skeleton`, without the fonts: it uses the standard fonts of the TeX installation). "" switches the zip off.
+    "SKELETON_DIR": str(files("langsci.conversion").joinpath("skeleton")),
     # Scheme and host under which the site is reached from outside, e.g. "https://tools.example.org" (no path: the application
     # adds its own); used for the Overleaf link, because Overleaf fetches the zip. Empty: taken from the request.
     "PUBLIC_BASE_URL": "",

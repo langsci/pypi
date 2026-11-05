@@ -28,10 +28,10 @@ Turn the user's `langsci` code (`old/`) into one clean installable package in `n
 | Package `langsci` with `bib`, `latex`, `conversion`, `cli` | migrated, tested; `doc2tex` and `normalizebib` are console commands |
 | Package `langsci` with `catalog`, `services`, `resources`, `imtvault`, `_vendor` | migrated 2026-11-05, see 5.1 |
 | Scripts `bibscripts`, `textools`, and the press scripts (`omptools`, `proofreadingtools`, `zenodotools`, `exports`, `bodtools`, `paperhivetools`, `imtvault`) | in `new/scripts/`, listed in `new/scripts/README.md` |
-| Tests | 186 default tests (about 14 s) + 3 opt-in corpus tests (about 6 minutes for the whole corpus) |
+| Tests | 464 default tests (about a minute) + 3 opt-in corpus tests (about 6 minutes for the whole corpus) |
 | Phase 4.1 (unused imports) | done |
-| Findings F1-F40 | see `notes/findings.md`; fixed ones are covered by tests |
-| User guide | written, examples checked against the real tools |
+| Findings | F1-F61, see `notes/findings.md`; fixed ones are covered by tests |
+| Documentation | `new/README.md` (overview and index), `new/docs/` (user guide, architecture, manuals); the package is organised as in `new/docs/architecture.md` |
 
 Bib parsing (the last work item): `parsefields` in `new/src/langsci/bib/bibtools.py` accepts
 `{...}` values, bare integers (`year = 1999,`) and, in `month` only, `jan`..`dec` (written as `{1}`..`{12}`).
@@ -139,7 +139,7 @@ Done (tests: 282+ passed, 3 corpus tests opt-in):
   else a slow scan). **ONIX is schema-valid** (3.0/3.1 XSD, 2.1 DTD via the JDK): engine = `onixtags` (dialects), `onixparts`
   (composites, `Profile`), `onix`, tiny `proquest`/`scopus`/`vlb`; `validate_onix.py --fetch` then `validate_onix.py DIR`;
   tests skip without the schemas (`LANGSCI_ONIX_SCHEMAS`). The user has no consumer specifications (F50).
-- Scripts in `new/scripts/` (README lists them); extras `web`, `wikidata`, `exports`, `proofreading`, `bod`, `all`, `build`.
+- Scripts in `new/scripts/` (README lists them); extras `online`, `wikidata`, `exports`, `proofreading`, `bod`, `all`, `build`.
 - Standalone binaries, one per command/script (28), `new/packaging/build_binaries.py`, `notes/binaries_strategy.md`;
   `dist/` (git-ignored) has the build and the download package.
 - F40 fixed (`BaileyRoss1988`). Findings F25-F51.
@@ -178,7 +178,7 @@ Not done, and why:
 
 - **At the start of every session read `old/further_instructions`** (the user adds instructions there; check for updates).
 - `langsci.web` is done and committed: Flask, no JS, worker subprocesses, event log + `report`, repository checkouts cached in `DATA_DIR/repos`, packaged
-  skeleton without fonts (`langsci/web/skeleton`), deployment templates in `langsci/web/deploy/*.in` (written by `python -m langsci.web.deploy`), `new/deploy/install.sh` (first deployment from the
+  skeleton without fonts (`langsci/conversion/skeleton`, moved there from `langsci/web`: it belongs to `ziptex`), deployment templates in `langsci/web/deploy/*.in` (written by `python -m langsci.web.deploy`), `new/deploy/install.sh` (first deployment from the
   checkout, updates from PyPI), manual `new/docs/install.md`. Docs: `new/docs/webapp.md`, `new/docs/logging.md`; review of the old app and the canonical/stale verdict: `notes/webapp_review.md`; findings F52-F56.
 - Verified with a private Apache 2.4.69 + mod_wsgi 5.0.2 (`apt-get download libapache2-mod-wsgi-py3`, `dpkg -x`, no root needed). The system-wide install (a2enmod, user, cron, logrotate) is untested.
 - Placeholders `/eaf2cldf`, `/flex2cldf` (501): the CLDF code will come from the package `eldpy`, to be reviewed. Pandoc may replace soffice/w2l (task function `doc2tex` in `worker.py` is the only place).
@@ -192,11 +192,16 @@ Not done, and why:
 - `zenodostats.py` stays on the server (F59); the HPSG² (478) / HPSG (259) shared DOI rule is data (`downloads/data/zenodo_shared_records.csv`).
 - Decided by the user: OAPEN rows of one book and month replace each other (do not add up); `语言学奥林匹克竞赛` is book 598 (alias added); 372 is "A grammar of Ulwa (Papua New Guinea)" (the parentheses belong to the title). Open: how `generate_catalog` and `titlemapping` are integrated (see 5.7).
 
-### 5.7 generate_catalog and titlemapping (analysis, 2026-11-05; not implemented)
+### 5.7 generate_catalog and titlemapping (2026-11-05)
 
-- Gaps now: `books.csv` has IDs 77, 297, 401, 513 that have no row in `titles.csv`; `books.csv` `superseded_by` and `second_editions.csv` agree except 109 -> 513 (only in `books.csv`) and 295 -> 549 (only in `second_editions.csv`); `titles.csv` marks 7 books "Superseded:" while `books.csv` knows 18.
-- Idea: the catalog (`generate_catalog` -> `catalog.csv`: ID, title, superseded, ...) is the authority for which books exist and their current titles; `titles.csv` is the history (an ID may have several rows, the last is the current title; all are found by `title_to_ID`) and `title_aliases.csv` the spellings of reports; the edition groups come from `books.csv` `superseded_by`.
+- Done: the edition chains come only from `books.csv` `superseded_by` (`books.edition_chains()`; 109 -> 513 and 295 -> 549 added/confirmed by the user); `second_editions.csv` is gone; `generate_catalog` writes the new column `superseded_by` (last column of `catalog.csv`).
+- Open: `books.csv` has IDs 77, 401 (and 297, 513, later editions that are merged away) with no row in `titles.csv`; `titles.csv` marks 7 books "Superseded:" while `books.csv` knows 18 (the prefix is redundant). Idea, not implemented: the catalog (`generate_catalog` -> `catalog.csv`) is the authority for which books exist and their current titles; `titles.csv` the title history (an ID may have several rows, the last is the current title); `title_aliases.csv` the spellings of reports; a `generate_catalog --update-titles` would append rows for new or renamed books.
 
+### 5.8 Structure review (2026-11-05)
+
+- Changed: the LaTeX skeleton moved from `langsci/web` to `langsci/conversion/skeleton` (it belongs to `ziptex`; `lspskeletond` now points to it instead of a server path); the extra `web` is now `online` (it was confused with `webapp`); `new/README.md` (overview, index, project metadata for PyPI), `new/docs/architecture.md` (subpackages, dependency graph, data files, four ways to run things, rules), `tests/test_docs.py` (links and paths in the Markdown files exist); stale facts fixed (`books.toml`, test counts).
+- Left as it is, on purpose: scripts in two styles (old plain scripts, new thin ones: moving 30 scripts gains nothing); `downloads/data/zenodo_shared_records.csv` (one row; becomes a `books.csv` column if more of them appear); `catalog` (crawler, records, exports, per-book data) in one subpackage: they share the book record and nothing outside depends on the parts.
+- Open: **no license** in `pyproject.toml` (not invented: needed before publishing on PyPI); `catalogmetadata.ROMANCE` is unused and has duplicates (F41); the tracked `langsci_tests.py` at the repository root duplicates `old/langsci_tests.py` (ported as `tests/test_legacy_langsci_tests.py`): delete it?
 ## 6. Working style that the user expects
 
 - Terse, evidence first. Run the thing you changed; do not claim what was not run.
