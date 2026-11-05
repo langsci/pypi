@@ -101,6 +101,14 @@ fi
 echo "LangSci web services: langsci from $([ "$SOURCE" = path ] && echo "the source tree $SOURCE_PATH" || echo "PyPI${VERSION:+ ($VERSION)}")"
 echo "program $PREFIX, data $DATA_DIR, settings $CONF_DIR, mounted at $MOUNT"
 
+# --- the system ------------------------------------------------------------------------------------------------------------
+"$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 13) else 1)' 2>/dev/null \
+    || die "$PYTHON is missing or older than Python 3.13, which langsci needs. Debian 13 and the Ubuntu releases that ship Python 3.13 or newer work; Ubuntu 18.04 (3.6) and 24.04 (3.12) do not: see new/docs/install.md, \"Supported systems\"."
+if [ -r /etc/os-release ]; then
+    # shellcheck disable=SC1091
+    echo "system: $(. /etc/os-release; echo "$PRETTY_NAME"), $("$PYTHON" --version)"
+fi
+
 # --- system packages, user, directories --------------------------------------------------------------------------------------
 if [ "$SKIP_SYSTEM" = 0 ]; then
     step "system packages"
@@ -145,6 +153,11 @@ if [ "$SKIP_SYSTEM" = 0 ]; then
     chgrp "$SERVICE_USER" "$CONF_DIR/langsci_web.cfg"
     chown -R "$SERVICE_USER:$SERVICE_USER" "$DATA_DIR"
     step "Apache"
+    # mod_wsgi runs the application with the Python it was built for; the virtual environment must be made with the same one
+    MODULE=/usr/lib/apache2/modules/mod_wsgi.so
+    WSGI_PY=$(ldd "$MODULE" | sed -n 's/.*libpython\([0-9]*\.[0-9]*\).*/\1/p' | head -n 1)
+    VENV_PY=$("$PREFIX/venv/bin/python3" -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+    [ "$WSGI_PY" = "$VENV_PY" ] || die "mod_wsgi ($MODULE) is built for Python ${WSGI_PY:-?}, but the virtual environment uses Python $VENV_PY. Use --python with the interpreter that matches (or remove $PREFIX/venv and run again)."
     a2enmod wsgi headers >/dev/null
     a2enconf langsci-web >/dev/null
     apachectl configtest

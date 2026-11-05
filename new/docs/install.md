@@ -1,6 +1,6 @@
 # Installing the LangSci web services
 
-For a Debian 13 server with Apache. The script `new/deploy/install.sh` does everything below; this page says what it does and what remains by hand.
+For a Debian 13 server (or another system with Python 3.13 or newer, see "Supported systems") with Apache. The script `new/deploy/install.sh` does everything below; this page says what it does and what remains by hand.
 Background, security and settings: `webapp.md`; logs and reports: `logging.md`.
 
 ## The two ways to get the `langsci` package
@@ -12,6 +12,19 @@ Background, security and settings: `webapp.md`; logs and reports: `logging.md`.
 
 Everything else (Apache configuration, WSGI file, cron, logrotate) comes **inside the package** (`langsci/web/deploy/*.in`, written by `python -m langsci.web.deploy`), so every release
 brings the matching files, and an update needs no checkout. The script copies itself to `/opt/langsci-web/install.sh` and remembers your options in `/etc/langsci-web/install.env`.
+
+## Supported systems
+
+`langsci` needs **Python 3.13 or newer**, and the Python of `libapache2-mod-wsgi-py3` must be the same one as the virtual environment's (the script checks both and stops with a message).
+
+| System | Python | Works? |
+|---|---|---|
+| Debian 13 (trixie) | 3.13 | yes: this is what everything was tested on (all but the root-only steps of the script) |
+| Ubuntu 24.04 LTS | 3.12 | **no**: too old |
+| Ubuntu 18.04 LTS (the old server) | 3.6 | **no**; see "Replacing the old server" |
+| Ubuntu releases that ship Python 3.13 or newer | 3.13+ | expected to work, **not tested**: the script only uses package names that exist in Debian and Ubuntu (`writer2latex` is in Ubuntu's `universe`); check with `python3 --version` first |
+
+On any other system, install a Python 3.13 next to the system one and pass it with `--python`; mod_wsgi would then have to be built against it, which is why a distribution that ships it is the practical choice.
 
 ## First deployment
 
@@ -57,6 +70,22 @@ sudo /opt/langsci-web/install.sh --from-pypi
 
 Installs the newest `langsci[webapp]` into the same virtual environment, rewrites the Apache/cron/logrotate files from the new release, reloads Apache and repeats the check. Your settings, data and token
 are untouched. If something is wrong with the new release, `--version <the previous one>` goes back.
+
+## Replacing the old server (Ubuntu 18.04, `doc4tex.conf`)
+
+The old service runs under the Apache of an Ubuntu 18.04.6 host with `libapache2-mod-wsgi-py3` 4.5.17 (built for Python 3.6), configured in `/etc/apache2/conf-enabled/doc4tex.conf`. One Apache
+can load only one mod_wsgi, so the new service **cannot share that Apache**; and after the operating system is upgraded the old Pyramid application, written for Python 3.6, will most likely stop working
+too. Plan it as a cutover, not as two services side by side:
+
+1. **Back up** what the old service has: `/home/doc4tex` (including `overleaf.token`), `/usr/local/projects/doc4tex`, `/etc/apache2/conf-enabled/doc4tex.conf`, and the zips and tex files in
+   `/var/www/wlport` and `/var/www/html/overleaf` (the new service does not need them; they were never cleaned up and can be deleted afterwards).
+2. **A current system**: either upgrade the server (the release upgrades go 18.04 -> 20.04 -> 22.04 -> 24.04 -> ..., one at a time) or, since nothing else runs on it, reinstall it with a release that
+   satisfies "Supported systems" below. A fresh installation is the simpler of the two. Keep the Let's Encrypt certificates (`/etc/letsencrypt`) or request new ones: the new Apache file is a
+   `conf-enabled` file, so it applies to the TLS virtual host as well.
+3. **Install the new service** at the old address: `sudo new/deploy/install.sh --public-url https://www.langsci-press-gug.org`. It lives at `/doc2tex`, like the old one, and the old addresses
+   (`/doc2tex/doc2bib`, `/githubsanity?githuburl=...`, `/overleafsanity?...`) redirect to the new pages. Copy the Overleaf token to `/etc/langsci-web/overleaf.token` (see above).
+4. **To compare old and new before the switch**, put the new service on another machine (any Debian 13 container or VM), or install it on the upgraded server with `--mount /doc2tex-new` first and
+   re-run the script with `--mount /doc2tex` when you are satisfied.
 
 ## Publishing the package (before the first `--from-pypi`)
 
