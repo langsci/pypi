@@ -16,7 +16,12 @@ normalizebib = "langsci.cli.normalizebib:main"
 [project.optional-dependencies]
 sanity = ["Pillow"]
 git = ["GitPython"]
-test = ["pytest", "Pillow", "GitPython"]
+web = ["requests", "beautifulsoup4"]
+wikidata = ["requests", "wptools"]
+exports = ["requests", "beautifulsoup4", "xlrd", "xlsxwriter"]
+proofreading = ["requests", "beautifulsoup4", "pypdf", "numpy", "matplotlib"]
+bod = ["requests", "beautifulsoup4", "pyyaml", "PyPDF2<3"]
+test = ["pytest", "Pillow", "GitPython", "requests", "beautifulsoup4"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
