@@ -16,8 +16,9 @@ import logging
 
 from langsci.elan.eaf import ElanFile
 from langsci.elan.error import ElanError
+from langsci.elan.tiers import ADDITIONAL_LANGUAGES, languages_from_text
 
-__all__ = ["ElanError", "ElanFile"]
+__all__ = ["ADDITIONAL_LANGUAGES", "ElanError", "ElanFile", "languages_from_text"]
 
 # a library does not print log records of its own: the application decides (the web worker, a script)
 logging.getLogger(__name__).addHandler(logging.NullHandler())

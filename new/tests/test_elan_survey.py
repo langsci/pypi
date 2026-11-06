@@ -5,7 +5,7 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-from test_elan import aligned, eaf, ref, standard_tiers, tier
+from test_elan import eaf, ref, standard_tiers, tier
 
 from langsci.elan import survey as survey_module
 from langsci.elan.survey import CATEGORIES, EMPTY_GLOSS, EXAMPLES, FLAT, NESTED, UNREADABLE, summary, survey, survey_file, write_csv

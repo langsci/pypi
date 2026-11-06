@@ -5,7 +5,7 @@ import io
 
 import pytest
 
-from langsci.elan import ElanError, ElanFile
+from langsci.elan import ADDITIONAL_LANGUAGES, ElanError, ElanFile, languages_from_text
 from langsci.elan.tiertypes import KINDS, tier_types
 from langsci.igt import Example, to_csv, to_tex
 
@@ -95,6 +95,82 @@ def test_the_language_of_the_translation_is_a_parameter(write):
     rows = read_examples(write(eaf(*standard_tiers())), major_languages=("es",))
     assert [row.translation for row in rows] == ["TRANSLATION NOT RETRIEVED"] * 2
     assert [row.primary_text for row in rows] == ["ba-ka tu lo", "mi sa"]
+
+
+TRANSLATIONS = {
+    "pt": ["As crianças vão até o rio todas as manhãs antes de ir para a escola.", "Eu comi o peixe grande ontem à noite no lago com minha família."],
+    "ru": ["Дети ходят к реке каждое утро перед школой.", "Я съел большую рыбу вчера вечером на озере с моей семьёй."],
+    "zh": ["孩子们每天早上上学前都去河边。", "我昨天晚上在湖边和家人一起吃了一条大鱼。"],
+    "ar": ["يذهب الأطفال إلى النهر كل صباح قبل المدرسة.", "أكلت السمكة الكبيرة أمس في المساء عند البحيرة مع عائلتي."],
+    "id": ["Anak-anak pergi ke sungai setiap pagi sebelum sekolah.", "Saya makan ikan besar kemarin malam di danau bersama keluarga saya."],
+    "es": ["Los niños van al río cada mañana antes de la escuela.", "Comí el pescado grande ayer por la noche en el lago con mi familia."],
+}
+
+
+def translated(language):
+    tiers = [t for t in standard_tiers() if 'TIER_ID="ft"' not in t]
+    first, second = TRANSLATIONS[language]
+    return [*tiers, tier("ft", "free translation", [ref("a8", "a1", first), ref("a16", "a10", second)], parent="tx")]
+
+
+@pytest.mark.parametrize("language", ["pt", "ru", "zh", "ar", "id"])
+def test_the_option_additional_accepts_these_languages_as_translations_and_en_does_not(write, language):
+    path = write(eaf(*translated(language)))
+    assert [r.translation for r in read_examples(path)] == ["TRANSLATION NOT RETRIEVED"] * 2  # the default is English
+    additional = read_examples(path, major_languages=ADDITIONAL_LANGUAGES)
+    assert [r.translation for r in additional] == TRANSLATIONS[language]
+
+
+def test_spanish_is_not_one_of_the_additional_languages(write):
+    path = write(eaf(*translated("es")))
+    assert [r.translation for r in read_examples(path, major_languages=ADDITIONAL_LANGUAGES)] == ["TRANSLATION NOT RETRIEVED"] * 2
+    assert [r.translation for r in read_examples(path, major_languages=("es",))] == TRANSLATIONS["es"]
+
+
+def test_words_are_counted_between_spaces_and_by_character_pairs_in_scripts_without_spaces():
+    from langsci.elan.tiers import word_count
+
+    assert word_count("the children go") == 3 and word_count("NOUN") == 1 and word_count("") == 0
+    assert word_count("孩子们每天早上上学前都去河边。") == 7  # 14 ideographs, the full stop is no ideograph
+    assert word_count("子") == 1 and word_count("ผมไปตลาด") == 4 and word_count("ผมไปตลาด market") == 5
+
+
+def test_languages_from_text():
+    assert languages_from_text("") == ("en",) and languages_from_text("en") == ("en",)
+    assert languages_from_text("en, es;pt") == ("en", "es", "pt")
+    assert languages_from_text("any") is None
+    assert languages_from_text("Additional") == ADDITIONAL_LANGUAGES == ("en", "pt", "ru", "id", "zh-cn", "zh-tw", "ar")
+
+
+def test_mgl_is_a_gloss_type(write):
+    # in the files that came from a Toolbox-like project the morpheme gloss tier is called mgl
+    renamed = eaf(*standard_tiers()).replace('"gloss"', '"mgl"')
+    assert read_examples(write(renamed), major_languages=None) == [FIRST, SECOND]
+
+
+def test_the_sentence_tier_is_the_tier_the_translation_tier_hangs_under(write):
+    # the tier of the sentences has a type that is no transcription type; a transcription tier of the words is below it
+    sentences = tier("utt", "utterance-mystery", [aligned("a1", "ts1", "ts2", "ba-ka tu lo"), aligned("a10", "ts3", "ts4", "mi sa")])
+    words = tier("tx", "tx", [ref("t1", "a1", "ba-ka"), ref("t2", "a1", "tu"), ref("t3", "a1", "lo"), ref("t4", "a10", "mi"), ref("t5", "a10", "sa")], parent="utt")
+    translation = tier("ft", "free translation", [ref("a8", "a1", "The children go to the river"), ref("a16", "a10", "I ate the fish yesterday evening")], parent="utt")
+    reader = ElanFile(write(eaf(sentences, words, translation)))
+    reader.populate(major_languages=None)
+    rows = reader.examples(include_unglossed=True)
+    assert reader.tiers_used["sentence"] == ["utt"]
+    assert [(r.id, r.primary_text, r.translation) for r in rows] == [
+        ("a1", "ba-ka tu lo", "The children go to the river"),
+        ("a10", "mi sa", "I ate the fish yesterday evening"),
+    ]
+
+
+def test_if_the_parent_of_the_translation_tier_holds_only_numbers_a_transcription_tier_is_the_sentence_tier(write):
+    numbers = tier("ref", "ref", [aligned("n1", "ts1", "ts2", "001"), aligned("n2", "ts3", "ts4", "002")])
+    text = tier("tx", "tx", [ref("a1", "n1", "ba-ka tu lo"), ref("a10", "n2", "mi sa")], parent="ref")
+    translation = tier("ft", "free translation", [ref("a8", "n1", "The children go to the river"), ref("a16", "n2", "I ate the fish yesterday evening")], parent="ref")
+    reader = ElanFile(write(eaf(numbers, text, translation)))
+    reader.populate(major_languages=None)
+    reader.examples(include_unglossed=True)
+    assert reader.tiers_used["sentence"] == ["tx"]
 
 
 def test_without_language_detection_the_linguistic_type_alone_decides(write, monkeypatch):

@@ -52,6 +52,17 @@ def test_a_file_without_a_glossed_sentence_writes_nothing_and_is_not_an_error(fi
     assert not (out / "bare.csv").exists() and "no glossed sentences found" in capsys.readouterr().err
 
 
+def test_the_option_additional_takes_a_portuguese_translation_that_the_default_en_does_not(tmp_path):
+    from test_elan import TRANSLATIONS, translated
+
+    path = tmp_path / "pt.eaf"
+    path.write_text(eaf(*translated("pt")), encoding="utf-8")
+    assert eaf2cldf.main([str(path), "--out", str(tmp_path / "en")]) == 0
+    assert "TRANSLATION NOT RETRIEVED" in (tmp_path / "en" / "pt.csv").read_text(encoding="utf-8")
+    assert eaf2cldf.main([str(path), "--out", str(tmp_path / "additional"), "--languages", "additional"]) == 0
+    assert TRANSLATIONS["pt"][0] in (tmp_path / "additional" / "pt.csv").read_text(encoding="utf-8")
+
+
 def test_unglossed_sentences_are_written_with_the_switch(files):
     out = files / "out"
     assert eaf2cldf.main([str(files / "bare.eaf"), "--out", str(out), "--languages", "any", "--unglossed"]) == 0

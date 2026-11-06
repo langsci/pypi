@@ -92,7 +92,7 @@ def eaf2cldf(job: Path, params: dict, config: dict) -> dict:
     `params`: `languages` (ISO 639-1 codes of the translations), `gloss_tier` (a TIER_ID), the linguistic types of the four kinds of tiers
     (`transcription_types`, `translation_types`, `gloss_types`, `comment_types`: empty means the known ones), and for the LaTeX
     `output_type`, `orthographic_line`, `standalone`, `title`."""
-    from langsci.elan import ElanError, ElanFile
+    from langsci.elan import ADDITIONAL_LANGUAGES, ElanError, ElanFile
     from langsci.igt import to_csv, to_tex
 
     path = job / "input" / "upload.eaf"
@@ -103,7 +103,7 @@ def eaf2cldf(job: Path, params: dict, config: dict) -> dict:
             translation_types=params.get("translation_types") or None,
             gloss_types=params.get("gloss_types") or None,
             comment_types=params.get("comment_types") or None,
-            major_languages=params.get("languages", ["en"]),  # None: no language detection
+            major_languages=ADDITIONAL_LANGUAGES if params.get("languages") == "additional" else params.get("languages", ["en"]),  # None: no detection
         )
         unglossed = bool(params.get("unglossed", False))
         examples = eaf.examples(params.get("gloss_tier") or None, include_unglossed=unglossed)

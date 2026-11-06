@@ -680,6 +680,16 @@ def test_eaf2cldf_with_languages_any_does_not_detect_languages(client):
     assert "&#34;The children go to the river&#34;" in html and "&#34;TRANSLATION NOT RETRIEVED&#34;" not in html
 
 
+def test_the_option_additional_takes_translations_in_six_languages_the_default_en_takes_only_english(client):
+    from test_elan import TRANSLATIONS, eaf, translated
+
+    portuguese = eaf(*translated("pt")).encode("utf-8")
+    assert "&#34;TRANSLATION NOT RETRIEVED&#34;" in page(convert_eaf(client, data=portuguese))  # the default is en
+    html = page(convert_eaf(client, data=portuguese, languages="additional"))
+    assert TRANSLATIONS["pt"][0] in html and "&#34;TRANSLATION NOT RETRIEVED&#34;" not in html
+    assert upload(client, "/eaf2cldf", "eaffile", "t.eaf", portuguese, languages="additional, en").status_code == 400  # a list of codes, not a mixture
+
+
 def test_sentences_without_glosses_are_offered_and_come_with_a_switch(client):
     flat = eaf_text(with_glosses=False)
     html = page(convert_eaf(client, data=flat, languages="any"))

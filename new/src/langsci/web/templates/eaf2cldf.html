@@ -5,12 +5,12 @@
 <p>Upload an ELAN file (<code>.eaf</code>). The glossed sentences in it are returned as a CLDF table (<code>examples.csv</code>:
 ID, primary text, analyzed words, glosses, translation, comment) and as LaTeX for the <code>langsci-gb4e</code> package.</p>
 <p>The tiers are recognised by the name of their linguistic type (<em>tx</em>, <em>gloss</em>, <em>free translation</em>, ...).
-Translations must be in one of the languages given below; a tier in one of these languages is not taken as a transcription. Write <code>any</code> to switch the language
-detection off: then the linguistic type of a tier alone decides.</p>
+Translations must be in one of the languages given below; a tier in one of these languages is not taken as a transcription. Write <code>additional</code> for English,
+Portuguese, Russian, Indonesian, Chinese and Arabic together, or <code>any</code> to switch the language detection off: then the linguistic type of a tier alone decides.</p>
 <form action="{{ url_for('main.eaf2cldf') }}" method="post" enctype="multipart/form-data">
 <p><label for="eaffile">Choose a file (.eaf)</label><br>
 <input id="eaffile" name="eaffile" type="file" accept=".eaf" required></p>
-<p><label for="languages">Languages of the translations (ISO 639-1 codes, separated by commas, or <code>any</code>)</label><br>
+<p><label for="languages">Languages of the translations (ISO 639-1 codes, separated by commas, or <code>additional</code>, or <code>any</code>)</label><br>
 <input id="languages" name="languages" type="text" size="20" value="en"></p>
 <p><label for="output_type">LaTeX output</label><br>
 <select id="output_type" name="output_type">

@@ -309,8 +309,10 @@ def _eaf_params(form) -> dict:
     languages = [code.lower() for code in re.split(r"[\s,;]+", form.get("languages", "").strip()) if code]
     if languages == ["any"]:
         languages = None  # no language detection: the linguistic type of a tier alone decides
+    elif languages == ["additional"]:
+        languages = "additional"  # English, Portuguese, Russian, Indonesian, Chinese, Arabic: expanded by the worker (langsci.elan)
     elif len(languages) > 10 or any(not LANGUAGE_CODE.fullmatch(code) for code in languages):
-        raise UserError("Languages of the translation: ISO 639-1 codes such as en or es, separated by commas (at most 10), or any.")
+        raise UserError("Languages of the translation: ISO 639-1 codes such as en or es, separated by commas (at most 10), or additional, or any.")
     gloss_tier = form.get("gloss_tier", "").strip()
     if len(gloss_tier) > 2 * MAX_NAME_LENGTH or not gloss_tier.isprintable():
         raise UserError("The name of the gloss tier is too long.")

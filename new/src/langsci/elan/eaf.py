@@ -128,6 +128,7 @@ class ElanFile:
         self.glossed_sentences: dict[str, dict[str, list]] = {}
         self.tiers_used: dict[str, list[str]] = {}  # set by examples(): the TIER_IDs the rows come from, by kind
         self._parents = {tier.attrib.get("TIER_ID"): tier.attrib.get("PARENT_REF") for tier in self.root.findall("TIER")}
+        self._tier_elements = {tier.attrib.get("TIER_ID"): tier for tier in self.root.findall("TIER")}
         try:
             self._references = {
                 _required(element, "ANNOTATION_ID"): _required(element, "ANNOTATION_REF")
@@ -243,10 +244,19 @@ class ElanFile:
             depth += 1
         return depth
 
-    def _sentence_tier(self) -> tuple[str | None, list[tuple[str, str]]]:
-        """The transcription tier whose annotations are taken as the sentences when sentences without glosses are wanted: a tier
-        that looks like sentences (more than 1.2 words per annotation on average) before one that looks like words, then the one
-        closest to the root of the tier hierarchy, then the one with most text."""
+    def _sentence_tier(self, translation_id: str | None = None) -> tuple[str | None, list[tuple[str, str]]]:
+        """The tier whose annotations are taken as the sentences when sentences without glosses are wanted: **the tier that the
+        translation tier hangs under** (the maintainer's rule), if it has text that is not just numbers; otherwise (no
+        translation, or the parent is an ID tier) a recognised transcription tier: one that looks like sentences (more than
+        1.2 words per annotation on average) before one that looks like words, then the one closest to the root of the tier
+        hierarchy, then the one with most text."""
+        parent = self._parents.get(translation_id) if translation_id else None
+        element = self._tier_elements.get(parent)
+        if element is not None:
+            with_ids = _words_with_ids(element)
+            texts = [text for _, text in with_ids]
+            if any(text.strip() for text in texts) and not tiers.is_id_tier(texts):
+                return parent, with_ids
         best: tuple[int, int, int] | None = None
         chosen: tuple[str | None, list[tuple[str, str]]] = (None, [])
         for tiers_of_type in self.transcriptions.values():
@@ -285,7 +295,7 @@ class ElanFile:
                 rows.append(row)
         sentence_id = None
         if include_unglossed:
-            sentence_id, sentence_tier = self._sentence_tier()
+            sentence_id, sentence_tier = self._sentence_tier(translation_id)
             glossed_rows: dict[str, Example] = {}
             for row in rows:
                 glossed_rows.setdefault(row.id, row)

@@ -28,7 +28,22 @@ MINIMUM_TRANSLATION_WORDS = 1.5
 NOT_RETRIEVED_PRIMARY_TEXT = "PRIMARY TEXT NOT RETRIEVED"
 NOT_RETRIEVED_TRANSLATION = "TRANSLATION NOT RETRIEVED"
 
+# the translation languages of the option "additional": English, Portuguese, Russian, Indonesian, Chinese (both variants that
+# langdetect has) and Arabic
+ADDITIONAL_LANGUAGES = ("en", "pt", "ru", "id", "zh-cn", "zh-tw", "ar")
+
 _seeded = False
+
+
+def languages_from_text(text: str) -> tuple[str, ...] | None:
+    """The translation languages named in a command line or form field: ISO 639-1 codes (as `langdetect` has them) separated by
+    commas or spaces, `additional` (`ADDITIONAL_LANGUAGES`), or `any` (None: no language detection). Empty: English."""
+    codes = [code.strip().lower() for code in text.replace(";", ",").replace(" ", ",").split(",") if code.strip()]
+    if codes == ["any"]:
+        return None
+    if codes == ["additional"]:
+        return ADDITIONAL_LANGUAGES
+    return tuple(codes) or ("en",)
 
 
 def is_id_tier(words: Sequence[str]) -> bool:
@@ -62,9 +77,23 @@ def is_major_language(words: Sequence[str], languages: Sequence[str]) -> bool:
     return top.lang in languages
 
 
+# scripts that are written without spaces between words: kana, CJK ideographs, Thai
+_UNSPACED = re.compile("[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]")
+
+
+def word_count(text: str) -> int:
+    """The number of words of an annotation: the tokens between spaces, and for Chinese, Japanese and Thai (no spaces) two
+    characters count as a word."""
+    count = 0
+    for token in text.split():
+        unspaced = len(_UNSPACED.findall(token))
+        count += max(1, unspaced // 2) if unspaced else 1
+    return count
+
+
 def has_minimal_translation_length(words: Sequence[str], tier_id: str) -> bool:
     """Very short annotations are typically not translations but something else (tags, numbers)."""
-    average = sum(len(word.strip().split()) for word in words) / len(words)
+    average = sum(word_count(word) for word in words) / len(words)
     if average < MINIMUM_TRANSLATION_WORDS:
         log.warning("tier %s has too short annotations (%.2f words on average) to be a translation", tier_id, average)
         return False
