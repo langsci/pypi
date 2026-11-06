@@ -65,7 +65,8 @@ browser --POST--> Flask view --checks--> job directory --subprocess--> worker --
 **`new/docs/install.md`** is the manual and `new/deploy/install.sh` the script (first deployment from this checkout, later installs and updates from PyPI). What was tested, and what not:
 the application, the workers, the sandbox, a development server; **Apache 2.4.69 with the real `mod_wsgi` 5.0.2 (Python 3.13)** serving a deployment written by `install.sh --skip-system` (daemon mode,
 mounted at `/doc2tex`, static `Alias`, `LimitRequestBody`; requests with curl: pages, odt upload and zip download, 30 MB refused with 413, 1.8 MB textarea, repeated GitHub check, old-URL redirect,
-concurrent requests). **Not tested**: the system-wide steps of the script (`apt`, `useradd`, `a2enmod`, `systemctl reload`, ownership, the `runuser` check), because they need root; and the sandbox together with Apache.
+concurrent requests). **Then, on 2026-11-06, the whole script as root on a fresh Debian 13 server** (`apt`, `useradd`, `a2enmod`, reload, ownership, the `runuser` check, the sandbox together with Apache and mod_wsgi, the login, both mount points): odt, ELAN
+and FLEx conversions in both layouts with the PDF, the zip fetched without login and its project compiled, GitHub and Overleaf checks. The Content-Security-Policy of the `otc` pages and the stylesheet of the OTC site were not looked at in a browser (none starts in the development container).
 
 `mod_wsgi` must be built for the same Python as the virtual environment (Debian 13: 3.13, Ubuntu 24.04: 3.12); the script checks this and takes the interpreter from `--python`. Supported systems, and replacing the old Ubuntu 18.04 server: `install.md`.
 The Apache error log has the application's errors (`request <id> failed`, with the reference shown to the user). A job that crashed keeps
@@ -117,10 +118,15 @@ of the translations), and `tier-type-transcription`, `-translation`, `-gloss`, `
 primary text line. The job, the worker, the limits and the result are those of the other layout; the result page `/result/<job>` is in the layout of the job (`layout` in `meta.json`), also if the setting is changed later. It has the downloads (`examples.csv`,
 `examples.tex`, `examples.pdf`, the project zip, **Open in Overleaf**), the table of the rows (`ID, Primary_Text, Analyzed_Word, Glosses, Translation, Comment, LGR Conformance`) and the CSV as text.
 
+**Deployment of the second mount point**: `install.sh --otc-mount /otcapp --otc-site-url http://otc.example.org` (`install.md`) writes a second WSGI file and `langsci_otc.cfg` (it runs `langsci_web.cfg` and sets `EXAMPLES_LAYOUT = "otc"` and `OTC_SITE_URL`), serves
+`/otcapp` from the same daemon process group in an application group of its own, puts the login around it too, and keeps both on updates. The pages of the `otc` layout load the stylesheet and the images of the site (`OTC_SITE_URL`, empty: the same host) and have a style block
+and style attributes, so **their Content-Security-Policy differs** (`app.py`: `style-src 'self' 'unsafe-inline' SITE; img-src 'self' SITE; font-src 'self' SITE`; still no script); every other page keeps `default-src 'none'; style-src 'self'; img-src 'self'`.
+
 - **Tabs stay in the cells.** CLDF separates the words of `Analyzed_Word` and `Glosses` by tabs and HTML shows a tab as one space, so the words would run together. The cells keep their tabs and the page makes them visible
   with the style `.cldf { white-space: pre-wrap; tab-size: 4 }` (in `templates/otc_base.html`); copying a cell gives the tabs back.
 - **The chapter** (`chapters/filename.tex` of the project) is a paper of the LangSci edited volumes: `\documentclass[output=paper]{langscibook}`, title (the `title` of the form, escaped, else `Examples`), the examples, the bibliography
-  command, `\end{document}` (`convertertools.paper`, which also makes the `chapter` text of doc2tex). `main.tex` takes it with `\includepaper`; `localcommands.tex` gets `\verntrans`, which the output type `lines` uses. `standalone` of the form
+  command, `\end{document}` (`convertertools.paper`, which also makes the `chapter` text of doc2tex; it calls `\togglepaper` only `\ifdefined`, because the class of 2024/12 has none). `main.tex` takes it with `\includepaper`, which the class defines only
+  with the option `collection`, so the project's `main.tex` is `\documentclass[output=book,collection]` (F73); `localcommands.tex` gets `\verntrans`, which the output type `lines` uses. `standalone` of the form
   does not apply to the project (the download `examples.tex` is as before).
 - **Open in Overleaf** and the zip are made by the function of doc2tex, `convertertools.write_project_zip` (`Document.ziptex` calls it too). The link needs `PUBLIC_BASE_URL` (Overleaf fetches the zip from there) and `SKELETON_DIR` (the package's skeleton by
   default; the development server uses it as well). The result pages of both layouts have the button.

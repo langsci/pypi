@@ -71,6 +71,17 @@ writes the bcrypt hash into `/etc/apache2/langsci-web.htpasswd` (`root:www-data`
 updates keep the login. `--no-auth` removes it. **Use TLS**: basic authentication sends the password in clear text. The only open address is that of the zip of a doc2tex result
 (`/download/<22 random characters>.zip`): Overleaf fetches it from outside and cannot log in. `--auth-password` exists too, but a command line is visible to every user of the machine.
 
+### The Open Text Collections pages (optional second mount point)
+
+```sh
+sudo new/deploy/install.sh --otc-mount /otcapp --otc-site-url http://otc.example.org
+```
+
+serves the application a second time at `/otcapp`, with the pages of the Open Text Collections site at `/otcapp/eaf2cldf` and `/otcapp/flex2cldf` (`EXAMPLES_LAYOUT = "otc"`): its own `/opt/langsci-web/langsci_otc.wsgi` and
+`/etc/langsci-web/langsci_otc.cfg` (created once; it runs `langsci_web.cfg` first, so changes there apply to both), the same daemon process group (an application group of its own), the same data directory. The mount point and the site
+URL are remembered for updates; `--no-otc` removes the mount. The pages take the stylesheet, the images and the menu links from `--otc-site-url` (scheme and host of the site, e.g. the production host; without it: the same host).
+The site must deliver them to the browser: the host that was tried on 2026-11-06 answered 401 to an anonymous request for its stylesheet. A result opens at either mount, in the layout of its job. The login covers both mounts.
+
 ### Your settings
 
 `/etc/langsci-web/langsci_web.cfg` is yours: it is created once and never overwritten. If a newer release changes the template, the new one is written next to it as `langsci_web.cfg.new`
