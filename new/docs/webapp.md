@@ -102,6 +102,24 @@ items, for example `nv` and `en`) are optional: by default they are the most fre
 The task function is `flex2cldf` in `worker.py`; the reader is `langsci.flex` (`lxml` only). Samples are in the maintainer's `test_input/flextext/` (nine Navajo texts, 1,429 phrases); the old application called the external
 command `cldflex corpus FILE`, whose conventions `langsci.flex` follows (see `new/docs/user-guide.md`, "FLEx text exports").
 
+## Memory
+
+Measured on the development machine (Python 3.13, Linux; peak resident memory of the worker process, `VmHWM`, plus, for `doc2tex`, the sum over the process tree including Java; 2026-11-06):
+
+| Task and input | Peak |
+|---|---|
+| web process (Flask, after `create_app` and a few requests) | 35-40 MB each (`apache.conf.in`: 2 processes) |
+| worker that does nothing (imports only) | 32 MB |
+| `eaf2cldf`, languages `any`, 0.09 / 0.66 / 4.1 / 24.6 MB file | 39 / 44 / 71 / 250 MB |
+| `eaf2cldf`, languages `en` (`langdetect` profiles: +60 MB and about 2.5 s start-up) | 100 / 105 / 129 / 250 MB |
+| `flex2cldf`, 3.1 MB file | 72 MB |
+| `sanity`, 0.13 MB tex | 35 MB |
+| `txt2bib` | 49 MB |
+| `doc2tex` (Java `w2l` included), 0.09 / 1.8 / 11 / 41.5 MB odt | 103 / 177 / 222 / 269 MB |
+
+At most `MAX_JOBS` (2) workers run at the same time, so the web processes (about 80 MB), plus two of the heaviest workers (about 540 MB) is a worst case of roughly 0.7 GB above the system and Apache. The repository
+clone for `/sanity/repo` and the Java heap of very large documents were not measured. The Java heap limit defaults to a quarter of the physical memory. There is no `RLIMIT_AS`: an `eaf2cldf` file takes about 10 times its size.
+
 ## Tests
 
 `new/tests/test_web.py` (about 80 tests): pages, headers, limits, odt validation, zip handling, job ids and cleanup, timeouts and killed process groups, busy server (and
