@@ -5,7 +5,9 @@
 {% if data.count %}
 <p>{{ data.count }} {% if not data.unglossed %}glossed {% endif %}{{ "sentence" if kind == "eaf2cldf" else "phrase" }}{{ "" if data.count == 1 else "s" }} found{% if data.unglossed %}, {{ data.unglossed }} of them without glosses{% endif %}.
 Download <a href="{{ url_for('main.download_examples', job_id=job_id, name='examples.csv') }}">examples.csv</a> or
-<a href="{{ url_for('main.download_examples', job_id=job_id, name='examples.tex') }}">examples.tex</a>.</p>
+<a href="{{ url_for('main.download_examples', job_id=job_id, name='examples.tex') }}">examples.tex</a>{% if data.pdf %} or
+<a href="{{ url_for('main.download_examples', job_id=job_id, name='examples.pdf') }}">examples.pdf</a>{% endif %}.</p>
+{% if data.pdf_log %}<details><summary>The PDF could not be compiled</summary><pre>{{ data.pdf_log }}</pre></details>{% endif %}
 {% if overleaf %}<p><a class="button" href="{{ overleaf }}" target="_blank" rel="noopener noreferrer">Open the examples in Overleaf</a>
 <a href="{{ download_path }}">Download the project as a zip</a></p>{% endif %}
 {% if data.used %}

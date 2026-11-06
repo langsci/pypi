@@ -1,7 +1,7 @@
 {% extends "otc_base.html" %}
 {% block content %}
 <h1>Conversion tools</h1>
-<form action="{{ url_for('main.conversionresult') }}" method="post" enctype="multipart/form-data" target="_blank">
+<form action="{{ action }}" method="post" enctype="multipart/form-data" target="_blank">
   <p>
   <label for="inputfile">select a file to convert to CLDF (eaf/flextext):</label>
   </p>

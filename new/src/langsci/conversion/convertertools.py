@@ -157,11 +157,41 @@ def convert(fn, wd=WD, tmpdir=False):
     return Document(newcommands, newenvironments, newpackages, newcounters, text)
 
 
-def write_project_zip(chapter, skeletondir, outdir, workdir, original="", commands="", packages="", counters=""):
+PAPER_PREAMBLE = r"""\documentclass[output=paper]{langscibook}
+\author{Authorname\orcid{}\affiliation{}}
+\title{Title}
+\abstract{Abstract}
+\IfFileExists{../localcommands.tex}{
+  \addbibresource{../localbibliography.bib}
+  \input{../localpackages}
+  \input{../localcommands} 
+  \input{../localhyphenation} 
+  \togglepaper[1]%%chapternumber
+}{}
+
+\begin{document}
+\maketitle 
+%\shorttitlerunninghead{}%%use this for an abridged title in the page headers
+"""
+PAPER_POSTAMBLE = """
+\\sloppy\\printbibliography[heading=subbibliography,notkeyword=this]
+\\end{document}"""
+
+
+def paper(text, title="Title"):
+    """`text` as a chapter of an edited volume: a document of its own, `\\documentclass[output=paper]{langscibook}`, that finds
+    the commands and packages of the project in the directory above (`\\IfFileExists{../localcommands.tex}`). `title` must be
+    LaTeX (escaped)."""
+    return PAPER_PREAMBLE.replace("\\title{Title}", "\\title{%s}" % title, 1) + text + PAPER_POSTAMBLE
+
+
+def write_project_zip(chapter, skeletondir, outdir, workdir, original="", commands="", packages="", counters="", paper_chapter=False):
     """A zip archive of the skeleton project with `chapter` as `chapters/filename.tex` (what Overleaf opens), moved to `outdir`.
 
     The skeleton is copied to workdir/skeleton; `commands`, `packages` and `counters` are appended to its `localcommands.tex`,
     `localpackages.tex` and `localcounters.tex`, `original` is kept as `chapters/filenameorig.tex` (where there is one).
+    `paper_chapter`: the chapter is a document of its own (`paper()`), so `main.tex` takes it with `\\includepaper`, which skips its
+    preamble, instead of `\\include`.
     Returns the name of the archive without the suffix (a random uuid).
     """
     localskeletond = os.path.join(workdir, "skeleton")
@@ -183,6 +213,11 @@ def write_project_zip(chapter, skeletondir, outdir, workdir, original="", comman
     if original:
         with codecs.open(skeletonfile("chapters/filenameorig.tex"), "w", encoding="utf-8") as contentorig:
             contentorig.write(original)
+    if paper_chapter:
+        with codecs.open(skeletonfile("main.tex"), "r", encoding="utf-8") as main:
+            maintext = main.read()
+        with codecs.open(skeletonfile("main.tex"), "w", encoding="utf-8") as main:
+            main.write(maintext.replace("\\include{chapters/filename}", "\\includepaper{chapters/filename}"))
     zipfn = str(uuid.uuid4())
     archive = shutil.make_archive(os.path.join(workdir, zipfn), "zip", localskeletond)
     shutil.move(archive, outdir)
@@ -201,26 +236,7 @@ class Document:
         self.counters = counters
         self.text = text
         self.modtext = self.getModtext()
-        paperpreamble = r"""\documentclass[output=paper]{langscibook}
-\author{Authorname\orcid{}\affiliation{}}
-\title{Title}
-\abstract{Abstract}
-\IfFileExists{../localcommands.tex}{
-  \addbibresource{../localbibliography.bib}
-  \input{../localpackages}
-  \input{../localcommands} 
-  \input{../localhyphenation} 
-  \togglepaper[1]%%chapternumber
-}{}
-
-\begin{document}
-\maketitle 
-%\shorttitlerunninghead{}%%use this for an abridged title in the page headers
-"""
-        paperpostamble = """
-\\sloppy\\printbibliography[heading=subbibliography,notkeyword=this]
-\\end{document}"""
-        self.papertext = paperpreamble + self.modtext + paperpostamble
+        self.papertext = paper(self.modtext)
 
     def ziptex(self, skeletondir=lspskeletond, outdir=wwwdir, workdir=WD):
         """prepare a zip archive which includes all the necessary files to compile the project

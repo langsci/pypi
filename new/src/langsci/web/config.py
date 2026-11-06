@@ -21,9 +21,13 @@ DEFAULTS = {
     # Scheme and host under which the site is reached from outside, e.g. "https://tools.example.org" (no path: the application
     # adds its own); used for the Overleaf link, because Overleaf fetches the zip. Empty: taken from the request.
     "PUBLIC_BASE_URL": "",
-    # The Open Text Collections pages (/conversion, and the result pages of the conversions made there) link to the stylesheet, the
-    # images and the menu of that site with addresses that start with "/". If the application is not served from the same host, put
-    # the scheme and host of the site here (no trailing slash), e.g. "http://otc.example.org". Empty: the same host.
+    # The pages of /eaf2cldf and /flex2cldf: "langsci" (a form for each kind of file) or "otc" (the page of the Open Text Collections
+    # site, with its header, menu and footer: one form at both addresses, the converter is picked by the suffix of the file). The
+    # addresses are the same in every deployment; the mount point (/doc2tex, /otcapp) and this setting are what differs.
+    "EXAMPLES_LAYOUT": "langsci",
+    # The "otc" pages link to the stylesheet, the images and the menu of that site with addresses that start with "/". If the
+    # application is not served from the same host, put the scheme and host of the site here (no trailing slash), e.g.
+    # "http://otc.example.org". Empty: the same host.
     "OTC_SITE_URL": "",
     # The Python that starts the workers. Under mod_wsgi `sys.executable` is the Apache binary, so the interpreter of the
     # virtual environment is looked for first.
@@ -44,7 +48,12 @@ DEFAULTS = {
     # All checked repositories together may not exceed this (anybody on the internet can ask for any langsci/<number>): when a new one
     # is fetched, the least recently used are deleted first.
     "REPO_CACHE_MAX_BYTES": 5 * 1024**3,
-    "TIMEOUTS": {"doc2tex": 300, "eaf2cldf": 120, "flex2cldf": 120, "sanity": 120, "txt2bib": 60, "normalizebib": 60, "repo": 240},  # seconds, wall clock
+    "TIMEOUTS": {"doc2tex": 300, "eaf2cldf": 180, "flex2cldf": 180, "sanity": 120, "txt2bib": 60, "normalizebib": 60, "repo": 240},  # seconds, wall clock
+    # The examples of eaf2cldf and flex2cldf are also compiled to a PDF on the server: this LaTeX (xelatex, run twice, shell escape off;
+    # a name on the PATH or a full path; "" means no PDF), at most LATEX_TIMEOUT seconds per run (inside the timeout of the task).
+    # A server without LaTeX gives no PDF and no message; the Overleaf project is made in any case.
+    "LATEX_COMMAND": "xelatex",
+    "LATEX_TIMEOUT": 60,
     "CPU_SECONDS": 600,  # RLIMIT_CPU of a worker (the Java converter counts)
     "MAX_FILE_BYTES": 1024 * 1024 * 1024,  # RLIMIT_FSIZE of a worker
     # --- isolation ---------------------------------------------------------------------------------------------------

@@ -270,19 +270,23 @@ def download(job_id):
     return send_file(job.zip_file, mimetype="application/zip", as_attachment=True, download_name="langsci-project.zip")
 
 
-EXAMPLE_FILES = {"examples.csv": ("csv", "text/csv"), "examples.tex": ("tex", "application/x-tex")}
+EXAMPLE_FILES = {"examples.csv": ("csv", "text/csv"), "examples.tex": ("tex", "application/x-tex"), "examples.pdf": (None, "application/pdf")}
 
 
 @bp.get("/download/<job_id>/<name>")
 def download_examples(job_id, name):
-    """The csv or the LaTeX of a finished `eaf2cldf` or `flex2cldf` job as a file (tabs inside csv cells do not survive a copy
-    from a text area)"""
+    """The csv, the LaTeX or the PDF of a finished `eaf2cldf` or `flex2cldf` job as a file (tabs inside csv cells do not survive a
+    copy from a text area)"""
     job = _jobs().get(job_id)
     if name not in EXAMPLE_FILES or job is None or not job.result_file.is_file() or not (job.path / "meta.json").is_file():
         abort(404)
     if json.loads((job.path / "meta.json").read_text(encoding="utf-8"))["kind"] not in ("eaf2cldf", "flex2cldf"):
         abort(404)
     key, mimetype = EXAMPLE_FILES[name]
+    if key is None:  # the PDF is a file of the job, not part of the result data
+        if not (job.path / name).is_file():
+            abort(404)
+        return send_file(job.path / name, mimetype=mimetype, as_attachment=True, download_name=name)
     data = json.loads(job.result_file.read_text(encoding="utf-8"))["data"]
     return Response(data[key], mimetype=mimetype, headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
 
@@ -374,23 +378,11 @@ def _examples_upload(kind: str, field: str, suffix: str, params_of, layout: str 
     return _finish(job, kind, display_name(storage.filename), layout=layout)
 
 
-@bp.route("/eaf2cldf", methods=["GET", "POST"])
-def eaf2cldf():
-    if request.method == "GET":
-        return render_template("eaf2cldf.html", output_types=LATEX_OUTPUT_TYPES)
-    return _examples_upload("eaf2cldf", "eaffile", ".eaf", _eaf_params)
-
-
-@bp.route("/flex2cldf", methods=["GET", "POST"])
-def flex2cldf():
-    if request.method == "GET":
-        return render_template("flex2cldf.html", output_types=LATEX_OUTPUT_TYPES)
-    return _examples_upload("flex2cldf", "flexfile", ".flextext", _flex_params)
-
-
-# --- the Open Text Collections pages -----------------------------------------------------------------------------------------
-# The input and output pages of that site (its header, menu and footer): one form for both kinds of file, as in the HTML it supplied.
-# The form posts to `conversionresult` and the result is `/result/<job>` in the same layout; the converters are those of /eaf2cldf and /flex2cldf.
+# The addresses /eaf2cldf and /flex2cldf exist in every deployment (so does /doc2tex), under the mount point of the deployment
+# (/doc2tex, /otcapp, ...). The setting EXAMPLES_LAYOUT picks the pages: "langsci" (the default) has a form for each kind of file;
+# "otc" is the page of the Open Text Collections site (its header, menu and footer): the same form at both addresses, which takes
+# either kind of file and picks the converter by the suffix of the file name (.eaf: ELAN; .flextext and .xml: FLEx). The result
+# page is in the layout of the job (`layout` in meta.json), so a result stays as it was made when the setting changes.
 
 OTC_SUFFIXES = {".eaf": ("eaf2cldf", ".eaf"), ".flextext": ("flex2cldf", ".flextext"), ".xml": ("flex2cldf", ".flextext")}
 
@@ -414,18 +406,32 @@ def _otc_params(form, task: str) -> dict:
     }
 
 
-@bp.get("/conversion")
-def conversion():
-    return render_template("otc_convert.html")
-
-
-@bp.post("/conversionresult")
-def conversionresult():
+def _otc_examples():
+    if request.method == "GET":
+        return render_template("otc_convert.html", action=url_for(request.endpoint))
     storage = request.files.get("input_file")
     if storage is None or not storage.filename:
         raise UserError("You did not choose a file.")
     task, suffix = OTC_SUFFIXES[check_suffix(storage.filename, tuple(OTC_SUFFIXES))]
     return _examples_upload(task, "input_file", suffix, lambda form: _otc_params(form, task), layout="otc", accepted=tuple(OTC_SUFFIXES))
+
+
+@bp.route("/eaf2cldf", methods=["GET", "POST"])
+def eaf2cldf():
+    if _cfg("EXAMPLES_LAYOUT") == "otc":
+        return _otc_examples()
+    if request.method == "GET":
+        return render_template("eaf2cldf.html", output_types=LATEX_OUTPUT_TYPES)
+    return _examples_upload("eaf2cldf", "eaffile", ".eaf", _eaf_params)
+
+
+@bp.route("/flex2cldf", methods=["GET", "POST"])
+def flex2cldf():
+    if _cfg("EXAMPLES_LAYOUT") == "otc":
+        return _otc_examples()
+    if request.method == "GET":
+        return render_template("flex2cldf.html", output_types=LATEX_OUTPUT_TYPES)
+    return _examples_upload("flex2cldf", "flexfile", ".flextext", _flex_params)
 
 
 # --- addresses of the old application --------------------------------------------------------------------------------------

@@ -16,7 +16,6 @@ package: `doc2tex`, `txt2bib` (references to BibTeX), `normalizebib` and the gui
 | `/sanity/github`, `/sanity/overleaf` | GitHub project `github.com/langsci/<number>` or Overleaf project | **POST** (the old `GET` addresses `/githubsanity?githuburl=` redirect to the prefilled form); Overleaf only if `OVERLEAF_TOKEN_FILE` is set |
 | `/eaf2cldf` | one `.eaf` file and options -> glossed examples | **POST** (the form is the `GET` page); the result page shows `examples.csv` and LaTeX for `langsci-gb4e`; see below |
 | `/flex2cldf` | one `.flextext` file and options -> glossed examples | the same for FLEx text exports; see below |
-| `/conversion`, `POST /conversionresult` | the page of the Open Text Collections site: one `.eaf`, `.flextext` or `.xml` file -> glossed examples | the form and the result in the layout of that site; see below |
 | `/health` | `ok` | for monitoring |
 
 ## How it works
@@ -103,20 +102,26 @@ items, for example `nv` and `en`) are optional: by default they are the most fre
 The task function is `flex2cldf` in `worker.py`; the reader is `langsci.flex` (`lxml` only). Samples are in the maintainer's `test_input/flextext/` (nine Navajo texts, 1,429 phrases); the old application called the external
 command `cldflex corpus FILE`, whose conventions `langsci.flex` follows (see `new/docs/user-guide.md`, "FLEx text exports").
 
-## The Open Text Collections pages
+## Layouts of `/eaf2cldf` and `/flex2cldf`; the LaTeX project and the PDF
 
-`GET /conversion` is the input page of the Open Text Collections site (its header, menu and footer, the stylesheet from that site), `POST /conversionresult` takes the form: `input_file` (`.eaf`; `.flextext` or `.xml` are
-FLEx exports), the checkboxes `spanish` and `portuguese` (English is always allowed; they add `es` and `pt` to the languages of the translations), and `tier-type-transcription`, `-translation`, `-gloss`, `-comment` (the linguistic type of the tier,
-`auto` or nothing: the known types, comma separated if there are several). Output is the numbered gb4e examples with the primary text line. It is the same job as `/eaf2cldf` and `/flex2cldf` (same worker, limits and result);
-the result page `/result/<job>` is shown in the layout of the site because the job remembers it (`layout` in `meta.json`). It has the downloads (`examples.csv`, `examples.tex`, the project zip, **Open in Overleaf**), the table of
-the rows (`ID, Primary_Text, Analyzed_Word, Glosses, Translation, Comment, LGR Conformance`) and the CSV as text.
+The addresses are the same in every deployment and under every mount point (`/doc2tex/eaf2cldf`, `/otcapp/eaf2cldf`, ...). The setting **`EXAMPLES_LAYOUT`** picks the pages: `langsci` (default: a form for each kind of file, the
+layout of the other pages) or `otc`, the pages of the Open Text Collections site (its header, menu and footer, the stylesheet from that site). In the `otc` layout both addresses show **the same form**, as in the HTML the site supplied: `input_file` (`.eaf`;
+`.flextext` or `.xml` are FLEx exports; **the converter is picked by the suffix of the file**, whichever address the form was sent to), the checkboxes `spanish` and `portuguese` (English is always allowed; they add `es` and `pt` to the languages
+of the translations), and `tier-type-transcription`, `-translation`, `-gloss`, `-comment` (the linguistic type of the tier, `auto` or nothing: the known types, comma separated if there are several). Output is the numbered gb4e examples with the
+primary text line. The job, the worker, the limits and the result are those of the other layout; the result page `/result/<job>` is in the layout of the job (`layout` in `meta.json`), also if the setting is changed later. It has the downloads (`examples.csv`,
+`examples.tex`, `examples.pdf`, the project zip, **Open in Overleaf**), the table of the rows (`ID, Primary_Text, Analyzed_Word, Glosses, Translation, Comment, LGR Conformance`) and the CSV as text.
 
 - **Tabs stay in the cells.** CLDF separates the words of `Analyzed_Word` and `Glosses` by tabs and HTML shows a tab as one space, so the words would run together. The cells keep their tabs and the page makes them visible
   with the style `.cldf { white-space: pre-wrap; tab-size: 4 }` (in `templates/otc_base.html`); copying a cell gives the tabs back.
-- **Open in Overleaf** is the function of doc2tex: `langsci.conversion.convertertools.write_project_zip` copies the LangSci skeleton and puts the LaTeX of the examples (without the document around it) into `chapters/filename.tex`;
-  `Document.ziptex` calls the same function. The link needs `PUBLIC_BASE_URL` (Overleaf fetches the zip from there) and `SKELETON_DIR` (the package's skeleton by default; the development server uses it as well).
-  The `/eaf2cldf` and `/flex2cldf` result pages have the same button. The LaTeX was not compiled here (no TeX installation).
-- **No PDF.** The old page offered a PDF; this needs a TeX installation with `langsci-gb4e` on the server. Overleaf does the compiling instead.
+- **The chapter** (`chapters/filename.tex` of the project) is a paper of the LangSci edited volumes: `\documentclass[output=paper]{langscibook}`, title (the `title` of the form, escaped, else `Examples`), the examples, the bibliography
+  command, `\end{document}` (`convertertools.paper`, which also makes the `chapter` text of doc2tex). `main.tex` takes it with `\includepaper`; `localcommands.tex` gets `\verntrans`, which the output type `lines` uses. `standalone` of the form
+  does not apply to the project (the download `examples.tex` is as before).
+- **Open in Overleaf** and the zip are made by the function of doc2tex, `convertertools.write_project_zip` (`Document.ziptex` calls it too). The link needs `PUBLIC_BASE_URL` (Overleaf fetches the zip from there) and `SKELETON_DIR` (the package's skeleton by
+  default; the development server uses it as well). The result pages of both layouts have the button.
+- **The PDF is compiled on the server**: `LATEX_COMMAND` (default `xelatex`, `""`: no PDF) runs twice in `chapters/` of the copy of the skeleton (`TEXINPUTS=../:`, `-interaction=nonstopmode -halt-on-error -no-shell-escape`, a font cache in the job),
+  at most `LATEX_TIMEOUT` (60) seconds per run, inside the 180 seconds of the task. A server without the command gives no PDF and no message; a failing run shows the end of its log on the result page (the other downloads stay). The task runs in the
+  sandbox of the workers like the others. A working LaTeX installation on the server is assumed (the packages are listed in `docs/install.md`); **no LaTeX was available for development: the tests use a script that makes a dummy PDF, so the real compilation
+  of the chapter with `langscibook` is untested.**
 - `OTC_SITE_URL` (default empty, the same host) is put before the addresses of the site's stylesheet, images and menu when the application runs on another host.
 - The supplied HTML had two mistakes that are corrected: an unclosed `<a>` (Home) and `</label>` written as `/label>`.
 

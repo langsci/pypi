@@ -1,8 +1,10 @@
-"""The Open Text Collections pages (/conversion, /conversionresult) and the Overleaf project of the example conversions."""
+"""The pages of /eaf2cldf and /flex2cldf in the layout of the Open Text Collections site (EXAMPLES_LAYOUT=otc), and the LaTeX project
+(Overleaf, PDF) that both layouts offer. LaTeX itself is not needed: the compiler is a script that makes a dummy PDF."""
 
 import io
 import re
 import zipfile
+from urllib.parse import unquote
 
 import pytest
 
@@ -14,28 +16,60 @@ from test_web import eaf_text, flex_text, page, upload  # noqa: E402
 from langsci.web import create_app  # noqa: E402
 
 
+def make_client(tmp_path, **config):
+    return create_app({"DATA_DIR": str(tmp_path / "data"), "LATEX_COMMAND": "", **config}).test_client()
+
+
 @pytest.fixture
 def client(tmp_path):
-    return create_app({"DATA_DIR": str(tmp_path / "data")}).test_client()
+    return make_client(tmp_path, EXAMPLES_LAYOUT="otc")
 
 
-def convert(client, data, name="My text.eaf", **form):
-    response = upload(client, "/conversionresult", "input_file", name, data, **form)
+@pytest.fixture
+def default_client(tmp_path):
+    return make_client(tmp_path)
+
+
+def convert(client, data, name="My text.eaf", url="/eaf2cldf", **form):
+    response = upload(client, url, "input_file", name, data, **form)
     return client.get(response.headers["Location"]) if response.status_code == 303 else response
 
 
-def test_the_input_page_has_the_fields_of_the_site_form_and_its_layout(client):
-    html = page(client.get("/conversion"))
-    assert 'action="/conversionresult"' in html and 'enctype="multipart/form-data"' in html
-    for name in ("input_file", "spanish", "portuguese", "tier-type-transcription", "tier-type-translation", "tier-type-gloss", "tier-type-comment"):
-        assert f'name="{name}"' in html
-    assert 'accept=".eaf,.flextext,.xml"' in html and html.count('value="auto"') == 4
-    assert 'id="header_wrap"' in html and 'id="footer_wrap"' in html and 'href="/assets/css/style.css"' in html
+def make_latex(tmp_path, body="", name="fake-xelatex"):
+    """A compiler that records how it was called and makes `<file>.pdf` as a dummy"""
+    script = tmp_path / name
+    script.write_text(
+        "#!/bin/sh\n"
+        f'echo "$(pwd) TEXINPUTS=$TEXINPUTS $*" >> "{tmp_path}/latex-calls.txt"\n'
+        f"{body}\n"
+        'for last; do :; done\n'
+        'printf "%%PDF-1.4\\n%% dummy\\n" > "${last%.tex}.pdf"\n'
+    )
+    script.chmod(0o755)
+    return str(script)
+
+
+# --- the pages ---------------------------------------------------------------------------------------------------------------
+
+
+def test_both_addresses_have_the_same_form_with_the_fields_of_the_site(client):
+    for address in ("/eaf2cldf", "/flex2cldf"):
+        html = page(client.get(address))
+        assert f'action="{address}"' in html and 'enctype="multipart/form-data"' in html
+        for name in ("input_file", "spanish", "portuguese", "tier-type-transcription", "tier-type-translation", "tier-type-gloss", "tier-type-comment"):
+            assert f'name="{name}"' in html
+        assert 'accept=".eaf,.flextext,.xml"' in html and html.count('value="auto"') == 4
+        assert 'id="header_wrap"' in html and 'id="footer_wrap"' in html and 'href="/assets/css/style.css"' in html
+
+
+def test_the_default_layout_is_the_one_of_the_web_services_with_a_form_for_each_kind_of_file(default_client):
+    assert 'name="eaffile"' in page(default_client.get("/eaf2cldf")) and 'name="flexfile"' in page(default_client.get("/flex2cldf"))
+    assert "header_wrap" not in page(default_client.get("/eaf2cldf"))
 
 
 def test_the_site_url_is_put_before_the_addresses_of_the_site(tmp_path):
-    client = create_app({"DATA_DIR": str(tmp_path), "OTC_SITE_URL": "http://otc.example.org"}).test_client()
-    html = page(client.get("/conversion"))
+    client = make_client(tmp_path, EXAMPLES_LAYOUT="otc", OTC_SITE_URL="http://otc.example.org")
+    html = page(client.get("/eaf2cldf"))
     assert 'href="http://otc.example.org/assets/css/style.css"' in html and 'href="http://otc.example.org/faq"' in html
     assert 'src="http://otc.example.org/imgs/github.png"' in html
 
@@ -47,9 +81,14 @@ def test_the_result_is_a_table_whose_cells_keep_their_tabs_and_show_them(client)
         "ID", "Primary_Text", "Analyzed_Word", "Glosses", "Translation", "Comment", "LGR Conformance"
     ]
     assert "white-space: pre-wrap" in html  # a tab in HTML is a space; this shows it
-    analyzed = re.findall(r'<td class="cldf">([^<]*\t[^<]*)</td>', html)
-    assert analyzed, "the words of a cell are separated by a tab that is still in the page"
+    assert re.findall(r'<td class="cldf">([^<]*\t[^<]*)</td>', html), "the words of a cell are separated by a tab that is still in the page"
     assert "examples.csv" in html and "examples.tex" in html and "Open in Overleaf" in html
+
+
+def test_the_converter_is_picked_by_the_suffix_of_the_file_whatever_the_address(client):
+    for url, name, data in (("/eaf2cldf", "export.xml", flex_text()), ("/eaf2cldf", "My texts.flextext", flex_text()),
+                            ("/flex2cldf", "My text.eaf", eaf_text())):
+        assert "tabular format" in page(convert(client, data, name=name, url=url)), (url, name)
 
 
 @pytest.mark.parametrize("language, checkbox", [("es", "spanish"), ("pt", "portuguese")])
@@ -65,15 +104,10 @@ def test_a_given_type_of_tier_replaces_auto(client):
     assert "tabular format" in page(convert(client, data, **{"tier-type-gloss": "mystery"}))
 
 
-def test_flextext_and_xml_files_are_converted_too(client):
-    for name in ("My texts.flextext", "export.xml"):
-        assert "tabular format" in page(convert(client, flex_text(), name=name))
-
-
 def test_other_files_are_refused_with_the_accepted_suffixes(client):
-    response = upload(client, "/conversionresult", "input_file", "notes.pdf", b"%PDF")
+    response = upload(client, "/eaf2cldf", "input_file", "notes.pdf", b"%PDF")
     assert response.status_code == 400 and ".eaf" in page(response) and ".flextext" in page(response)
-    assert upload(client, "/conversionresult", "input_file", "", b"").status_code == 400
+    assert upload(client, "/eaf2cldf", "input_file", "", b"").status_code == 400
 
 
 def test_a_file_without_glossed_sentences_says_so_in_the_layout_of_the_site(client):
@@ -81,34 +115,100 @@ def test_a_file_without_glossed_sentences_says_so_in_the_layout_of_the_site(clie
     assert "No glossed sentences were found" in html and 'id="header_wrap"' in html
 
 
+def test_a_result_keeps_the_layout_it_was_made_in(tmp_path):
+    location = upload(make_client(tmp_path, EXAMPLES_LAYOUT="otc"), "/eaf2cldf", "input_file", "t.eaf", eaf_text()).headers["Location"]
+    later = make_client(tmp_path)  # the same job directory, the other layout
+    assert "tabular format" in page(later.get(location))
+
+
+# --- the project: Overleaf and the PDF ---------------------------------------------------------------------------------------
+
+
 def overleaf_zip(client, html):
     """The project that the Overleaf link of a result page points to"""
-    from urllib.parse import unquote
-
     match = re.search(r'href="https://www.overleaf.com/docs\?snip_uri=([^&"]+)&amp;engine=xelatex"', html)
     assert match, "no Overleaf link"
     path = unquote(match.group(1)).split("://", 1)[1].split("/", 1)[1]
     return zipfile.ZipFile(io.BytesIO(client.get("/" + path).data))
 
 
-def test_overleaf_opens_a_project_with_the_examples_as_its_chapter_on_both_layouts(client):
-    for html in (page(convert(client, eaf_text())), page(client.get(upload(client, "/eaf2cldf", "eaffile", "t.eaf", eaf_text()).headers["Location"]))):
-        archive = overleaf_zip(client, html)
+def default_result(client, **form):
+    return page(client.get(upload(client, "/eaf2cldf", "eaffile", "t.eaf", eaf_text(), **form).headers["Location"]))
+
+
+def test_overleaf_opens_a_project_whose_chapter_is_a_paper_of_the_edited_volumes(client, default_client):
+    for the_client, html in ((client, page(convert(client, eaf_text()))), (default_client, default_result(default_client))):
+        archive = overleaf_zip(the_client, html)
         assert {"main.tex", "langscibook.cls", "chapters/filename.tex"} <= set(archive.namelist())
-        assert r"\gll" in archive.read("chapters/filename.tex").decode("utf-8")
+        chapter = archive.read("chapters/filename.tex").decode("utf-8")
+        assert chapter.startswith("\\documentclass[output=paper]{langscibook}") and chapter.rstrip().endswith("\\end{document}")
+        assert r"\gll" in chapter and r"\IfFileExists{../localcommands.tex}" in chapter
+        main = archive.read("main.tex").decode("utf-8")
+        assert r"\includepaper{chapters/filename}" in main and r"\include{chapters/filename}" not in main
 
 
-def test_the_chapter_of_the_project_is_the_latex_without_the_document_around_it(client):
-    location = upload(client, "/eaf2cldf", "eaffile", "t.eaf", eaf_text(), standalone="on").headers["Location"]
-    archive = overleaf_zip(client, page(client.get(location)))
-    assert r"\documentclass" not in archive.read("chapters/filename.tex").decode("utf-8")
-    assert r"\documentclass" in client.get(f"/download/{location.rsplit('/', 1)[1]}/examples.tex").get_data(as_text=True)
+def test_the_chapter_has_the_title_of_the_form_escaped_and_ignores_standalone(default_client):
+    html = default_result(default_client, title="Texts & more", standalone="on")
+    chapter = overleaf_zip(default_client, html).read("chapters/filename.tex").decode("utf-8")
+    assert r"\title{Texts \& more}" in chapter and chapter.count(r"\documentclass") == 1
 
 
-def test_without_examples_there_is_no_project(client):
-    assert "Overleaf" not in page(convert(client, eaf_text(with_glosses=False)))
+def test_the_lines_output_has_the_command_it_uses_in_the_project(default_client):
+    chapter_and_commands = overleaf_zip(default_client, default_result(default_client, output_type="lines"))
+    assert r"\verntrans{" in chapter_and_commands.read("chapters/filename.tex").decode("utf-8")
+    assert r"\newcommand{\verntrans}" in chapter_and_commands.read("localcommands.tex").decode("utf-8")
 
 
-def test_the_flex_result_has_the_overleaf_link_as_well(client):
-    location = upload(client, "/flex2cldf", "flexfile", "t.flextext", flex_text()).headers["Location"]
-    assert r"\gll" in overleaf_zip(client, page(client.get(location))).read("chapters/filename.tex").decode("utf-8")
+def test_without_examples_there_is_no_project_and_no_pdf(client):
+    html = page(convert(client, eaf_text(with_glosses=False)))
+    assert "Overleaf" not in html and "examples.pdf" not in html
+
+
+def test_the_flex_result_has_the_overleaf_link_as_well(default_client):
+    location = upload(default_client, "/flex2cldf", "flexfile", "t.flextext", flex_text()).headers["Location"]
+    assert r"\gll" in overleaf_zip(default_client, page(default_client.get(location))).read("chapters/filename.tex").decode("utf-8")
+
+
+def test_the_server_compiles_the_chapter_to_a_pdf_that_the_page_offers(tmp_path):
+    client = make_client(tmp_path, EXAMPLES_LAYOUT="otc", LATEX_COMMAND=make_latex(tmp_path))
+    html = page(convert(client, eaf_text()))
+    job_id = re.search(r"/download/([^/]+)/examples\.pdf", html).group(1)
+    pdf = client.get(f"/download/{job_id}/examples.pdf")
+    assert pdf.status_code == 200 and pdf.mimetype == "application/pdf" and pdf.data.startswith(b"%PDF")
+    calls = (tmp_path / "latex-calls.txt").read_text().splitlines()
+    assert len(calls) == 2, "two runs for the cross references"
+    directory, texinputs, *arguments = calls[0].split(" ")
+    assert directory.endswith("/skeleton/chapters") and texinputs == "TEXINPUTS=../:"
+    assert arguments == ["-interaction=nonstopmode", "-halt-on-error", "-no-shell-escape", "filename.tex"]
+
+
+def test_the_default_layout_offers_the_pdf_too(tmp_path):
+    client = make_client(tmp_path, LATEX_COMMAND=make_latex(tmp_path))
+    assert "examples.pdf" in default_result(client)
+
+
+def test_a_failing_compiler_leaves_the_other_downloads_and_shows_the_end_of_its_log(tmp_path):
+    latex = make_latex(tmp_path, body='echo "! LaTeX Error: boom"; exit 1')
+    client = make_client(tmp_path, EXAMPLES_LAYOUT="otc", LATEX_COMMAND=latex)
+    html = page(convert(client, eaf_text()))
+    assert "The PDF could not be compiled" in html and "LaTeX Error: boom" in html
+    assert "examples.pdf" not in html and "examples.csv" in html and "Open in Overleaf" in html
+
+
+def test_a_compiler_that_takes_too_long_is_stopped(tmp_path):
+    latex = make_latex(tmp_path, body="sleep 5")
+    client = make_client(tmp_path, EXAMPLES_LAYOUT="otc", LATEX_COMMAND=latex, LATEX_TIMEOUT=1)
+    html = page(convert(client, eaf_text()))
+    assert "LaTeX did not finish within 1 seconds" in html and "examples.pdf" not in html
+
+
+def test_a_server_without_latex_gives_no_pdf_and_no_message(tmp_path):
+    for command in ("", "no-such-latex-command"):
+        html = page(convert(make_client(tmp_path, EXAMPLES_LAYOUT="otc", LATEX_COMMAND=command), eaf_text()))
+        assert "examples.pdf" not in html and "could not be compiled" not in html and "tabular format" in html
+
+
+def test_a_pdf_that_was_not_made_is_not_found(client):
+    html = page(convert(client, eaf_text()))
+    job_id = re.search(r"/download/([^/]+)/examples\.csv", html).group(1)
+    assert client.get(f"/download/{job_id}/examples.pdf").status_code == 404

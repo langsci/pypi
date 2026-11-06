@@ -11,12 +11,16 @@ OUTPUT_TYPES = ("examples", "lines", "columns", "pages", "translation")
 CHARACTERS_PER_COLUMNS_TABLE = 1700
 CHARACTERS_PER_PAGE = 3500
 
+# what the body of the output type `lines` needs besides the package: the standalone document defines it, and so does a project that
+# takes the body as a chapter (langsci.web.worker)
+VERNTRANS = r"\newcommand{\verntrans}[2]{\parbox[t]{.45\textwidth}{#1}\qquad\parbox[t]{.45\textwidth}{#2}\medskip\par}"
+
 PREAMBLE = r"""\documentclass{scrartcl}
 \usepackage{libertine}
 \usepackage{langsci-gb4e}
 \examplesitalics
 \renewcommand{\exfont}{\itshape}
-\newcommand{\verntrans}[2]{\parbox[t]{.45\textwidth}{#1}\qquad\parbox[t]{.45\textwidth}{#2}\medskip\par}
+""" + VERNTRANS + r"""
 %s
 \begin{document}
 %s

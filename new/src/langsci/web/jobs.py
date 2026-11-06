@@ -193,7 +193,7 @@ class Jobs:
             "task": task,
             "params": params,
             "limits": {"cpu": config["CPU_SECONDS"], "fsize": config["MAX_FILE_BYTES"]},
-            "config": {key: config[key] for key in ("SKELETON_DIR", "MAX_REPO_BYTES", "MAX_TEXT_BYTES")},
+            "config": {key: config[key] for key in ("SKELETON_DIR", "MAX_REPO_BYTES", "MAX_TEXT_BYTES", "LATEX_COMMAND", "LATEX_TIMEOUT")},
         }
         (job.path / "request.json").write_text(json.dumps(request), encoding="utf-8")
         prefix = list(config["WORKER_PREFIX_NET" if network else "WORKER_PREFIX"])

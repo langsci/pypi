@@ -7,9 +7,11 @@
 <ul id="downloadlinks">
   <li><a href="{{ url_for('main.download_examples', job_id=job_id, name='examples.csv') }}">{{ title }}: examples.csv</a></li>
   <li><a href="{{ url_for('main.download_examples', job_id=job_id, name='examples.tex') }}">{{ title }}: examples.tex</a></li>
+  {% if data.pdf %}<li><a href="{{ url_for('main.download_examples', job_id=job_id, name='examples.pdf') }}">{{ title }}: examples.pdf</a></li>{% endif %}
   {% if overleaf %}<li><a href="{{ download_path }}">the LaTeX project as a zip</a></li>
   <li><a href="{{ overleaf }}" target="_blank" rel="noopener noreferrer"> Open in Overleaf </a></li>{% endif %}
 </ul>
+{% if data.pdf_log %}<details><summary>The PDF could not be compiled</summary><pre>{{ data.pdf_log }}</pre></details>{% endif %}
 {% if data.without_translation %}<p>{{ data.without_translation }} of {{ data.count }} have no translation.</p>{% endif %}
 
 <div class="output" id="output_table">
@@ -50,7 +52,7 @@
 <h1>Conversion result</h1>
 <p>No glossed sentences were found in {{ title }}.</p>
 <p>A glossed sentence needs a gloss tier of a known linguistic type (ELAN) or a FLEx text export with an interlinear text. In ELAN files, give the type of the tiers on the
-<a href="{{ url_for('main.conversion') }}">form</a> if "auto" does not find them.</p>
+<a href="{{ url_for('main.eaf2cldf') }}">form</a> if "auto" does not find them.</p>
 {% endif %}
-<p><a href="{{ url_for('main.conversion') }}">Convert another file</a></p>
+<p><a href="{{ url_for('main.eaf2cldf') }}">Convert another file</a></p>
 {% endblock %}

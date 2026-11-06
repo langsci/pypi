@@ -16,6 +16,7 @@ import json
 import os
 import resource
 import shutil
+import subprocess
 import sys
 import traceback
 from pathlib import Path
@@ -86,25 +87,61 @@ def normalizebib(job: Path, params: dict, config: dict) -> dict:
     return {"output": normalize(params["text"])}
 
 
-def _examples_zip(job: Path, config: dict, examples: list, params: dict) -> bool:
-    """If a skeleton is configured: the project for Overleaf (`project.zip`, the same as doc2tex makes) with the examples as its chapter.
-    The chapter is the LaTeX without the document around it (`standalone` does not apply)."""
+def _compile_pdf(tex: Path, job: Path, config: dict) -> tuple[bool, str]:
+    """Compile `tex` (a chapter in `chapters/` of the project) with the LaTeX of the server (`LATEX_COMMAND`, empty: none) into
+    `job/examples.pdf`. Two runs (cross references). Returns `(pdf made, the end of the log if it failed)`. The document is made of
+    escaped text and the package of the examples; shell escape is off. A server without LaTeX gives no PDF and no message."""
+    name = config.get("LATEX_COMMAND", "xelatex")
+    command = shutil.which(name) if name else None
+    if not command:
+        return False, ""
+    work = job / "work"
+    environment = {key: os.environ[key] for key in ("PATH", "LANG", "LC_ALL") if key in os.environ}
+    # the class and the commands are in the directory above; a font cache and the like go to the job, not to a home directory
+    environment.update(TEXINPUTS="../:", HOME=str(work), TEXMFVAR=str(work / "texmf-var"), TEXMFCACHE=str(work / "texmf-var"))
+    seconds = int(config.get("LATEX_TIMEOUT", 60))
+    for _ in range(2):
+        try:
+            run = subprocess.run(  # noqa: S603 (a fixed command and a file name made by this module)
+                [command, "-interaction=nonstopmode", "-halt-on-error", "-no-shell-escape", tex.name],
+                cwd=tex.parent, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=seconds,
+            )
+        except subprocess.TimeoutExpired:
+            return False, f"LaTeX did not finish within {seconds} seconds."
+        if run.returncode != 0:
+            return False, "\n".join(run.stdout.decode("utf-8", "replace").splitlines()[-40:])[-4000:]
+    pdf = tex.with_suffix(".pdf")
+    if not pdf.is_file():
+        return False, "LaTeX made no PDF file."
+    shutil.copyfile(pdf, job / "examples.pdf")
+    return True, ""
+
+
+def _examples_project(job: Path, config: dict, examples: list, params: dict) -> dict:
+    """If a skeleton is configured: the LaTeX project of the examples, for Overleaf (`project.zip`, made by the function that makes the
+    one of doc2tex) and for the PDF that the server compiles. The examples are a chapter in the form of the LangSci edited volumes: a
+    document of its own, `\\documentclass[output=paper]{langscibook}`, which `main.tex` takes with `\\includepaper` (`standalone` of
+    the form does not apply). Result: `zip`, `pdf` (bool), `pdf_log` (why there is no PDF, if LaTeX failed)."""
     skeleton = config.get("SKELETON_DIR")
     if not examples or not skeleton or not Path(skeleton).is_dir():
-        return False
-    from langsci.conversion.convertertools import write_project_zip
+        return {"zip": False, "pdf": False, "pdf_log": ""}
+    from langsci.conversion.convertertools import paper, write_project_zip
     from langsci.igt import to_tex
+    from langsci.igt.gb4e import VERNTRANS, escape_latex
 
-    chapter = to_tex(
+    body = to_tex(
         examples,
-        title=params.get("title", ""),
+        title="",
         output_type=params.get("output_type", "examples"),
         orthographic_line=params.get("orthographic_line", True),
         standalone=False,
     )
-    name = write_project_zip(chapter, skeleton, str(job), str(job / "work"))
+    chapter = paper(body, escape_latex(params.get("title") or "Examples"))
+    work = job / "work"
+    name = write_project_zip(chapter, skeleton, str(job), str(work), commands=VERNTRANS + "\n", paper_chapter=True)
     (job / f"{name}.zip").rename(job / "project.zip")
-    return True
+    pdf, log = _compile_pdf(work / "skeleton" / "chapters" / "filename.tex", job, config)
+    return {"zip": True, "pdf": pdf, "pdf_log": log}
 
 
 def eaf2cldf(job: Path, params: dict, config: dict) -> dict:
@@ -155,7 +192,7 @@ def eaf2cldf(job: Path, params: dict, config: dict) -> dict:
         "tiers": eaf.tier_overview(),
         "used": used,
         "without_translation": without_translation,
-        "zip": _examples_zip(job, config, examples, params),
+        **_examples_project(job, config, examples, params),
     }
 
 
@@ -179,7 +216,7 @@ def flex2cldf(job: Path, params: dict, config: dict) -> dict:
         orthographic_line=params.get("orthographic_line", True),
         standalone=params.get("standalone", False),
     )
-    return {"count": len(examples), "csv": to_csv(examples), "tex": tex, "zip": _examples_zip(job, config, examples, params)}
+    return {"count": len(examples), "csv": to_csv(examples), "tex": tex, **_examples_project(job, config, examples, params)}
 
 
 def _error_data(error) -> dict:
