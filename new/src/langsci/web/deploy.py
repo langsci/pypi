@@ -3,7 +3,7 @@
     python -m langsci.web.deploy [--prefix /opt/langsci-web] [--data-dir /var/lib/langsci-web] [--conf-dir /etc/langsci-web]
                                  [--apache-dir /etc/apache2] [--cron-dir /etc/cron.d] [--logrotate-dir /etc/logrotate.d]
                                  [--user langsciweb] [--mail ADDRESS] [--public-url https://tools.example.org] [--mount /doc2tex]
-                                 [--auth-file /etc/langsci-web/htpasswd]
+                                 [--auth-file /etc/apache2/langsci-web.htpasswd] [--otc-mount /otcapp] [--otc-site-url http://otc.example.org]
 
 Run it with the Python of the virtual environment that has `langsci` installed: the templates (`langsci/web/deploy/*.in`) are part of
 the package, so every version of the package brings the matching files. `new/deploy/install.sh` calls it; see new/docs/install.md.
@@ -43,6 +43,8 @@ class Settings:
     venv: str = ""  # the virtual environment that runs this code
     sandbox: bool = True  # run the workers in bubblewrap (see langsci.web.config.BWRAP_PREFIX)
     auth_file: str = ""  # an htpasswd file: HTTP basic authentication for the whole service; empty: open to everybody
+    otc_mount: str = ""  # a second mount point (e.g. /otcapp) for the pages of the Open Text Collections site (EXAMPLES_LAYOUT = "otc"); empty: none
+    otc_site_url: str = ""  # scheme and host of the Open Text Collections site, whose stylesheet those pages use; empty: the same host
 
     def check(self) -> None:
         for name in ("prefix", "data_dir", "conf_dir", "apache_dir", "cron_dir", "logrotate_dir", "venv"):
@@ -59,6 +61,10 @@ class Settings:
             raise DeployError(f"mount: {self.mount!r} must be one path segment such as /doc2tex")
         if self.auth_file and not _PATH.fullmatch(self.auth_file):
             raise DeployError(f"auth-file: {self.auth_file!r} is not an absolute path of plain characters")
+        if self.otc_mount and (not re.fullmatch(r"/[A-Za-z0-9_-]+", self.otc_mount) or self.otc_mount == self.mount):
+            raise DeployError(f"otc-mount: {self.otc_mount!r} must be one path segment such as /otcapp, other than the mount")
+        if not re.fullmatch(r"(https?://[A-Za-z0-9.-]+(:[0-9]+)?)?", self.otc_site_url):
+            raise DeployError(f"otc-site-url: {self.otc_site_url!r} must be scheme and host only, e.g. http://otc.example.org (or empty)")
         venv = self.venv or sys.prefix
         if self.sandbox and any(venv == hidden or venv.startswith(hidden + "/") for hidden in ("/tmp", "/var/tmp")):
             raise DeployError(
@@ -66,24 +72,52 @@ class Settings:
                 "Use another directory (--prefix), or --no-sandbox for a trial."
             )
 
+    def mounts(self) -> list[str]:
+        return [self.mount, *([self.otc_mount] if self.otc_mount else [])]
+
     def auth_block(self) -> str:
-        """The Apache lines for HTTP basic authentication of the whole service, or a comment saying that there is none.
+        """The Apache lines for HTTP basic authentication of the whole service (every mount), or a comment saying that there is none.
         The one exception is the zip of a doc2tex result: Overleaf fetches it from outside and cannot log in. Its address contains
         a random 128-bit job id, like every result address."""
         if not self.auth_file:
             return "# No login (no --auth-file): the service is open to everybody.\n"
-        return (
-            f"<Location {self.mount}>\n"
-            '    AuthType Basic\n'
-            '    AuthName "LangSci web services"\n'
-            "    AuthBasicProvider file\n"
-            f"    AuthUserFile {self.auth_file}\n"
-            "    Require valid-user\n"
-            "</Location>\n"
-            "# Overleaf fetches the zip of a result from outside and cannot log in\n"
-            f'<LocationMatch "^{self.mount}/download/[A-Za-z0-9_-]{{22}}\\.zip$">\n'
+        text = ""
+        for mount in self.mounts():
+            text += (
+                f"<Location {mount}>\n"
+                '    AuthType Basic\n'
+                '    AuthName "LangSci web services"\n'
+                "    AuthBasicProvider file\n"
+                f"    AuthUserFile {self.auth_file}\n"
+                "    Require valid-user\n"
+                "</Location>\n"
+            )
+        text += "# Overleaf fetches the zip of a result from outside and cannot log in\n"
+        alternatives = "|".join(mount.lstrip("/") for mount in self.mounts())
+        return text + (
+            f'<LocationMatch "^/({alternatives})/download/[A-Za-z0-9_-]{{22}}\\.zip$">\n'
             "    Require all granted\n"
             "</LocationMatch>\n"
+        )
+
+    def otc_block(self) -> str:
+        """The Apache lines of the second mount point: the same application with the layout of the Open Text Collections site, in the
+        daemon process group of the first and an application group of its own (its settings: `langsci_otc.cfg`)"""
+        if not self.otc_mount:
+            return "# No second mount point (no --otc-mount).\n"
+        return (
+            f"# The pages of the Open Text Collections site: the same application, the layout 'otc' ({self.conf_dir}/langsci_otc.cfg), in the same\n"
+            "# daemon process group and an application group of its own.\n"
+            f"Alias {self.otc_mount}/static/ {Path(__file__).parent / 'static'}/\n"
+            f"WSGIScriptAlias {self.otc_mount} {self.prefix}/langsci_otc.wsgi process-group=langsciweb application-group=otc\n"
+            f"<Directory {self.prefix}>\n"
+            "    <Files langsci_otc.wsgi>\n"
+            "        Require all granted\n"
+            "    </Files>\n"
+            "</Directory>\n"
+            f"<Location {self.otc_mount}>\n"
+            "    LimitRequestBody 27262976\n"
+            "</Location>\n"
         )
 
     def values(self) -> dict[str, str]:
@@ -93,7 +127,8 @@ class Settings:
             "CRON_DIR": self.cron_dir, "LOGROTATE_DIR": self.logrotate_dir, "USER": self.user, "MAILTO": self.mail,
             "PUBLIC_URL": self.public_url.rstrip("/"), "MOUNT": self.mount, "VENV": venv, "PYTHON": f"{venv}/bin/python3",
             "SANDBOX": "" if self.sandbox else "#",  # the sandbox lines of the settings are commented out without it
-            "STATIC_DIR": str(Path(__file__).parent / "static"), "AUTH": self.auth_block(),
+            "STATIC_DIR": str(Path(__file__).parent / "static"), "AUTH": self.auth_block(), "OTC": self.otc_block(),
+            "OTC_SITE_URL": self.otc_site_url.rstrip("/"), "OTC_MOUNT": self.otc_mount,
         }  # fmt: skip
 
 
@@ -110,13 +145,19 @@ def render(template: str, values: dict[str, str]) -> str:
 
 def targets(settings: Settings) -> list[tuple[str, Path, bool]]:
     """(template, target file, overwrite?) for every file"""
-    return [
+    files = [
         ("wsgi.in", Path(settings.prefix) / "langsci_web.wsgi", True),
         ("apache.conf.in", Path(settings.apache_dir) / "conf-available" / "langsci-web.conf", True),
         ("cron.in", Path(settings.cron_dir) / "langsci-web", True),
         ("logrotate.in", Path(settings.logrotate_dir) / "langsci-web", True),
         ("cfg.in", Path(settings.conf_dir) / "langsci_web.cfg", False),
     ]
+    if settings.otc_mount:
+        files += [
+            ("wsgi_otc.in", Path(settings.prefix) / "langsci_otc.wsgi", True),
+            ("cfg_otc.in", Path(settings.conf_dir) / "langsci_otc.cfg", False),
+        ]
+    return files
 
 
 def deploy(settings: Settings, dry_run: bool = False) -> list[str]:
@@ -126,7 +167,7 @@ def deploy(settings: Settings, dry_run: bool = False) -> list[str]:
     report = []
     for name, target, overwrite in targets(settings):
         text = render((TEMPLATES / name).read_text(encoding="utf-8"), values)
-        mode = 0o640 if name == "cfg.in" else 0o644
+        mode = 0o640 if name.startswith("cfg") else 0o644
         existing = target.read_text(encoding="utf-8") if target.is_file() else None
         if existing == text:
             report.append(f"unchanged  {target}")
@@ -147,7 +188,8 @@ def deploy(settings: Settings, dry_run: bool = False) -> list[str]:
 def main(argv=None) -> int:
     defaults = Settings()
     parser = argparse.ArgumentParser(description="Write the Apache, WSGI, settings, cron and logrotate files of the LangSci web services")
-    for field in ("prefix", "data_dir", "conf_dir", "apache_dir", "cron_dir", "logrotate_dir", "user", "mail", "public_url", "mount", "auth_file"):
+    for field in ("prefix", "data_dir", "conf_dir", "apache_dir", "cron_dir", "logrotate_dir", "user", "mail", "public_url", "mount", "auth_file",
+                  "otc_mount", "otc_site_url"):  # fmt: skip
         flag = "--" + field.replace("_", "-")
         parser.add_argument(flag, default=getattr(defaults, field), help="default: %(default)r")
     parser.add_argument("--venv", default="", help="the virtual environment (default: the one running this command)")

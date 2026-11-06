@@ -1014,6 +1014,44 @@ def test_deploy_command_line_takes_the_auth_file(tmp_path):
     assert "AuthUserFile /etc/apache2/x.htpasswd" in (tmp_path / "ap" / "conf-available" / "langsci-web.conf").read_text()
 
 
+def test_the_second_mount_runs_the_same_application_with_the_layout_of_the_otc_site(tmp_path):
+    settings, report = deployed(tmp_path, otc_mount="/otcapp", otc_site_url="http://otc.example.org")
+    assert len(report) == 7 and (tmp_path / "opt" / "langsci_otc.wsgi").is_file() and (tmp_path / "etc" / "langsci_otc.cfg").is_file()
+    conf = (tmp_path / "apache" / "conf-available" / "langsci-web.conf").read_text()
+    assert f"WSGIScriptAlias /otcapp {tmp_path}/opt/langsci_otc.wsgi process-group=langsciweb application-group=otc" in conf
+    assert "Alias /otcapp/static/ " in conf and "WSGIScriptAlias /doc2tex " in conf
+    for path in tmp_path.rglob("*"):
+        assert not path.is_file() or not re.findall(r"@[A-Z_]+@", path.read_text()), path
+    first, second = {}, {}
+    exec((tmp_path / "opt" / "langsci_web.wsgi").read_text(), first)
+    exec((tmp_path / "opt" / "langsci_otc.wsgi").read_text(), second)  # create_app(config_file=langsci_otc.cfg), which reads langsci_web.cfg first
+    one, other = first["application"], second["application"]
+    assert one.config["EXAMPLES_LAYOUT"] == "langsci" and other.config["EXAMPLES_LAYOUT"] == "otc"
+    assert other.config["OTC_SITE_URL"] == "http://otc.example.org" and one.config["OTC_SITE_URL"] == ""
+    assert other.config["DATA_DIR"] == one.config["DATA_DIR"] == str(tmp_path / "data")  # the settings of the first are the settings of the second
+    assert other.config["PUBLIC_BASE_URL"] == "https://tools.example.org" and other.config["WORKER_PREFIX"] == one.config["WORKER_PREFIX"]
+    assert other.test_client().get("/health").status_code == 200
+
+
+def test_the_login_covers_both_mounts_and_the_zip_stays_open_at_both(tmp_path):
+    deployed(tmp_path, auth_file="/etc/apache2/x.htpasswd", otc_mount="/otcapp")
+    conf = (tmp_path / "apache" / "conf-available" / "langsci-web.conf").read_text()
+    assert "<Location /doc2tex>\n    AuthType Basic" in conf and "<Location /otcapp>\n    AuthType Basic" in conf
+    rule = re.search(r'<LocationMatch "([^"]+)">\s*Require all granted', conf).group(1)
+    for mount in ("doc2tex", "otcapp"):
+        assert re.search(rule, f"/{mount}/download/" + "A" * 22 + ".zip")
+    assert not re.search(rule, "/other/download/" + "A" * 22 + ".zip") and not re.search(rule, "/otcapp/eaf2cldf")
+
+
+def test_the_second_mount_is_refused_when_it_cannot_be_one(tmp_path):
+    from langsci.web import deploy
+
+    for bad in ({"otc_mount": "/doc2tex"}, {"otc_mount": "otcapp"}, {"otc_mount": "/a/b"}, {"otc_mount": "/otcapp", "otc_site_url": "http://x/\nEvil"}):
+        with pytest.raises(deploy.DeployError):
+            deployed(tmp_path / "x", **bad)
+    assert not (tmp_path / "x").exists()
+
+
 def test_deploy_dry_run_writes_nothing(tmp_path):
     from langsci.web import deploy
 

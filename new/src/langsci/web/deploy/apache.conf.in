@@ -29,6 +29,8 @@ WSGIScriptAlias @MOUNT@ @PREFIX@/langsci_web.wsgi process-group=langsciweb appli
     LimitRequestBody 27262976
 </Location>
 
+@OTC@
+
 # Login: HTTP basic authentication when the installer was given --auth-user and a password (install.sh writes the htpasswd file).
 @AUTH@
 # Recommended in the global configuration: ServerTokens Prod, ServerSignature Off, TLS only (Overleaf needs https; basic authentication

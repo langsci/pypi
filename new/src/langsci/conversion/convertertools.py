@@ -166,7 +166,7 @@ PAPER_PREAMBLE = r"""\documentclass[output=paper]{langscibook}
   \input{../localpackages}
   \input{../localcommands} 
   \input{../localhyphenation} 
-  \togglepaper[1]%%chapternumber
+  \ifdefined\togglepaper\togglepaper[1]\fi%%chapternumber (the class of 2024/12 has no \togglepaper: the paper is compiled without it)
 }{}
 
 \begin{document}
@@ -218,6 +218,8 @@ def write_project_zip(chapter, skeletondir, outdir, workdir, original="", comman
         with codecs.open(skeletonfile("main.tex"), "r", encoding="utf-8") as main:
             maintext = main.read()
         with codecs.open(skeletonfile("main.tex"), "w", encoding="utf-8") as main:
+            # \includepaper exists only in an edited volume: the option `collection` of the class (as in the edited volumes skeleton)
+            maintext = maintext.replace("\\documentclass[output=book]", "\\documentclass[output=book,collection]", 1)
             main.write(maintext.replace("\\include{chapters/filename}", "\\includepaper{chapters/filename}"))
     zipfn = str(uuid.uuid4())
     archive = shutil.make_archive(os.path.join(workdir, zipfn), "zip", localskeletond)

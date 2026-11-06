@@ -18,6 +18,12 @@ from langsci.web.views import bp
 CONTENT_SECURITY_POLICY = (
     "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 )
+# The pages in the layout of the Open Text Collections site (EXAMPLES_LAYOUT "otc") take the stylesheet, the images and the fonts of that site
+# (OTC_SITE_URL; empty: the same host) and have a style block and style attributes of their own. Still no script, no framing, forms only to ourselves.
+OTC_CONTENT_SECURITY_POLICY = (
+    "default-src 'none'; style-src 'self' 'unsafe-inline'{site}; img-src 'self'{site}; font-src 'self'{site}; "
+    "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+)
 
 
 def create_app(config: dict | None = None, config_file: str | None = None) -> Flask:
@@ -46,7 +52,11 @@ def create_app(config: dict | None = None, config_file: str | None = None) -> Fl
 
     @app.after_request
     def security_headers(response):
-        response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
+        if g.get("otc_layout"):
+            site = app.config["OTC_SITE_URL"]
+            response.headers["Content-Security-Policy"] = OTC_CONTENT_SECURITY_POLICY.format(site=f" {site}" if site else "")
+        else:
+            response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Frame-Options"] = "DENY"

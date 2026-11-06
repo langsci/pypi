@@ -31,6 +31,9 @@ AUTH_USER=""
 AUTH_PASSWORD=${LANGSCI_AUTH_PASSWORD:-}   # better than --auth-password: a command line is visible to every user of the machine
 AUTH_FILE=""    # remembered: the htpasswd file in use (empty: no login)
 NO_AUTH=0
+OTC_MOUNT=""      # remembered: the second mount point for the Open Text Collections pages (empty: none)
+OTC_SITE_URL=""   # remembered: scheme and host of the Open Text Collections site
+NO_OTC=0
 
 usage() {
     sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
@@ -54,6 +57,9 @@ Options (defaults in brackets):
   --auth-user NAME     HTTP basic authentication for the whole service, with this user [no login]; the password is in the environment variable
   --auth-password PW   LANGSCI_AUTH_PASSWORD or given here; kept only as a hash in APACHE_DIR/langsci-web.htpasswd, and the login stays on updates
   --no-auth            remove the login again
+  --otc-mount PATH     a second mount point with the pages of the Open Text Collections site (layout "otc"), e.g. /otcapp [none]; kept on updates
+  --otc-site-url URL   scheme and host of that site: its stylesheet and menu links, e.g. http://otc.example.org [the same host]
+  --no-otc             remove the second mount point again
 EOF
 }
 
@@ -89,10 +95,14 @@ while [ $# -gt 0 ]; do
         --auth-user) AUTH_USER=${2:?}; shift 2 ;;
         --auth-password) AUTH_PASSWORD=${2:?}; shift 2 ;;
         --no-auth) NO_AUTH=1; shift ;;
+        --otc-mount) OTC_MOUNT=${2:?}; shift 2 ;;
+        --otc-site-url) OTC_SITE_URL=${2?}; shift 2 ;;
+        --no-otc) NO_OTC=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) usage >&2; die "unknown option: $1" ;;
     esac
 done
+if [ "$NO_OTC" = 1 ]; then OTC_MOUNT=""; OTC_SITE_URL=""; fi
 if [ "$NO_AUTH" = 1 ]; then
     [ -z "$AUTH_USER" ] || die "--no-auth and --auth-user together"
     rm -f "$AUTH_FILE"; AUTH_FILE=""
@@ -182,10 +192,11 @@ if [ -n "$AUTH_USER" ]; then
 fi
 "$PREFIX/venv/bin/python3" -m langsci.web.deploy --prefix "$PREFIX" --data-dir "$DATA_DIR" --conf-dir "$CONF_DIR" --apache-dir "$APACHE_DIR" \
     --cron-dir "$CRON_DIR" --logrotate-dir "$LOGROTATE_DIR" --user "$SERVICE_USER" --mail "$MAIL" --public-url "$PUBLIC_URL" --mount "$MOUNT" $NO_SANDBOX \
-    ${AUTH_FILE:+--auth-file "$AUTH_FILE"}
+    ${AUTH_FILE:+--auth-file "$AUTH_FILE"} ${OTC_MOUNT:+--otc-mount "$OTC_MOUNT" --otc-site-url "$OTC_SITE_URL"}
 
 if [ "$SKIP_SYSTEM" = 0 ]; then
     chgrp "$SERVICE_USER" "$CONF_DIR/langsci_web.cfg"
+    if [ -n "$OTC_MOUNT" ]; then chgrp "$SERVICE_USER" "$CONF_DIR/langsci_otc.cfg"; fi
     chown -R "$SERVICE_USER:$SERVICE_USER" "$DATA_DIR"
     step "Apache"
     # mod_wsgi runs the application with the Python it was built for; the virtual environment must be made with the same one
@@ -204,7 +215,7 @@ fi
 # itself is copied to PREFIX/install.sh, so that an update needs no checkout: PREFIX/install.sh --from-pypi
 {
     echo "# options of the last run of install.sh; edit or delete freely"
-    for name in PREFIX DATA_DIR CONF_DIR APACHE_DIR CRON_DIR LOGROTATE_DIR SERVICE_USER MAIL PUBLIC_URL MOUNT PYTHON NO_SANDBOX AUTH_FILE; do
+    for name in PREFIX DATA_DIR CONF_DIR APACHE_DIR CRON_DIR LOGROTATE_DIR SERVICE_USER MAIL PUBLIC_URL MOUNT PYTHON NO_SANDBOX AUTH_FILE OTC_MOUNT OTC_SITE_URL; do
         printf '%s=%q\n' "$name" "${!name}"
     done
 } > "$CONF_DIR/install.env"
@@ -223,6 +234,6 @@ cat <<EOF
 Done. Still to do by hand (new/docs/install.md):
   - TLS for the site (Overleaf fetches the zip over https; basic authentication sends the password in clear text without it) and ${PUBLIC_URL:-PUBLIC_BASE_URL in $CONF_DIR/langsci_web.cfg}
   - optional: the Overleaf token in $CONF_DIR/overleaf.token (mode 0400, owner $SERVICE_USER) and OVERLEAF_TOKEN_FILE in the settings
-  - open $MOUNT/ in a browser${AUTH_FILE:+ (it asks for a login: the users are in $AUTH_FILE)} and try an odt file
+  - open $MOUNT/ in a browser${AUTH_FILE:+ (it asks for a login: the users are in $AUTH_FILE)} and try an odt file${OTC_MOUNT:+; the Open Text Collections pages are at $OTC_MOUNT/ (settings: $CONF_DIR/langsci_otc.cfg)}
 Update later:  $PREFIX/install.sh --from-pypi
 EOF

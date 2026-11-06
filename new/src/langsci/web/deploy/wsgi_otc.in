@@ -1,0 +1,5 @@
+# WSGI entry point of the Open Text Collections pages (the second mount point), written by `python -m langsci.web.deploy --otc-mount`;
+# overwritten by updates. The virtual environment is selected in the Apache configuration (python-home=...), not here.
+from langsci.web import create_app
+
+application = create_app(config_file="@CONF_DIR@/langsci_otc.cfg")

@@ -249,6 +249,7 @@ def result(job_id):
     if meta["kind"] in ("eaf2cldf", "flex2cldf"):
         download_path, overleaf = _overleaf(job, data)
         if meta.get("layout") == "otc":
+            g.otc_layout = True  # the page needs the stylesheet and the images of the OTC site: a wider Content-Security-Policy (app.py)
             return render_template(
                 "otc_result.html", title=meta["title"], data=data, job_id=job.id, rows=_example_rows(data["csv"]), overleaf=overleaf, download_path=download_path
             )
@@ -412,6 +413,7 @@ def _otc_params(form, task: str) -> dict:
 
 def _otc_examples():
     if request.method == "GET":
+        g.otc_layout = True  # see the result page
         return render_template("otc_convert.html", action=url_for(request.endpoint))
     storage = request.files.get("input_file")
     if storage is None or not storage.filename:

@@ -74,6 +74,24 @@ def test_the_site_url_is_put_before_the_addresses_of_the_site(tmp_path):
     assert 'src="http://otc.example.org/imgs/github.png"' in html
 
 
+def test_the_otc_pages_may_load_the_style_and_the_images_of_the_site_but_no_script_and_the_other_pages_stay_strict(tmp_path):
+    """The page has a stylesheet and images of the site, a style block and style attributes: the policy of the other pages ('self' only)
+    would make a browser ignore them"""
+    client = make_client(tmp_path, EXAMPLES_LAYOUT="otc", OTC_SITE_URL="http://otc.example.org")
+    form = client.get("/eaf2cldf").headers["Content-Security-Policy"]
+    result = convert(client, eaf_text()).headers["Content-Security-Policy"]
+    for policy in (form, result):
+        assert "style-src 'self' 'unsafe-inline' http://otc.example.org;" in policy and "img-src 'self' http://otc.example.org;" in policy
+        assert "font-src 'self' http://otc.example.org;" in policy and "script-src" not in policy and "default-src 'none'" in policy
+        assert "frame-ancestors 'none'" in policy and "form-action 'self'" in policy
+    for other in (client.get("/health"), client.get("/txt2bib"), client.get("/nothing-here")):  # the layout of the site only where it is used
+        assert "unsafe-inline" not in other.headers["Content-Security-Policy"] and "otc.example.org" not in other.headers["Content-Security-Policy"]
+    default = make_client(tmp_path / "d", OTC_SITE_URL="http://otc.example.org")
+    assert "unsafe-inline" not in default.get("/eaf2cldf").headers["Content-Security-Policy"]
+    same_host = make_client(tmp_path / "s", EXAMPLES_LAYOUT="otc").get("/eaf2cldf").headers["Content-Security-Policy"]
+    assert "style-src 'self' 'unsafe-inline';" in same_host and "http" not in same_host
+
+
 def test_the_result_is_a_table_whose_cells_keep_their_tabs_and_show_them(client):
     html = page(convert(client, eaf_text()))
     assert "<h1>Conversion result</h1>" in html and "tabular format" in html
@@ -145,6 +163,8 @@ def test_overleaf_opens_a_project_whose_chapter_is_a_paper_of_the_edited_volumes
         assert r"\gll" in chapter and r"\IfFileExists{../localcommands.tex}" in chapter and r"\printbibliography" not in chapter
         main = archive.read("main.tex").decode("utf-8")
         assert r"\includepaper{chapters/filename}" in main and r"\include{chapters/filename}" not in main
+        assert r"\documentclass[output=book,collection]{langscibook}" in main  # \includepaper is defined only with the option collection
+        assert r"\ifdefined\togglepaper\togglepaper[1]" in chapter  # the class of 2024/12 has no \togglepaper: it must not be called unguarded
 
 
 def test_the_chapter_has_the_title_of_the_form_escaped_and_ignores_standalone(default_client):
