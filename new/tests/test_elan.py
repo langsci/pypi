@@ -106,6 +106,36 @@ def test_without_language_detection_the_linguistic_type_alone_decides(write, mon
     assert read_examples(write(eaf(*standard_tiers())), major_languages=None) == [FIRST, SECOND]
 
 
+def test_a_gap_in_the_annotation_is_not_a_word_but_an_empty_word_with_a_gloss_is(write):
+    # eldpy issue 22: "mi EMPTY casa" / "my EMPTY house" must give (mi, my) (casa, house), not an empty pair in between
+    def sentence(gap_gloss):
+        return [
+            tier("tx", "tx", [aligned("a1", "ts1", "ts2", "mi casa")]),
+            tier("words", "wd", [ref("w1", "a1", "mi"), ref("w2", "a1", ""), ref("w3", "a1", "casa")], parent="tx"),
+            tier("gl", "gloss", [ref("g1", "w1", "my"), ref("g2", "w2", gap_gloss), ref("g3", "w3", "house")], parent="words"),
+        ]
+
+    gap = read_examples(write(eaf(*sentence("")), name="gap.eaf"), major_languages=None)[0]
+    assert (gap.analyzed_word, gap.gloss) == ("mi\tcasa", "my\thouse")
+    kept = read_examples(write(eaf(*sentence("PL")), name="kept.eaf"), major_languages=None)[0]
+    assert (kept.analyzed_word, kept.gloss) == ("mi\t\tcasa", "my\tPL\thouse")  # a gloss without a word is information
+
+
+def test_with_several_translation_tiers_the_one_with_most_text_is_used(write):
+    longer = tier(
+        "ft2",
+        "free translation",
+        [ref("b1", "a1", "The children go down to the river every single morning before school"),
+         ref("b2", "a10", "I ate the big fish yesterday evening at the lake with my family")],
+        parent="tx",
+    )
+    reader = ElanFile(write(eaf(*standard_tiers(), longer)))
+    reader.populate(major_languages=None)
+    rows = reader.examples()
+    assert reader.tiers_used["translation"] == ["ft2"]
+    assert rows[0].translation.startswith("The children go down to the river")
+
+
 def test_the_tiers_the_rows_come_from_are_reported(write):
     path = write(eaf(*standard_tiers()))
     reader = ElanFile(path)

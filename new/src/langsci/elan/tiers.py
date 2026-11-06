@@ -202,8 +202,8 @@ def example(
     vernaculars: list[str] = []
     glosses: list[str] = []
     for word, gloss in pairs:
-        if word is None and gloss is None:
-            continue
+        if not (word or "").strip() and not (gloss or "").strip():
+            continue  # an empty word with an empty gloss is a gap in the annotation, not a word (eldpy issue 22)
         vernaculars.append("" if word is None else word)
         glosses.append("" if gloss is None else gloss)
     primary = _primary_text(transcriptions, sentence_id, children)

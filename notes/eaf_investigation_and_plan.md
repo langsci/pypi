@@ -150,3 +150,19 @@ languages of the translations (or `any`: no detection), the types of the four ki
 7. Documentation: the user guide section "What to expect from real files" is linked from the form; examples of tier names that are recognised.
 
 **Not for the web service:** the survey of a corpus (`eafsurvey`), archive harvesting (deprioritised), the CLDF dataset writer of `cldflex` (LIFT, lexicon links).
+
+## 9. The open issues of eldpy (https://github.com/ZAS-QUEST/eldpy/issues, read 2026-11-06; 16 open of 22, all but two by the maintainer)
+
+Those that concern the ELAN part, and what became of them in `langsci.elan` (the others concern archives, caches, RDF and OLAC: not in `langsci`):
+
+| # | Issue | In `langsci.elan` |
+|---|---|---|
+| 1 | counts returned for glosses are far too high; recheck data model, parsing, tallying | the statistics were not ported (corpus analysis dropped); the data model is checked by the golden comparison (identical rows on 155 files) and by `survey` (rows, aligned share, counts per category) |
+| 8 | better handling of the Annotation class: IDs and references to parents, identification of time spans | the class is a `NamedTuple` (`id_`, `parent_id`, `previous_id`, `text`); references are followed iteratively, loops and missing parents are defined (left out), time spans are not used |
+| 9 | streamline XML acquisition: when to parse, what to cache | one parse per file (`ElanFile`), without entities and network; nothing is cached |
+| 10 | proper exception handling: custom errors caught by the callers | `ElanError` (`FlexError`) for every unreadable file, nothing else escapes (3,000 + 18,000 mutated files, `tests/test_robustness.py`) |
+| 17 | turn into a proper python package | `langsci.elan` is a subpackage of `langsci` (extra `elan`); a separate distribution of the rest is the maintainer's decision |
+| 20 | provide eaf files for testing: positive files give output, negative files give meaningful errors with hints | synthetic files in `tests/test_elan.py` for: no transcription / translation / gloss tier (rows with `PRIMARY TEXT NOT RETRIEVED`, `TRANSLATION NOT RETRIEVED`, or none), glosses and words that do not match (`WORD_ALIGNED`), corrupt XML, several translation tiers (most text wins), several gloss tiers (most varied wins, or by name), flat hierarchies, blank cells. **Open:** the hint "how to remedy" is the tier overview of the web page and `tiers_used`; a check of the glosses against the Leipzig Glossing Rules list (`langsci.resources.lgrlist`) is not done (`lgr_conformance` is about hyphens only) |
+| 21 | differentiate CLDF `Primary_Text` and `Analyzed_Word` (cldf/cldf issue 153) | they are separate columns: `Primary_Text` is the sentence as transcribed, `Analyzed_Word` the words as analysed (tab separated, morphemes with `-` and `=`) |
+| 22 | prune empty `[[], []]` word-gloss pairs | **done**: an empty word with an empty gloss is a gap and is left out (280 pairs in 23 files of the 6.6k); an empty word with a gloss, or a word with an empty gloss, is kept (24,331 and 9,410 pairs): they are information |
+| 18 | support for the Pangloss format | not started (a different XML; the Pangloss collection is converted to ELAN by B. Galliot's XSLT converter, which would give `.eaf` files for `langsci.elan`) [INFERENCE from the issue text] |
