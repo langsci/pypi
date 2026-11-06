@@ -6,7 +6,9 @@
 #   sudo ./install.sh --from-pypi --version 0.2.0   a fixed release
 #
 # Running it again is an update: the virtual environment, the Apache configuration, the cron and logrotate files are brought up to date;
-# your settings file (CONF_DIR/langsci_web.cfg), the data directory and the Overleaf token are never touched.
+# your settings file (CONF_DIR/langsci_web.cfg), the data directory, the Overleaf token and the login (--auth-user) are never touched.
+# What it installs besides the web service: Apache with mod_wsgi, Java and writer2latex (w2l), TeX Live with xelatex and biber, soffice, and
+# fonts-croscore and fonts-dejavu-mono (the fonts the LangSci class needs); see docs/install.md.
 set -euo pipefail
 
 PREFIX=/opt/langsci-web
@@ -25,9 +27,13 @@ SOURCE_PATH=""
 VERSION=""
 SKIP_SYSTEM=0
 NO_SANDBOX=""
+AUTH_USER=""
+AUTH_PASSWORD=${LANGSCI_AUTH_PASSWORD:-}   # better than --auth-password: a command line is visible to every user of the machine
+AUTH_FILE=""    # remembered: the htpasswd file in use (empty: no login)
+NO_AUTH=0
 
 usage() {
-    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
     cat <<'EOF'
 
 Options (defaults in brackets):
@@ -45,6 +51,9 @@ Options (defaults in brackets):
   --apache-dir, --cron-dir, --logrotate-dir   [/etc/apache2, /etc/cron.d, /etc/logrotate.d]
   --skip-system        no apt, user, ownership, a2enmod or reload (to try everything as a normal user in directories you choose)
   --no-sandbox         do not run the workers in the bubblewrap sandbox (the default is to use it; it needs --prefix outside /tmp)
+  --auth-user NAME     HTTP basic authentication for the whole service, with this user [no login]; the password is in the environment variable
+  --auth-password PW   LANGSCI_AUTH_PASSWORD or given here; kept only as a hash in APACHE_DIR/langsci-web.htpasswd, and the login stays on updates
+  --no-auth            remove the login again
 EOF
 }
 
@@ -77,10 +86,21 @@ while [ $# -gt 0 ]; do
         --logrotate-dir) LOGROTATE_DIR=${2:?}; shift 2 ;;
         --skip-system) SKIP_SYSTEM=1; shift ;;
         --no-sandbox) NO_SANDBOX=--no-sandbox; shift ;;
+        --auth-user) AUTH_USER=${2:?}; shift 2 ;;
+        --auth-password) AUTH_PASSWORD=${2:?}; shift 2 ;;
+        --no-auth) NO_AUTH=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) usage >&2; die "unknown option: $1" ;;
     esac
 done
+if [ "$NO_AUTH" = 1 ]; then
+    [ -z "$AUTH_USER" ] || die "--no-auth and --auth-user together"
+    rm -f "$AUTH_FILE"; AUTH_FILE=""
+elif [ -n "$AUTH_USER" ]; then
+    [ -n "$AUTH_PASSWORD" ] || die "--auth-user needs a password: --auth-password or the environment variable LANGSCI_AUTH_PASSWORD"
+    [[ "$AUTH_USER" =~ ^[A-Za-z0-9._-]+$ ]] || die "the user name may only contain letters, digits, . _ -"
+    AUTH_FILE="$APACHE_DIR/langsci-web.htpasswd"
+fi
 
 # --- which langsci -----------------------------------------------------------------------------------------------------------
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -112,7 +132,14 @@ fi
 # --- system packages, user, directories --------------------------------------------------------------------------------------
 if [ "$SKIP_SYSTEM" = 0 ]; then
     step "system packages"
-    apt-get install -y apache2 libapache2-mod-wsgi-py3 python3-venv git bubblewrap default-jre-headless writer2latex
+    apt-get install -y apache2 apache2-utils libapache2-mod-wsgi-py3 python3-venv git bubblewrap default-jre-headless writer2latex
+    # LaTeX: xelatex for the LangSci skeleton (langscibook.cls and what it loads), biber/bibtex/makeindex, soffice for docx and doc;
+    # without the recommended packages (TeX Live would bring documentation and a desktop). The class sets Libertinus Serif (TeX Live,
+    # texlive-fonts-extra), Arimo (fonts-croscore) and DejaVu Sans Mono (fonts-dejavu-mono); no other font: the language fonts
+    # (japanesefont, koreanfont, ...) are never set, and Libertine is not used.
+    apt-get install -y --no-install-recommends texlive-xetex texlive-latex-extra texlive-fonts-recommended texlive-fonts-extra texlive-science \
+        texlive-pstricks texlive-publishers texlive-bibtex-extra texlive-lang-european texlive-plain-generic biber latexmk make ghostscript \
+        libreoffice-writer-nogui fonts-croscore fonts-dejavu-mono
     step "user and directories"
     id -u "$SERVICE_USER" >/dev/null 2>&1 || useradd --system --home-dir "$DATA_DIR" --shell /usr/sbin/nologin "$SERVICE_USER"
     install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 0700 "$DATA_DIR"
@@ -146,8 +173,16 @@ echo "installed: langsci $($PIP show langsci | sed -n 's/^Version: //p') in $("$
 
 # --- configuration files -----------------------------------------------------------------------------------------------------
 step "configuration files"
+if [ -n "$AUTH_USER" ]; then
+    command -v htpasswd >/dev/null || die "htpasswd is missing (apt install apache2-utils)"
+    ( umask 027; htpasswd -B -b -c "$AUTH_FILE" "$AUTH_USER" "$AUTH_PASSWORD" >/dev/null )
+    if [ "$SKIP_SYSTEM" = 0 ]; then chown root:www-data "$AUTH_FILE"; fi
+    chmod 0640 "$AUTH_FILE"
+    echo "login: user $AUTH_USER, hash in $AUTH_FILE"
+fi
 "$PREFIX/venv/bin/python3" -m langsci.web.deploy --prefix "$PREFIX" --data-dir "$DATA_DIR" --conf-dir "$CONF_DIR" --apache-dir "$APACHE_DIR" \
-    --cron-dir "$CRON_DIR" --logrotate-dir "$LOGROTATE_DIR" --user "$SERVICE_USER" --mail "$MAIL" --public-url "$PUBLIC_URL" --mount "$MOUNT" $NO_SANDBOX
+    --cron-dir "$CRON_DIR" --logrotate-dir "$LOGROTATE_DIR" --user "$SERVICE_USER" --mail "$MAIL" --public-url "$PUBLIC_URL" --mount "$MOUNT" $NO_SANDBOX \
+    ${AUTH_FILE:+--auth-file "$AUTH_FILE"}
 
 if [ "$SKIP_SYSTEM" = 0 ]; then
     chgrp "$SERVICE_USER" "$CONF_DIR/langsci_web.cfg"
@@ -169,7 +204,7 @@ fi
 # itself is copied to PREFIX/install.sh, so that an update needs no checkout: PREFIX/install.sh --from-pypi
 {
     echo "# options of the last run of install.sh; edit or delete freely"
-    for name in PREFIX DATA_DIR CONF_DIR APACHE_DIR CRON_DIR LOGROTATE_DIR SERVICE_USER MAIL PUBLIC_URL MOUNT PYTHON NO_SANDBOX; do
+    for name in PREFIX DATA_DIR CONF_DIR APACHE_DIR CRON_DIR LOGROTATE_DIR SERVICE_USER MAIL PUBLIC_URL MOUNT PYTHON NO_SANDBOX AUTH_FILE; do
         printf '%s=%q\n' "$name" "${!name}"
     done
 } > "$CONF_DIR/install.env"
@@ -186,8 +221,8 @@ fi
 cat <<EOF
 
 Done. Still to do by hand (new/docs/install.md):
-  - TLS for the site (Overleaf fetches the zip over https) and ${PUBLIC_URL:-PUBLIC_BASE_URL in $CONF_DIR/langsci_web.cfg}
+  - TLS for the site (Overleaf fetches the zip over https; basic authentication sends the password in clear text without it) and ${PUBLIC_URL:-PUBLIC_BASE_URL in $CONF_DIR/langsci_web.cfg}
   - optional: the Overleaf token in $CONF_DIR/overleaf.token (mode 0400, owner $SERVICE_USER) and OVERLEAF_TOKEN_FILE in the settings
-  - open $MOUNT/ in a browser and try an odt file
+  - open $MOUNT/ in a browser${AUTH_FILE:+ (it asks for a login: the users are in $AUTH_FILE)} and try an odt file
 Update later:  $PREFIX/install.sh --from-pypi
 EOF

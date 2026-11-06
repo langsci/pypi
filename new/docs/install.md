@@ -41,15 +41,15 @@ On any other system, install a Python 3.11+ next to the system one and pass it w
 
    | Step | What |
    |---|---|
-   | system packages | `apache2 libapache2-mod-wsgi-py3 python3-venv git bubblewrap default-jre-headless writer2latex` (`writer2latex` provides `w2l`, the document converter) |
-   | LaTeX (for the PDF of `/eaf2cldf` and `/flex2cldf`) | a working installation with `xelatex` and the packages of `langscibook.cls` (no biber: the PDF has no bibliography), for example Debian `texlive-xetex texlive-latex-extra texlive-fonts-recommended`. The list is a guess: no LaTeX was available for development, so the chapter was never compiled with `langscibook`. Without `xelatex` on the `PATH` (or `LATEX_COMMAND = ""`) there is simply no PDF |
+   | system packages | `apache2 apache2-utils libapache2-mod-wsgi-py3 python3-venv git bubblewrap default-jre-headless writer2latex` (`writer2latex` provides `w2l`, the document converter) |
+   | LaTeX (for the PDF of `/eaf2cldf` and `/flex2cldf`, and to compile the zip of a conversion) | without recommended packages: `texlive-xetex texlive-latex-extra texlive-fonts-recommended texlive-fonts-extra texlive-science texlive-pstricks texlive-publishers texlive-bibtex-extra texlive-lang-european texlive-plain-generic biber latexmk make ghostscript libreoffice-writer-nogui fonts-croscore fonts-dejavu-mono` (`soffice` for docx/doc). Fonts: `langscibook.cls` sets Libertinus Serif (in TeX Live), Arimo (`fonts-croscore`) and DejaVu Sans Mono (`fonts-dejavu-mono`) and nothing else; the language font options (`japanesefont`, `koreanfont`, ...) are never set, Libertine is not used, and the Langscitinus variant of Libertinus (`github.com/langsci/langscitinus`) is not installed (vanilla fonts). TeX Live of Debian 13 is 2024/2025: the packages `langsci-gb4e`, `langsci-lgr`, ... are part of it, the skeleton brings its own newer `langscibook.cls`, `langsci-optional.sty` and `langsci-affiliations.sty`. A real odt converted by the application, its zip compiled with `xelatex`, `biber`, `xelatex` gave 50 pages (2026-11-06). Without `xelatex` on the `PATH` (or `LATEX_COMMAND = ""`) there is simply no PDF |
    | user and directories | system user `langsciweb`; `/var/lib/langsci-web` (mode 0700, jobs, repository checkouts, event log); `/opt/langsci-web` (program); `/etc/langsci-web` (settings) |
    | virtual environment | `/opt/langsci-web/venv`, then `langsci[webapp]` from the source tree (a clean copy: your checkout gets no `build/` directory) |
    | files | `/opt/langsci-web/langsci_web.wsgi`, `/etc/apache2/conf-available/langsci-web.conf`, `/etc/cron.d/langsci-web`, `/etc/logrotate.d/langsci-web`, **once** `/etc/langsci-web/langsci_web.cfg` |
    | Apache | `a2enmod wsgi headers`, `a2enconf langsci-web`, `apachectl configtest`, reload |
    | check | starts the application as `langsciweb` and calls `/health`: proves the settings are readable and the data directory writable |
 
-4. By hand: TLS; open `https://<host>/doc2tex/` and convert an odt file; optionally the Overleaf token (below). Reports go to `info@langsci-press.org`
+4. By hand: TLS; open `https://<host>/doc2tex/` (with a login, if you gave `--auth-user`) and convert an odt file; optionally the Overleaf token (below). Reports go to `info@langsci-press.org`
    (`--mail` to change; `logging.md`).
 
 The service lives at `/doc2tex` (the old address, so old links keep working); `--mount` changes it.
@@ -57,7 +57,19 @@ The service lives at `/doc2tex` (the old address, so old links keep working); `-
 ### Overleaf checks (optional)
 
 Put the git token of the press's Overleaf account into `/etc/langsci-web/overleaf.token` (`chown langsciweb`, `chmod 0400`) and set `OVERLEAF_TOKEN_FILE = "/etc/langsci-web/overleaf.token"` in
-`/etc/langsci-web/langsci_web.cfg`. Without it the Overleaf check is simply not offered.
+`/etc/langsci-web/langsci_web.cfg`. Without it the Overleaf check is simply not offered. The token is only used to **fetch** (`clone`, `fetch`: the application has no code that pushes), and it is handed to git
+through `GIT_ASKPASS`; the sandbox gets the directory of that helper (`/var/lib/langsci-web/bin`, read-only) because it hides the rest of the data directory. Tried on 2026-11-06 with a real project
+(first check 3.9 s, repeated check 3.7 s). The installer never touches the token or the setting; the token itself is not part of the repository or of any file in it.
+
+### Login (optional)
+
+```sh
+sudo LANGSCI_AUTH_PASSWORD='the password' new/deploy/install.sh --auth-user langsci
+```
+
+writes the bcrypt hash into `/etc/apache2/langsci-web.htpasswd` (`root:www-data`, mode 0640) and puts HTTP basic authentication around the whole service (`<Location /doc2tex>`); the file name is remembered in `install.env`, so
+updates keep the login. `--no-auth` removes it. **Use TLS**: basic authentication sends the password in clear text. The only open address is that of the zip of a doc2tex result
+(`/download/<22 random characters>.zip`): Overleaf fetches it from outside and cannot log in. `--auth-password` exists too, but a command line is visible to every user of the machine.
 
 ### Your settings
 
@@ -121,9 +133,15 @@ private Apache with the real `mod_wsgi`, an odt was converted and its zip downlo
 | settings, remembered install options | `/etc/langsci-web/` (`langsci_web.cfg`, `install.env`, `overleaf.token`) |
 | jobs (24 h), repository checkouts (six months), event log | `/var/lib/langsci-web/` (`jobs/`, `repos/`, `logs/events.jsonl`) |
 | Apache configuration | `/etc/apache2/conf-available/langsci-web.conf` (written by the installer; do not edit, it is overwritten) |
+| login | `/etc/apache2/langsci-web.htpasswd` (bcrypt, `root:www-data` 0640; only with `--auth-user`) |
+| the helper for the Overleaf token | `/var/lib/langsci-web/bin/askpass.sh` (contains no secret; made by the application) |
 | nothing | `/var/www`: the application writes nothing below the document root |
+
+**Disk space** (Debian 13 with everything the script installs: about 7 GB; TeX Live alone is 2.5 GB). The data directory is bounded: repository caches `REPO_CACHE_MAX_BYTES` (20 GB; a cache is about twice the size of the
+tex, bib, png and jpg files it holds), plus at most `MAX_JOBS` copies of a repository (`MAX_REPO_BYTES`, 2 GB each) while they are checked, plus jobs for a day. Plan for 40 GB; the test server has 80 GB. `apt-get clean` frees
+about 1.3 GB of downloaded packages.
 
 ## Removing it
 
-`a2disconf langsci-web && systemctl reload apache2; rm -r /opt/langsci-web /etc/langsci-web /etc/cron.d/langsci-web /etc/logrotate.d/langsci-web /etc/apache2/conf-available/langsci-web.conf`;
-the data directory `/var/lib/langsci-web` and the user `langsciweb` stay until you delete them.
+`a2disconf langsci-web && systemctl reload apache2; rm -r /opt/langsci-web /etc/langsci-web /etc/cron.d/langsci-web /etc/logrotate.d/langsci-web /etc/apache2/conf-available/langsci-web.conf /etc/apache2/langsci-web.htpasswd`;
+the data directory `/var/lib/langsci-web` and the user `langsciweb` stay until you delete them (TeX Live, Java and the other packages stay as well).

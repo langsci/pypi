@@ -403,11 +403,18 @@ def test_overleaf_urls():
             repos.parse_url(bad, "overleaf")
 
 
-def test_clone_arguments_are_a_shallow_single_branch_clone_without_submodules(tmp_path):
+def test_clone_arguments_are_a_shallow_blobless_single_branch_clone_without_submodules(tmp_path):
     ref = repos.RepoRef("overleaf", "5f3e1a2b3c4d5e6f7a8b9c0d")
     command = repos.clone_command(ref, tmp_path / "x")
     assert command[:1] == ["clone"] and "--depth" in command and "--no-recurse-submodules" in command and "--single-branch" in command
+    assert "--filter=blob:none" in command and "--no-checkout" in command
     assert command[command.index("--") + 1] == "https://git@git.overleaf.com/5f3e1a2b3c4d5e6f7a8b9c0d" and "token" not in " ".join(command).lower()
+
+
+def test_the_sparse_patterns_are_what_the_checker_reads():
+    assert repos.SANITY_PATTERNS == ("*.tex", "*.bib", "*.png", "*.jpg")
+    assert repos.sparse_command() == ["sparse-checkout", "set", "--no-cone", "*.tex", "*.bib", "*.png", "*.jpg"]
+
 
 def test_askpass_helper_contains_no_secret(tmp_path):
     script = repos.write_askpass(tmp_path / "bin")
@@ -460,6 +467,49 @@ def commit(path: Path, name: str, text: str, amend: bool = False) -> None:
     git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", "-C", str(path)]
     subprocess.run([*git, "add", "-A"], check=True)
     subprocess.run([*git, "commit", "-qm", "again", *(["--amend"] if amend else [])], check=True)
+
+
+@needs_git
+def test_only_the_files_the_checker_reads_are_downloaded_and_old_full_checkouts_are_replaced(tmp_path):
+    import subprocess
+
+    origin, checkout, home = tmp_path / "origin", tmp_path / "checkout", tmp_path / "home"
+    home.mkdir()
+    make_local_repo(origin)
+    for name, data in {"figures/a.png": b"png", "figures/b.jpg": b"jpg", "figures/c.pdf": b"pdf", "data.csv": b"1,2", "chapters/x.txt": b"txt",
+                       "deep/dir/notes.tex": b"deep"}.items():  # fmt: skip
+        (origin / name).parent.mkdir(parents=True, exist_ok=True)
+        (origin / name).write_bytes(data)
+    subprocess.run(["git", "-C", str(origin), "config", "uploadpack.allowFilter", "true"], check=True)  # what GitHub does
+    commit(origin, "localbibliography.bib", "@book{a,}\n")
+    ref, local = repos.RepoRef("github", "123"), dict(home=home, url=origin.as_uri(), protocols=("file",))
+
+    def files():
+        return sorted(p.relative_to(checkout).as_posix() for p in checkout.rglob("*") if p.is_file() and ".git" not in p.relative_to(checkout).parts)
+
+    repos.update(ref, checkout, **local)
+    assert files() == ["chapters/ch1.tex", "deep/dir/notes.tex", "figures/a.png", "figures/b.jpg", "localbibliography.bib", "main.tex"]
+    listing = subprocess.run(["git", "-C", str(checkout), "rev-list", "--objects", "--missing=print", "HEAD"], capture_output=True, text=True).stdout
+    assert len([line for line in listing.splitlines() if line.startswith("?")]) == 3  # c.pdf, data.csv, x.txt were never downloaded
+    (origin / "big.bin").write_bytes(b"x" * 10_000)
+    (origin / "figures" / "e.jpg").write_bytes(b"jpg")
+    commit(origin, "figures/d.png", "new")
+    repos.update(ref, checkout, **local)  # the fetch keeps the rules
+    assert files() == ["chapters/ch1.tex", "deep/dir/notes.tex", "figures/a.png", "figures/b.jpg", "figures/d.png", "figures/e.jpg", "localbibliography.bib", "main.tex"]
+    shutil.rmtree(checkout)  # a checkout from before the change: a full clone
+    subprocess.run(["git", "clone", "-q", origin.as_uri(), str(checkout)], check=True)
+    assert "data.csv" in files() and "big.bin" in files()
+    repos.update(ref, checkout, **local)
+    assert "data.csv" not in files() and "big.bin" not in files() and "figures/d.png" in files()
+
+
+@needs_git
+def test_a_failed_clone_leaves_no_half_made_checkout(tmp_path):
+    home, checkout = tmp_path / "home", tmp_path / "checkout"
+    home.mkdir()
+    with pytest.raises(repos.RepoError):
+        repos.update(repos.RepoRef("github", "123"), checkout, home=home, url=(tmp_path / "missing").as_uri(), protocols=("file",))
+    assert not checkout.exists()
 
 
 @needs_git
@@ -931,6 +981,37 @@ def test_deploy_refuses_values_that_could_break_a_config_file(tmp_path):
             deployed(tmp_path / "x", **bad)
     assert not (tmp_path / "x").exists()  # nothing written
     assert deploy.main(["--user", "Bad User", "--prefix", str(tmp_path / "y")]) == 2 and not (tmp_path / "y").exists()
+
+
+def test_deploy_with_an_auth_file_protects_the_service_but_not_the_zip_for_overleaf(tmp_path):
+    htpasswd = str(tmp_path / "apache" / "langsci-web.htpasswd")
+    deployed(tmp_path / "open")
+    deployed(tmp_path / "closed", auth_file=htpasswd)
+    open_conf = (tmp_path / "open" / "apache" / "conf-available" / "langsci-web.conf").read_text()
+    conf = (tmp_path / "closed" / "apache" / "conf-available" / "langsci-web.conf").read_text()
+    assert "AuthType" not in open_conf and "Require valid-user" not in open_conf
+    assert "AuthType Basic" in conf and f"AuthUserFile {htpasswd}" in conf and "Require valid-user" in conf
+    zip_rule = re.search(r'<LocationMatch "([^"]+)">\s*Require all granted', conf)
+    assert zip_rule  # a pattern in Apache's regular expression syntax, here Python's is the same for this one
+    assert re.search(zip_rule.group(1), "/doc2tex/download/" + "A" * 22 + ".zip")
+    for address in ("/doc2tex/download/" + "A" * 22 + "/examples.csv", "/doc2tex/", "/doc2tex/result/" + "A" * 22, "/doc2tex/download/short.zip"):
+        assert not re.search(zip_rule.group(1), address), address
+
+
+def test_deploy_refuses_an_auth_file_that_is_not_a_plain_path(tmp_path):
+    from langsci.web import deploy
+
+    with pytest.raises(deploy.DeployError, match="auth-file"):
+        deployed(tmp_path, auth_file="/etc/x\nRequire all granted")
+
+
+def test_deploy_command_line_takes_the_auth_file(tmp_path):
+    from langsci.web import deploy
+
+    base = ["--prefix", str(tmp_path / "opt"), "--data-dir", str(tmp_path / "d"), "--conf-dir", str(tmp_path / "e"), "--apache-dir", str(tmp_path / "ap"),
+            "--cron-dir", str(tmp_path / "c"), "--logrotate-dir", str(tmp_path / "l"), "--venv", "/opt/v"]  # fmt: skip
+    assert deploy.main([*base, "--auth-file", "/etc/apache2/x.htpasswd"]) == 0
+    assert "AuthUserFile /etc/apache2/x.htpasswd" in (tmp_path / "ap" / "conf-available" / "langsci-web.conf").read_text()
 
 
 def test_deploy_dry_run_writes_nothing(tmp_path):

@@ -4,8 +4,9 @@ Only two kinds of repository are accepted, with strictly parsed identifiers. A r
 (`checkout` in its cache directory), so that checking it again only fetches what changed. The checker never reads the checkout
 itself: it works on a copy (`export_tree`) from which `.git` and every symbolic link are removed (`prepare`).
 
-git runs with hooks and every protocol but https switched off, shallow, without submodules. The Overleaf token is not part of any
-command line, URL or log: git asks a helper (`GIT_ASKPASS`) which prints the contents of the token file.
+git runs with hooks and every protocol but https switched off, shallow, without submodules, and as a partial clone that checks out only the
+files the checker reads (`SANITY_PATTERNS`): the other blobs (pdfs, data, big binaries) are never downloaded. The Overleaf token is not part of
+any command line, URL or log: git asks a helper (`GIT_ASKPASS`) which prints the contents of the token file.
 """
 
 import fcntl
@@ -22,6 +23,10 @@ OVERLEAF = re.compile(r"(?:https?://)?(?:www\.)?(?:git\.)?overleaf\.com/(?:proje
 GITHUB_ORGANISATION = "langsci"
 
 ASKPASS_SCRIPT = '#!/bin/sh\nexec cat -- "$LANGSCI_OVERLEAF_TOKEN_FILE"\n'
+
+# The files `langsci.latex.sanity.SanityDir` looks at: main.tex, local*.tex|bib, chapters/*.tex, figures/*.png|jpg (it reads nothing else).
+# gitignore-style patterns for the non-cone sparse checkout: they match at any depth.
+SANITY_PATTERNS = ("*.tex", "*.bib", "*.png", "*.jpg")
 
 
 class RepoError(Exception):
@@ -103,11 +108,16 @@ def _git(arguments: list[str], *, home: Path, ref: RepoRef, token_file: str | No
 
 
 def clone_command(ref: RepoRef, target: Path, url: str | None = None) -> list[str]:
-    """The arguments of the shallow clone (without the `git -c ...` that `_git` puts in front)"""
+    """The arguments of the shallow, blobless clone without a checkout (without the `git -c ...` that `_git` puts in front)"""
     return [
-        "clone", "--depth", "1", "--single-branch", "--no-tags", "--no-recurse-submodules", "--filter=blob:limit=20m",
+        "clone", "--depth", "1", "--single-branch", "--no-tags", "--no-recurse-submodules", "--filter=blob:none", "--no-checkout",
         "--", url or ref.url, str(target),
     ]  # fmt: skip
+
+
+def sparse_command() -> list[str]:
+    """Which files are checked out (and so downloaded): only those of `SANITY_PATTERNS`, in every directory"""
+    return ["sparse-checkout", "set", "--no-cone", *SANITY_PATTERNS]
 
 
 @contextmanager
@@ -123,21 +133,29 @@ def locked(cache: Path):
 
 
 def update(ref: RepoRef, checkout: Path, home: Path, token_file: str | None = None, askpass: str | None = None,
-           timeout: int = 200, url: str | None = None, protocols: tuple[str, ...] = ("https",)) -> None:  # fmt: skip
-    """Make `checkout` the current state of the repository: fetch and reset if it exists, else clone.
+           timeout: int = 600, url: str | None = None, protocols: tuple[str, ...] = ("https",)) -> None:  # fmt: skip
+    """Make `checkout` the current state of the repository, as far as the checker needs it: fetch and reset if it exists, else clone.
 
-    Shallow; a repository whose history was rewritten is handled by the fetch of the head. If updating fails, the checkout is thrown
-    away and cloned again once. `url` and `protocols` are for the tests only (a local repository)."""
+    Shallow and sparse (`SANITY_PATTERNS`); a repository whose history was rewritten is handled by the fetch of the head. If updating
+    fails, or the checkout was made before the sparse checkout existed, it is thrown away and cloned again once. `url` and `protocols`
+    are for the tests only (a local repository)."""
     common = dict(home=home, ref=ref, token_file=token_file, askpass=askpass, timeout=timeout, protocols=protocols)
-    if (checkout / ".git").is_dir():
+    if (checkout / ".git" / "info" / "sparse-checkout").is_file():
         try:
             _git(["fetch", "--depth", "1", "--no-tags", "origin", "HEAD"], cwd=checkout, **common)
             _git(["reset", "--hard", "--quiet", "FETCH_HEAD"], cwd=checkout, **common)
             _git(["clean", "-fdxq"], cwd=checkout, **common)
             return
         except RepoError:
-            shutil.rmtree(checkout, ignore_errors=True)
-    _git(clone_command(ref, checkout, url), **common)
+            pass
+    shutil.rmtree(checkout, ignore_errors=True)
+    try:
+        _git(clone_command(ref, checkout, url), **common)
+        _git(sparse_command(), cwd=checkout, **common)
+        _git(["checkout", "--quiet", "HEAD"], cwd=checkout, **common)  # downloads the blobs of the files that match
+    except RepoError:
+        shutil.rmtree(checkout, ignore_errors=True)  # no half-made checkout
+        raise
 
 
 def tree_size(directory: Path) -> int:

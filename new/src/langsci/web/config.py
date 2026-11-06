@@ -38,7 +38,7 @@ DEFAULTS = {
     "MAX_ODT_UNCOMPRESSED_BYTES": 400 * 1024 * 1024,  # sum over the entries of the odt (zip bomb guard)
     "MAX_ODT_ENTRIES": 5000,
     "MAX_ODT_RATIO": 200,  # uncompressed / compressed, per entry
-    "MAX_REPO_BYTES": 300 * 1024 * 1024,  # size of a checked-out repository
+    "MAX_REPO_BYTES": 2 * 1024**3,  # the files of a checked-out repository that the checker reads (tex, bib, png, jpg), without .git
     "MAX_JOBS": 2,  # jobs running at the same time
     "SLOT_WAIT_SECONDS": 15,  # a request waits this long for a free slot before it gets "busy, try again" (503)
     "JOB_TTL_SECONDS": 24 * 3600,  # jobs (results, zips) older than this are deleted
@@ -47,8 +47,8 @@ DEFAULTS = {
     "REPO_TTL_SECONDS": 183 * 24 * 3600,
     # All checked repositories together may not exceed this (anybody on the internet can ask for any langsci/<number>): when a new one
     # is fetched, the least recently used are deleted first.
-    "REPO_CACHE_MAX_BYTES": 5 * 1024**3,
-    "TIMEOUTS": {"doc2tex": 300, "eaf2cldf": 120, "flex2cldf": 120, "sanity": 120, "txt2bib": 60, "normalizebib": 60, "repo": 240},  # seconds, wall clock
+    "REPO_CACHE_MAX_BYTES": 20 * 1024**3,  # a cache is about twice its files (git keeps the blobs as well)
+    "TIMEOUTS": {"doc2tex": 300, "eaf2cldf": 120, "flex2cldf": 120, "sanity": 120, "txt2bib": 60, "normalizebib": 60, "repo": 900},  # seconds, wall clock
     # The examples of eaf2cldf and flex2cldf are also compiled to a PDF on the server: this LaTeX (xelatex, one run: no cross references,
     # no bibliography; shell escape off; a name on the PATH or a full path; "" means no PDF), at most LATEX_TIMEOUT seconds (inside the
     # timeout of the task).
@@ -56,7 +56,7 @@ DEFAULTS = {
     "LATEX_COMMAND": "xelatex",
     "LATEX_TIMEOUT": 60,
     "CPU_SECONDS": 600,  # RLIMIT_CPU of a worker (the Java converter counts)
-    "MAX_FILE_BYTES": 1024 * 1024 * 1024,  # RLIMIT_FSIZE of a worker
+    "MAX_FILE_BYTES": 4 * 1024**3,  # RLIMIT_FSIZE of a worker (git writes the downloaded files of a repository as one pack)
     # --- isolation ---------------------------------------------------------------------------------------------------
     # Command words put in front of the worker command (a sandbox: bwrap, systemd-run, firejail ...). The first is for
     # tasks that need no network (conversion, checks), the second for tasks that clone repositories.
@@ -87,10 +87,12 @@ def default_worker_python() -> str:
 # network (BWRAP_PREFIX) or leaves it (BWRAP_PREFIX_NET, for the repository checks). If the virtual environment or the converters
 # live below /home, add `--tmpfs /home` only together with `--ro-bind` lines for them. The wrapper is a shell snippet because the
 # job directory is the current directory of the worker. A repository check also gets its own cache directory (the variable
-# LANGSCI_REPO_DIR, set by the application) writable; the caches of other repositories stay invisible.
+# LANGSCI_REPO_DIR, set by the application) writable; the caches of other repositories stay invisible. An Overleaf check also sees the
+# directory of the GIT_ASKPASS helper (LANGSCI_ASKPASS_DIR, read-only): it lives in DATA_DIR, which is otherwise an empty tmpfs.
 _BWRAP = (
     'D="$(dirname "$(dirname "$PWD")")"; exec bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /var/tmp --tmpfs /tmp '
     '--tmpfs "$D" --bind "$PWD" "$PWD" ${{LANGSCI_REPO_DIR:+--bind "$LANGSCI_REPO_DIR" "$LANGSCI_REPO_DIR"}} '
+    '${{LANGSCI_ASKPASS_DIR:+--ro-bind "$LANGSCI_ASKPASS_DIR" "$LANGSCI_ASKPASS_DIR"}} '
     '--chdir "$PWD" --unshare-all {net}--die-with-parent --new-session -- "$@"'
 )
 BWRAP_PREFIX = ["/bin/sh", "-c", _BWRAP.format(net=""), "sh"]

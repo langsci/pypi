@@ -41,18 +41,24 @@ browser --POST--> Flask view --checks--> job directory --subprocess--> worker --
 - Upload limits at three levels: Apache `LimitRequestBody`, Flask `MAX_CONTENT_LENGTH` (25 MB), and per text (`MAX_TEXT_BYTES`, 8 MB; the old page allowed 1 MB).
 - An odt must be a zip with the `mimetype` entry `application/vnd.oasis.opendocument.text`; entry count, unpacked size, compression ratio and entry names
   are checked **before** the converter sees the file. Pasted text and tex/bib uploads must be UTF-8 without NUL bytes.
-- Repository checks: strict URL parsing (organisation `langsci`, number `[0-9]{2,}a?`; Overleaf 24 hex digits), shallow `git clone`/`fetch` with hooks, submodules and all
+- Repository checks: strict URL parsing (organisation `langsci`, number `[0-9]{2,}a?`; Overleaf 24 hex digits), shallow **blobless, sparse** `git clone`/`fetch` (`--filter=blob:none`, then a non-cone
+  sparse checkout of `*.tex *.bib *.png *.jpg` in every directory: exactly what `SanityDir` reads, `repos.SANITY_PATTERNS`; pdfs, data and other binaries are never downloaded; a server that does not support
+  filters would send everything, but only those files are written to the working tree) with hooks, submodules and all
   protocols but https switched off. **The checkout is kept** in `DATA_DIR/repos/<kind>-<id>/` (so that checking again, as authors do repeatedly, only fetches what changed: 1.0 s instead of
   2.3 s for `langsci/50`; unused ones are deleted after `REPO_TTL_SECONDS`, six months); the checker works on a copy that is stripped of `.git` and **all symbolic links** (a link to
-  `/etc/passwd` named `main.tex` would show its contents in the error excerpts) and deleted again. A checkout over `MAX_REPO_BYTES` is removed. Two requests for the same
+  `/etc/passwd` named `main.tex` would show its contents in the error excerpts) and deleted again. A checkout over `MAX_REPO_BYTES` (2 GB of the files above) is removed. A cache made before the sparse checkout existed is replaced by a new clone. Two requests for the same
   repository are serialised by a lock. In the sandbox only the cache of the requested repository is writable. The Overleaf token is never in a command line, URL, log or clone:
-  `GIT_ASKPASS` reads the token file. (Overleaf projects can be private manuscripts: shorten `REPO_TTL_SECONDS` if that matters.)
+  `GIT_ASKPASS` reads the token file; the application only fetches from Overleaf, it has no code that pushes. (Overleaf projects can be private manuscripts: shorten `REPO_TTL_SECONDS` if that matters.)
 - **Sandbox** (recommended; needs `bubblewrap`): `WORKER_PREFIX = BWRAP_PREFIX` runs workers with a read-only file system, a private `/tmp`, only their own job directory
   writable (the other jobs are invisible), and **no network**; `BWRAP_PREFIX_NET` for the repository checks. This also contains a possible XML external entity attack in `w2l`.
-  Tested with a real conversion (`tests/test_web.py`). If the converters are installed below `/home`, bind them explicitly.
-- Deliberately not built in (decided by the LangSci office): authentication (the service is open to authors worldwide) and per-client rate limiting (the service has run for years
+  Tested with a real conversion (`tests/test_web.py`) and on the test server with a GitHub and an Overleaf project. For Overleaf the sandbox also shows the directory of the `GIT_ASKPASS` helper (`LANGSCI_ASKPASS_DIR`,
+  read-only): the data directory is an empty tmpfs in there, and the first Overleaf check failed ("not found, or no access") until that was added. If the converters are installed below `/home`, bind them explicitly.
+- **Login (optional)**: HTTP basic authentication in Apache for the whole service (`install.sh --auth-user NAME`, password in `LANGSCI_AUTH_PASSWORD`; see `install.md`). The
+  application itself knows no users. Only the address of the zip of a doc2tex result (`/download/<22 random characters>.zip`) is open, because Overleaf fetches it from outside and cannot log in.
+  Without TLS the password travels in clear text. Without `--auth-user` the service is open (the LangSci office's original decision: authors worldwide).
+- Deliberately not built in (decided by the LangSci office): per-client rate limiting (the service has run for years
   without being a target). What bounds the damage anyway: `MAX_JOBS` parallel workers, size limits, timeouts, 24 h job lifetime, and a total cap on the repository caches
-  (`REPO_CACHE_MAX_BYTES`, 5 GB, least recently used first), because anybody can ask for any `langsci/<number>`.
+  (`REPO_CACHE_MAX_BYTES`, 20 GB, least recently used first), because anybody can ask for any `langsci/<number>`.
 
 ## Installation with Apache (mod_wsgi)
 
@@ -145,10 +151,10 @@ clone for `/sanity/repo` and the Java heap of very large documents were not meas
 
 ## Tests
 
-`new/tests/test_web.py` (about 80 tests): pages, headers, limits, odt validation, zip handling, job ids and cleanup, timeouts and killed process groups, busy server (and
-waiting for a free slot), crashing worker, repository URL parsing, clone/fetch/reset against a local git repository, the repository cache, the event log and the report,
-the placeholders, the real conversion of an odt (needs `w2l`), the bubblewrap sandbox (needs `bwrap`). Apache itself was exercised by hand with a private
-`httpd.conf` and the real `mod_wsgi` (see "Tested" above); that is not an automatic test.
+`new/tests/test_web.py` (about 120 tests): pages, headers, limits, odt validation, zip handling, job ids and cleanup, timeouts and killed process groups, busy server (and
+waiting for a free slot), crashing worker, repository URL parsing, clone/fetch/reset and the sparse checkout against a local git repository, the repository cache, the event log and the report,
+the deployment files (including the login), the examples services, the real conversion of an odt (needs `w2l`), the bubblewrap sandbox (needs `bwrap`). Apache itself was exercised by hand with a private
+`httpd.conf` and the real `mod_wsgi` (see "Installation with Apache" above); that is not an automatic test.
 
 ## Later: pandoc
 

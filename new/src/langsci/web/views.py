@@ -194,13 +194,17 @@ def _repo_check(kind: str, label: str):
     except repos.RepoError as error:
         raise UserError(str(error)) from None
     params = {"kind": ref.kind, "id": ref.id}
+    environment = {}
     if kind == "overleaf":
         params["token_file"] = str(_cfg("OVERLEAF_TOKEN_FILE"))
-        params["askpass"] = str(repos.write_askpass(Path(_cfg("DATA_DIR")) / "bin"))
+        askpass = repos.write_askpass(Path(_cfg("DATA_DIR")) / "bin")
+        params["askpass"] = str(askpass)
+        environment["LANGSCI_ASKPASS_DIR"] = str(askpass.parent)  # the sandbox hides DATA_DIR, but not this
     job = _new_job("sanity")
     cache = _jobs().repo_dir(ref.key)  # the checkout stays there for the next check
+    environment["LANGSCI_REPO_DIR"] = str(cache)
     with _guard(job):
-        _run(job, "sanity_repo", params, network=True, extra_env={"LANGSCI_REPO_DIR": str(cache)})
+        _run(job, "sanity_repo", params, network=True, extra_env=environment)
     repo = {"kind": kind, "url": request.form["url"].strip()[:300]}
     return _finish(job, "sanity", f"{kind}: {ref.id}", repo=repo, query=sanityview.View.from_args(request.form).query())
 
