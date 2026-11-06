@@ -104,7 +104,7 @@ if __name__ == "__main__":
     print("found %i language names for autoindexing" % len(lgs))
     print("found %i subject terms for autoindexing" % len(terms))
 
-    files = glob.glob("chapters/*tex")
+    files = sorted(glob.glob("chapters/*tex"))
 
     for f in files:
         process_file(f)
