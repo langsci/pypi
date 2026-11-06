@@ -598,14 +598,145 @@ def test_old_addresses_lead_to_the_new_pages(client):
     assert "/sanity/overleaf" in client.get("/overleafsanity?overleafurl=x").headers["Location"]
 
 
-# --- placeholders ------------------------------------------------------------------------------------------------------------
+
+# --- eaf2cldf ----------------------------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("name", ["eaf2cldf", "flex2cldf"])
-def test_cldf_conversions_are_announced_but_not_implemented(client, name):
-    assert "not implemented yet" in page(client.get(f"/{name}"))
-    response = client.post(f"/{name}", data={})
-    assert response.status_code == 501 and "not implemented yet" in page(response)
+def eaf_text(*, with_glosses=True) -> bytes:
+    from test_elan import eaf, standard_tiers
+
+    tiers = [t for t in standard_tiers() if with_glosses or 'TIER_ID="gl"' not in t]
+    return eaf(*tiers).encode("utf-8")
+
+
+def convert_eaf(client, data=None, name="My text.eaf", **form):
+    response = upload(client, "/eaf2cldf", "eaffile", name, eaf_text() if data is None else data, **form)
+    if response.status_code != 303:
+        return response
+    return client.get(response.headers["Location"])
+
+
+def test_eaf2cldf_gives_the_glossed_sentences_as_csv_and_latex(client, app):
+    response = upload(client, "/eaf2cldf", "eaffile", "My text.eaf", eaf_text(), orthographic_line="on")
+    job = Path(app.config["DATA_DIR"]) / "jobs" / response.headers["Location"].rsplit("/", 1)[-1]
+    assert (job / "result.json").exists() and not (job / "input").exists()  # the file itself is not kept
+    html = page(client.get(response.headers["Location"]))
+    assert "2 glossed sentences found" in html and "My_text.eaf" in html
+    assert "&#34;a1&#34;,&#34;ba-ka tu lo&#34;" in html  # the csv, quoted
+    assert "\\ea\\label{ex:a1}" in html and "child-\\textsc{pl}" in html
+    assert "\\documentclass" not in html  # no preamble unless asked for
+
+
+def test_eaf2cldf_options_reach_the_converter(client):
+    html = page(convert_eaf(client, languages="es", output_type="lines", standalone="on", title="Fish & chips"))
+    assert "TRANSLATION NOT RETRIEVED" in html  # the translations are in English, not in Spanish
+    assert "\\verntrans{" in html and "\\title{Fish \\&amp; chips}" in html  # the title is escaped for LaTeX (and for HTML)
+    assert "\\documentclass" in html
+
+
+def test_eaf2cldf_lists_the_tiers_when_nothing_is_found(client):
+    html = page(convert_eaf(client, data=eaf_text(with_glosses=False)))
+    assert "No glossed sentences were found" in html
+    assert "<td>tx</td><td>tx</td>" in html and "<td>ft</td><td>free translation</td>" in html
+    html = page(convert_eaf(client, data=eaf_text().replace(b'"gloss"', b'"mystery"'), gloss_types="mystery"))
+    assert "2 glossed sentences found" in html  # named on the form
+
+
+def test_eaf2cldf_refuses_what_is_not_an_elan_file(client, app):
+    assert upload(client, "/eaf2cldf", "eaffile", "t.txt", b"x").status_code == 400  # suffix
+    assert client.post("/eaf2cldf", data={}, content_type="multipart/form-data").status_code == 400
+    for data in (b"not xml", b"<html/>"):
+        response = upload(client, "/eaf2cldf", "eaffile", "t.eaf", data)
+        assert response.status_code == 422 and "not a usable ELAN file" in page(response)
+        assert "/input/upload.eaf" not in page(response)  # no path of the server
+    assert not list((Path(app.config["DATA_DIR"]) / "jobs").glob("*"))  # refused jobs are deleted at once
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        {"languages": "english"},
+        {"languages": "en," * 11},
+        {"output_type": "slides"},
+        {"gloss_types": ",".join(f"t{i}" for i in range(31))},
+        {"gloss_types": "x" * 101},
+        {"title": "x" * 201},
+    ],
+)
+def test_eaf2cldf_refuses_bad_options_before_starting_a_job(client, form):
+    assert upload(client, "/eaf2cldf", "eaffile", "t.eaf", eaf_text(), **form).status_code == 400
+
+
+def test_the_form_offers_exactly_the_output_types_of_the_converter():
+    from langsci.igt import OUTPUT_TYPES
+    from langsci.web.views import LATEX_OUTPUT_TYPES
+
+    assert tuple(LATEX_OUTPUT_TYPES) == OUTPUT_TYPES
+
+
+def test_eaf2cldf_with_languages_any_does_not_detect_languages(client):
+    # the translations are English; "es" discards them (test above), "any" takes every tier of a translation type
+    html = page(convert_eaf(client, languages="any"))
+    assert "&#34;The children go to the river&#34;" in html and "&#34;TRANSLATION NOT RETRIEVED&#34;" not in html
+
+
+# --- flex2cldf ---------------------------------------------------------------------------------------------------------------
+
+
+def flex_text(phrases=True) -> bytes:
+    from test_flex import flextext, morph, phrase, text, word
+
+    body = (
+        [
+            phrase(
+                [word(morph("stem", "kaikuxi", "jaguar"), txt="kaikuxi"), word(morph("suffix", "-se", "SUP"), txt="-se")],
+                translation="The jaguar.",
+                segnum="1.1",
+            )
+        ]
+        if phrases
+        else []
+    )
+    return flextext(text(*body, abbreviation="po2")).encode("utf-8")
+
+
+def convert_flex(client, data=None, name="My texts.flextext", **form):
+    response = upload(client, "/flex2cldf", "flexfile", name, flex_text() if data is None else data, **form)
+    return client.get(response.headers["Location"]) if response.status_code == 303 else response
+
+
+def test_flex2cldf_gives_the_phrases_as_csv_and_latex(client, app):
+    response = upload(client, "/flex2cldf", "flexfile", "My texts.flextext", flex_text(), orthographic_line="on")
+    job = Path(app.config["DATA_DIR"]) / "jobs" / response.headers["Location"].rsplit("/", 1)[-1]
+    assert (job / "result.json").exists() and not (job / "input").exists()  # the file itself is not kept
+    html = page(client.get(response.headers["Location"]))
+    assert "1 glossed phrase found" in html and "My_texts.flextext" in html
+    assert "&#34;po2-1.1&#34;,&#34;kaikuxi -se&#34;" in html
+    assert "\\ea\\label{ex:po2-1.1}" in html and "\\textsc{sup}" in html
+
+
+def test_flex2cldf_options_reach_the_converter(client):
+    html = page(convert_flex(client, output_type="lines", standalone="on", title="Jaguar", object_language="nv", gloss_language="en"))
+    assert "\\verntrans{" in html and "\\documentclass" in html and "\\title{Jaguar}" in html
+
+
+def test_flex2cldf_says_so_when_there_is_nothing_to_convert(client):
+    assert "No phrases with words were found" in page(convert_flex(client, data=flex_text(phrases=False)))
+
+
+def test_flex2cldf_refuses_what_is_not_a_flex_export(client):
+    assert upload(client, "/flex2cldf", "flexfile", "t.eaf", b"x").status_code == 400  # suffix
+    assert client.post("/flex2cldf", data={}, content_type="multipart/form-data").status_code == 400
+    assert client.get("/flex2cldf").status_code == 200
+    for data in (b"not xml", b"<html/>"):
+        response = upload(client, "/flex2cldf", "flexfile", "t.flextext", data)
+        assert response.status_code == 422 and "not a usable FLEx text export" in page(response)
+        assert "/input/upload" not in page(response)  # no path of the server
+
+
+@pytest.mark.parametrize("form", [{"object_language": "n v"}, {"gloss_language": "en;x"}, {"output_type": "slides"}, {"title": "x" * 201}])
+def test_flex2cldf_refuses_bad_options_before_starting_a_job(client, form):
+    assert upload(client, "/flex2cldf", "flexfile", "t.flextext", flex_text(), **form).status_code == 400
 
 
 def test_health(client):

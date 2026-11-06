@@ -43,7 +43,7 @@ The real corpus contains many such records (3,673 quoted values in 30 files).
 ## 3. How to run things
 
 ```sh
-cd /home/snordhoff/claude/langsci_refactor
+cd /shared/langsci_refactor
 .venv/bin/pip install -e "new/[test]"                      # once
 .venv/bin/python -m pytest new/tests                        # default suite
 LANGSCI_CORPUS_ODT_LIMIT=100000 .venv/bin/python -m pytest -o addopts="" new/tests   # everything, all 310 odt
@@ -208,6 +208,14 @@ Not done, and why:
 - **First: reflect on the integration of `eldpy`** (to be reviewed and converted; the web service will eventually require it, see 5.5). Questions to bring: where it sits in the layering (`tests/test_layering.py`, `new/docs/architecture.md`: a subpackage of `langsci`, or an external dependency of the `webapp` extra); what `/eaf2cldf` and `/flex2cldf` need from it (input types, the old options in `notes/webapp_review.md` section 2); how its work runs in the web worker (`langsci.web.worker` task functions, limits, sandbox, timeouts); tests that do not need real corpus data.
 - Read `old/further_instructions` first (the user adds instructions there), then this file.
 - Nothing is half-done: the working tree is committed (last commit `29dafdc` and the notes commit after it); the local dev server was stopped.
+
+### 5.10 eldpy decisions (2026-11-06; details in `notes/eldpy_review.md`)
+
+- The dev directory of eldpy was supplied in `/shared/inbox/eldpy/` (read only). **Never download from PyPI (or anywhere) without the user's explicit authorisation** (the user's rule, 2026-11-06; `langdetect` was authorised for `.venv`). Base location of the work is now `/shared/langsci_refactor` (the old `/workspace/langsci_refactor` is left for the user to delete).
+- Decided: job A (ELAN file to interlinear examples) goes into **`langsci.elan`** (deps `lxml`, `langdetect`; extra `elan`); job B (archive survey and reports) becomes a separate `eldpy` project later, **deprioritised** (harvesting and crawling got harder: bot traffic and security measures); job C (corpus analysis) and the LOD code (`lod/*`, Wikidata files) are **dropped**.
+- Sample files from the user: `inbox/testeafs/` (155 eaf) and `inbox/testflex/` (9 Navajo flextext), copied to the git-ignored `test_input/eaf/` and `test_input/flextext/`.
+- `/flex2cldf` stays a placeholder for now. **Much later (user): rewrite the package `cldflex` (by fmatter, available from PyPI and GitHub) inside `langsci`.** Not now; nothing from it was downloaded.
+- Credentials found in the dev directory (`.env-prod`, `pseudorun.py`, a TLA cookie in `get_tla_sizes.py`) are the user's to remove and rotate; never copy them.
 
 ## 6. Working style that the user expects
 

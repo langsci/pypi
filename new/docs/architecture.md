@@ -16,10 +16,16 @@ graph TD
     web --> conversion
     web --> bib
     web --> latex
+    web --> elan
+    web --> flex
+    web --> igt
     services --> latex
     catalog
     resources
     _vendor
+    igt
+    elan --> igt
+    flex --> igt
     imtvault --> catalog
     imtvault --> services
     imtvault --> resources
@@ -28,7 +34,7 @@ graph TD
 ```
 
 `tests/test_layering.py` enforces exactly this (the table `ALLOWED` in it); a new dependency between subpackages is a decision, not an accident.
-The core (`latex`, `bib`, `conversion`, `cli`) knows nothing of the press (`catalog`, `services`, `imtvault`, `downloads`); `web` uses only the core.
+The core (`latex`, `bib`, `conversion`, `cli`) knows nothing of the press (`catalog`, `services`, `imtvault`, `downloads`); `web` uses only the core and the readers of annotation files (`elan`, `flex`, with the shared `igt`).
 
 | Subpackage | Job | Needs the network? | Extra |
 |---|---|---|---|
@@ -36,6 +42,9 @@ The core (`latex`, `bib`, `conversion`, `cli`) knows nothing of the press (`cata
 | `bib` | `normalize`, `Record` (a plain-text reference or BibTeX record), nouns and patterns | no | |
 | `conversion` | `convert` (docx/odt -> LaTeX with `w2l`), `Document`, `ziptex`, the **LaTeX skeleton** (`conversion/skeleton/`) that `ziptex` puts into the zip | no (`w2l`, `soffice` are programs) | |
 | `cli` | the commands `doc2tex`, `normalizebib` | no | |
+| `igt` | **interlinear glossed text**: `Example` (one glossed sentence = a row of the CLDF table `examples.csv`), `to_csv`, `to_tex` (LaTeX for `langsci-gb4e`: examples, lines, columns, pages, translation), `lgr_conformance`; standard library only | no | |
+| `elan` | glossed sentences from **ELAN files** (`.eaf`): `ElanFile` (tiers recognised by the name of their linguistic type, `data/tier_types.csv`); the part of the author's package `eldpy` that the web service needs | no | `elan` (`lxml`, `langdetect`) |
+| `flex` | glossed phrases from **FLEx text exports** (`.flextext`): `read_examples`; conventions of `cldflex` (F. Matter), rewritten without Glottolog, pandas and click | no | `flex` (`lxml`) |
 | `catalog` | `books` (per-book data), `titlemapping`, `record`/`recordsources` (a book from the web or from a CSV catalog), `export/` (ONIX, KU, EBSCO, ... from the records), the crawler | the crawler and `export.pdf` | `online`, `exports`, `onix` |
 | `services` | Zenodo (`registerzenodo`), Glottolog | yes | `online` |
 | `resources` | reference lists (LGR abbreviations, macroareas) | no | |
@@ -53,6 +62,7 @@ Editorial data are **CSV files** (UTF-8, a header row, editable in a spreadsheet
 | `catalog/data/books.csv` | per-book data that differ from the defaults: metalanguage, object language, license, **`superseded_by`** (the editions of a book: the one place) | `catalog.books` (`book(id)`, `edition_chains()`) |
 | `catalog/data/metalanguages.csv` | ISO -> glottocode and name | `catalog.books` |
 | `catalog/data/titles.csv`, `title_aliases.csv` | titles (several rows for a book: the title history) and the spellings that show up in reports | `catalog.titlemapping` |
+| `elan/data/tier_types.csv` | the names of the linguistic types that annotators give to transcription, translation, gloss and comment tiers (`kind,linguistic_type`) | `elan.tiertypes` |
 | `downloads/data/zenodo_shared_records.csv` | books that share the Zenodo record (DOI) of another book | `downloads.aggregate` |
 | `web/deploy/*.in` | the templates of the server files | `web.deploy` |
 
@@ -72,7 +82,8 @@ A new tool is: its logic in the package (so that it can be tested), a script of 
 ## What is deliberately not in the package
 
 - `zenodostats.py` (it fills the Zenodo database on the server once a day and depends on the HTML of langsci-press.org): `notes/findings.md` F59.
-- The CLDF conversions of the old web application (`eaf2cldf`, `flex2cldf`): placeholders in `web` until the package `eldpy` is converted; `eldpy` will then be a dependency of the `webapp` extra.
+- The rest of `cldflex` (LIFT dictionaries and wordlists, lexicon links and form slices, the CLDF dataset writer): `langsci.flex` takes only the corpus rows. Much later, perhaps (the maintainer's decision).
+- The rest of `eldpy` (querying and downloading the DELAMAN archives, reports on their holdings): a separate project, deprioritised; its corpus analysis and linked-data code are dropped (`notes/eldpy_review.md`).
 - The old code in `old/` (read-only reference).
 
 ## Rules for changing it

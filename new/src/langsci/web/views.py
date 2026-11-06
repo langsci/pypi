@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import re
 import shutil
 import time
 from pathlib import Path
@@ -222,6 +223,8 @@ def result(job_id):
         raise UserError("This result does not exist (any more). Results are kept for a day.", 404)
     meta = json.loads((job.path / "meta.json").read_text(encoding="utf-8"))
     data = json.loads(job.result_file.read_text(encoding="utf-8"))["data"]
+    if meta["kind"] in ("eaf2cldf", "flex2cldf"):
+        return render_template("result_examples.html", title=meta["title"], kind=meta["kind"], data=data)
     if meta["kind"] == "doc2tex":
         zip_url = overleaf = download_path = None
         if data["zip"] and job.zip_file.is_file():
@@ -246,29 +249,101 @@ def download(job_id):
     return send_file(job.zip_file, mimetype="application/zip", as_attachment=True, download_name="langsci-project.zip")
 
 
-# --- CLDF conversions: placeholders ----------------------------------------------------------------------------------------
+# --- ELAN and FLEx to CLDF and LaTeX ---------------------------------------------------------------------------------------
 
-CLDF_PLANNED = {
-    "eaf2cldf": ("ELAN (eaf) to CLDF", "ELAN annotation files (.eaf)", "tiers for transcription, translation, glosses and comments"),
-    "flex2cldf": ("FLEx (flextext) to CLDF", "FLEx text exports (.flextext)", "the examples of the text"),
+# the output types of langsci.igt.OUTPUT_TYPES, with a label for the form (a test keeps the two together)
+LATEX_OUTPUT_TYPES = {
+    "examples": "numbered examples (gb4e)",
+    "lines": "vernacular and translation side by side",
+    "columns": "tables of two columns",
+    "pages": "vernacular and translation on alternating pages",
+    "translation": "the translations only",
 }
+LANGUAGE_CODE = re.compile(r"[a-z]{2,3}(-[a-z]{2,4})?")
+ITEM_LANGUAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,19}")  # the lang attribute of a FLEx item: nv, en, apy, x-ipa
+MAX_TIER_TYPES = 30
+MAX_NAME_LENGTH = 100
 
 
-def _planned(name: str):
-    title, source, what = CLDF_PLANNED[name]
-    if request.method == "POST":
-        raise UserError(f"The conversion of {source} is not implemented yet.", 501)
-    return render_template("planned.html", title=title, source=source, what=what)
+def _names(text: str, what: str) -> list[str]:
+    """The comma-separated names of a form field: linguistic types of ELAN tiers, which may contain spaces and brackets"""
+    names = [name.strip() for name in (text or "").split(",") if name.strip()]
+    if len(names) > MAX_TIER_TYPES or any(len(name) > MAX_NAME_LENGTH or not name.isprintable() for name in names):
+        raise UserError(f"{what}: at most {MAX_TIER_TYPES} names of at most {MAX_NAME_LENGTH} characters, separated by commas.")
+    return names
+
+
+def _latex_params(form) -> dict:
+    output_type = form.get("output_type", "examples")
+    if output_type not in LATEX_OUTPUT_TYPES:
+        raise UserError("Unknown kind of LaTeX output.")
+    title = form.get("title", "").strip()
+    if len(title) > 200 or not title.isprintable():
+        raise UserError("The title is too long.")
+    return {
+        "output_type": output_type,
+        "orthographic_line": form.get("orthographic_line") == "on",
+        "standalone": form.get("standalone") == "on",
+        "title": title,
+    }
+
+
+def _eaf_params(form) -> dict:
+    languages = [code.lower() for code in re.split(r"[\s,;]+", form.get("languages", "").strip()) if code]
+    if languages == ["any"]:
+        languages = None  # no language detection: the linguistic type of a tier alone decides
+    elif len(languages) > 10 or any(not LANGUAGE_CODE.fullmatch(code) for code in languages):
+        raise UserError("Languages of the translation: ISO 639-1 codes such as en or es, separated by commas (at most 10), or any.")
+    gloss_tier = form.get("gloss_tier", "").strip()
+    if len(gloss_tier) > 2 * MAX_NAME_LENGTH or not gloss_tier.isprintable():
+        raise UserError("The name of the gloss tier is too long.")
+    return {
+        "languages": ["en"] if languages == [] else languages,
+        "gloss_tier": gloss_tier,
+        "transcription_types": _names(form.get("transcription_types", ""), "Transcription tier types"),
+        "translation_types": _names(form.get("translation_types", ""), "Translation tier types"),
+        "gloss_types": _names(form.get("gloss_types", ""), "Gloss tier types"),
+        "comment_types": _names(form.get("comment_types", ""), "Comment tier types"),
+        **_latex_params(form),
+    }
+
+
+def _flex_params(form) -> dict:
+    languages = {}
+    for field in ("object_language", "gloss_language"):
+        value = form.get(field, "").strip()
+        if value and not ITEM_LANGUAGE.fullmatch(value):
+            raise UserError("Languages: the code that FLEx uses for the language (for example nv or en), or nothing.")
+        languages[field] = value
+    return {**languages, **_latex_params(form)}
+
+
+def _examples_upload(kind: str, field: str, suffix: str, params_of):
+    """The common part of the two conversions: one uploaded file and the options of the form -> a job -> its result page"""
+    storage = request.files.get(field)
+    if storage is None or not storage.filename:
+        raise UserError("You did not choose a file.")
+    check_suffix(storage.filename, (suffix,))
+    params = params_of(request.form)
+    job = _new_job(kind)
+    with _guard(job):
+        save_upload(storage, job.input / f"upload{suffix}", _cfg("MAX_CONTENT_LENGTH"))
+        _run(job, kind, params)
+    return _finish(job, kind, display_name(storage.filename))
 
 
 @bp.route("/eaf2cldf", methods=["GET", "POST"])
 def eaf2cldf():
-    return _planned("eaf2cldf")
+    if request.method == "GET":
+        return render_template("eaf2cldf.html", output_types=LATEX_OUTPUT_TYPES)
+    return _examples_upload("eaf2cldf", "eaffile", ".eaf", _eaf_params)
 
 
 @bp.route("/flex2cldf", methods=["GET", "POST"])
 def flex2cldf():
-    return _planned("flex2cldf")
+    if request.method == "GET":
+        return render_template("flex2cldf.html", output_types=LATEX_OUTPUT_TYPES)
+    return _examples_upload("flex2cldf", "flexfile", ".flextext", _flex_params)
 
 
 # --- addresses of the old application --------------------------------------------------------------------------------------

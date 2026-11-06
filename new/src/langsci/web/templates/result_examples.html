@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% if data.count %}
+<p>{{ data.count }} glossed {{ "sentence" if kind == "eaf2cldf" else "phrase" }}{{ "" if data.count == 1 else "s" }} found.</p>
+<ul>
+<li><b>csv</b> is the CLDF table <code>examples.csv</code>{% if kind == "eaf2cldf" %}; where a transcription or a translation could not be found, the cell says
+<code>PRIMARY TEXT NOT RETRIEVED</code> or <code>TRANSLATION NOT RETRIEVED</code>{% endif %};</li>
+<li><b>latex</b> is the same for the <code>langsci-gb4e</code> package.</li>
+</ul>
+<div class="tabs">
+<input type="radio" name="tab" id="tab-1" checked>
+<label for="tab-1">csv</label>
+<input type="radio" name="tab" id="tab-2">
+<label for="tab-2">latex</label>
+<div class="panel"><textarea readonly rows="30" aria-label="csv">{{ data.csv }}</textarea></div>
+<div class="panel"><textarea readonly rows="30" aria-label="latex">{{ data.tex }}</textarea></div>
+</div>
+{% elif kind == "eaf2cldf" %}
+<p class="notice">No glossed sentences were found.</p>
+<p>A glossed sentence needs a gloss tier whose linguistic type is a known one (or one that you name on the
+<a href="{{ url_for('main.eaf2cldf') }}">form</a>). The tiers of your file are:</p>
+<table>
+<tr><th>tier</th><th>linguistic type</th></tr>
+{% for tier_id, linguistic_type in data.tiers %}<tr><td>{{ tier_id }}</td><td>{{ linguistic_type }}</td></tr>
+{% else %}<tr><td colspan="2">(none)</td></tr>
+{% endfor %}</table>
+{% else %}
+<p class="notice">No phrases with words were found.</p>
+<p>The file has to be a FLEx text export (<code>.flextext</code>) with at least one interlinear text. If the words of your language are not
+the most frequent ones in the file, give their language code on the <a href="{{ url_for('main.flex2cldf') }}">form</a>.</p>
+{% endif %}
+<p><a href="{{ url_for('main.eaf2cldf' if kind == 'eaf2cldf' else 'main.flex2cldf') }}">Convert another file</a></p>
+{% endblock %}

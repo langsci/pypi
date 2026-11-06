@@ -86,6 +86,61 @@ def normalizebib(job: Path, params: dict, config: dict) -> dict:
     return {"output": normalize(params["text"])}
 
 
+def eaf2cldf(job: Path, params: dict, config: dict) -> dict:
+    """An ELAN file (input/upload.eaf) -> its glossed sentences as CLDF csv (the table `examples.csv`) and as LaTeX (langsci-gb4e)
+
+    `params`: `languages` (ISO 639-1 codes of the translations), `gloss_tier` (a TIER_ID), the linguistic types of the four kinds of tiers
+    (`transcription_types`, `translation_types`, `gloss_types`, `comment_types`: empty means the known ones), and for the LaTeX
+    `output_type`, `orthographic_line`, `standalone`, `title`."""
+    from langsci.elan import ElanError, ElanFile
+    from langsci.igt import to_csv, to_tex
+
+    path = job / "input" / "upload.eaf"
+    try:
+        eaf = ElanFile(path)
+        eaf.populate(
+            transcription_types=params.get("transcription_types") or None,
+            translation_types=params.get("translation_types") or None,
+            gloss_types=params.get("gloss_types") or None,
+            comment_types=params.get("comment_types") or None,
+            major_languages=params.get("languages", ["en"]),  # None: no language detection
+        )
+        examples = eaf.examples(params.get("gloss_tier") or None)
+    except ElanError as error:
+        raise TaskError(f"This is not a usable ELAN file: {str(error).replace(str(path), 'the file')}") from None
+    tex = to_tex(
+        examples,
+        title=params.get("title", ""),
+        output_type=params.get("output_type", "examples"),
+        orthographic_line=params.get("orthographic_line", True),
+        standalone=params.get("standalone", False),
+    )
+    return {"count": len(examples), "csv": to_csv(examples), "tex": tex, "tiers": eaf.tier_overview()}
+
+
+def flex2cldf(job: Path, params: dict, config: dict) -> dict:
+    """A FLEx text export (input/upload.flextext) -> its phrases as CLDF csv (the table `examples.csv`) and as LaTeX (langsci-gb4e)
+
+    `params`: `object_language` and `gloss_language` (the `lang` of the FLEx items; empty: found in the file), and for the LaTeX
+    `output_type`, `orthographic_line`, `standalone`, `title`."""
+    from langsci.flex import FlexError, read_examples
+    from langsci.igt import to_csv, to_tex
+
+    path = job / "input" / "upload.flextext"
+    try:
+        examples = read_examples(path, params.get("object_language") or None, params.get("gloss_language") or None)
+    except FlexError as error:
+        raise TaskError(f"This is not a usable FLEx text export: {str(error).replace(str(path), 'the file')}") from None
+    tex = to_tex(
+        examples,
+        title=params.get("title", ""),
+        output_type=params.get("output_type", "examples"),
+        orthographic_line=params.get("orthographic_line", True),
+        standalone=params.get("standalone", False),
+    )
+    return {"count": len(examples), "csv": to_csv(examples), "tex": tex}
+
+
 def _error_data(error) -> dict:
     return {
         "line": error.linenr + 1 if isinstance(error.linenr, int) else "",
@@ -156,7 +211,15 @@ def sanity_repo(job: Path, params: dict, config: dict) -> dict:
         shutil.rmtree(copy, ignore_errors=True)
 
 
-TASKS = {"doc2tex": doc2tex, "txt2bib": txt2bib, "normalizebib": normalizebib, "sanity": sanity, "sanity_repo": sanity_repo}
+TASKS = {
+    "doc2tex": doc2tex,
+    "txt2bib": txt2bib,
+    "normalizebib": normalizebib,
+    "eaf2cldf": eaf2cldf,
+    "flex2cldf": flex2cldf,
+    "sanity": sanity,
+    "sanity_repo": sanity_repo,
+}
 
 
 def main(argv=None) -> int:

@@ -40,7 +40,7 @@ DEFAULTS = {
     # All checked repositories together may not exceed this (anybody on the internet can ask for any langsci/<number>): when a new one
     # is fetched, the least recently used are deleted first.
     "REPO_CACHE_MAX_BYTES": 5 * 1024**3,
-    "TIMEOUTS": {"doc2tex": 300, "sanity": 120, "txt2bib": 60, "normalizebib": 60, "repo": 240},  # seconds, wall clock
+    "TIMEOUTS": {"doc2tex": 300, "eaf2cldf": 120, "flex2cldf": 120, "sanity": 120, "txt2bib": 60, "normalizebib": 60, "repo": 240},  # seconds, wall clock
     "CPU_SECONDS": 600,  # RLIMIT_CPU of a worker (the Java converter counts)
     "MAX_FILE_BYTES": 1024 * 1024 * 1024,  # RLIMIT_FSIZE of a worker
     # --- isolation ---------------------------------------------------------------------------------------------------

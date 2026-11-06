@@ -319,6 +319,65 @@ element order and code lists, not whether the content suits the consumer.
 `python new/packaging/build_binaries.py --outdir dist/bin` builds one Linux binary per command and script, `--package dist/download`
 collects them with `README.txt`, `SHA256SUMS` and a tar.gz for download (see `new/scripts/README.md`).
 
+## ELAN files: `langsci.elan`
+
+The glossed sentences of an ELAN file (`.eaf`) as a CLDF table and as LaTeX for `langsci-gb4e`. Extra `elan` (`lxml`, `langdetect`); the web service offers it at `/eaf2cldf` (`new/docs/webapp.md`).
+
+```python
+from langsci.elan import ElanFile
+from langsci.igt import to_csv, to_tex
+
+eaf = ElanFile("text.eaf")                    # ElanError if it is not an ELAN file
+eaf.populate(major_languages=("en", "es"))    # the languages of the translations; None: no language detection
+rows = eaf.examples()                         # list of Example; gloss_tier="gl@A" names the gloss tier
+open("examples.csv", "w", encoding="utf-8").write(to_csv(rows))
+open("examples.tex", "w", encoding="utf-8").write(to_tex(rows, output_type="examples"))
+```
+
+- **Tiers are recognised by the name of their linguistic type**, not by their position in the tier hierarchy. The names met so far are in `src/langsci/elan/data/tier_types.csv`
+  (`kind,linguistic_type`: add a row for a new one); `populate(gloss_types=("mystery",))` and the other `*_types` arguments name types for one call. `eaf.tier_overview()` lists the tiers of a file with their types.
+- A **translation** tier must be in one of `major_languages` (detected with `langdetect`, seeded, so the same file always gives the same answer), averaging at least 1.5 words per annotation; a **transcription**
+  tier in one of them is not taken (it is the translation) and neither is a tier of running numbers. `major_languages=None` (in the web form: `any`) switches the detection off: the linguistic type alone decides
+  (for text in which no language can be detected, and for a result that does not depend on `langdetect`). Without a gloss tier of a known type there are no examples.
+- A row is `Example(id, primary_text, analyzed_word, gloss, translation, comment, lgr_conformance)`: words and glosses are tab separated, morphemes hyphen or equal-sign separated;
+  `MORPHEME_ALIGNED` if every word has the hyphens and equal signs of its gloss, else `WORD_ALIGNED`; `PRIMARY TEXT NOT RETRIEVED` and `TRANSLATION NOT RETRIEVED` where nothing was found.
+- The XML is read **without entities and without network access**, so that an uploaded file cannot read files or fetch URLs; broken references (loops, parents that do not exist) leave the annotation out.
+- `to_tex(rows, output_type=..., orthographic_line=True, standalone=False, title="")`: output types `examples` (numbered gb4e examples, glosses in small capitals), `lines`, `columns`, `pages`, `translation`;
+  special characters (`\ _ & # $ % { } ^ ~`) are escaped, a word with a space is put into braces.
+
+Derived from the author's package `eldpy` (the ELAN part only; the archive code, the corpus analysis and the linked-data code are not part of `langsci`). On the 155 sample files the rows are identical to the original's,
+for two settings of the translation languages (`tests/corpus/test_elan_corpus.py`); the differences are in `notes/findings.md` (F62, F63). The rows and the writers (`Example`, `to_csv`, `to_tex`) are in `langsci.igt`.
+
+**Sharing ELAN files without the text.** `scripts/elantools/cleanse_eaf.py INPUT_DIR OUTPUT_DIR --salt SECRET` copies every `.eaf` of a directory and replaces the words of the annotations by letters from a salted
+hash (the same word always gives the same letters, so repetitions, glosses and tier structure survive; length, capitalisation and punctuation are kept), empties names and paths, and numbers the participants P1, P2, ...
+(per file). Without `--salt` the letters become `x`, with `--empty` the text is removed. It needs only Python 3.8 and can be copied as a single file.
+
+### What to expect from real files
+
+On 6,673 files from endangered-language archives (`notes/eaf_investigation_and_plan.md`): none made the reader fail (a file that is not an ELAN file gives `ElanError`), 17.6 % gave examples (82,712 in all), 59 % of the distinct
+files have no glossing at all (a transcription and a translation, no word or morph tiers), and in 18 % of the examples a *word* is the unit instead of a sentence (the word tier is a time subdivision). If `examples()` is empty,
+`tier_overview()` shows what the file has; the usual cause is a gloss tier whose linguistic type is not in `tier_types.csv`.
+
+## FLEx text exports: `langsci.flex`
+
+The phrases of a FLEx text export (`.flextext`) as the same rows (`langsci.igt.Example`). Extra `flex` (`lxml`); the web service offers it at `/flex2cldf`.
+
+```python
+from langsci.flex import read_examples
+from langsci.igt import to_csv, to_tex
+
+rows = read_examples("texts.flextext")        # FlexError if it is not a FLEx export; object_language="nv", gloss_language="en" if the guess is wrong
+open("examples.csv", "w", encoding="utf-8").write(to_csv(rows))
+```
+
+- One row per `phrase` of every `interlinear-text`. The **ID** is the abbreviation of the title of the text (else the title) and the phrase number (`segnum`, in any language; if there is none the phrases are counted).
+- **Analyzed words** and **glosses** are the morphs of a word joined as FLEx writes them (`sha-da-yiłkaah`); a gloss of an affix gets the hyphen, a clitic is attached with `=`, a morph without gloss shows `***` (so that
+  form and gloss have the same hyphens). A word without morphs gives its own text and gloss; punctuation is only in the primary text, which is put together from the words and the punctuation marks of the phrase.
+- The **translation** is the phrase's `gls` item (in the language of the glosses, else in any); `note` items are the comment.
+- Derived from the conventions of `cldflex` (F. Matter, Apache 2.0): of 309 words of its test file 292 are identical, 16 of the 17 differences are the clitics, which `cldflex` lists as separate word forms. The problems reported
+  in its issues (#1 clitics doubled, #2 phrase number in the wrong language, #3 Glottolog needed, #4 no phrase number, #5 undeclared dependencies) do not arise (`notes/eaf_investigation_and_plan.md`, section 5).
+  Not part of it: LIFT dictionaries and word lists, links to a lexicon, the CLDF dataset writer.
+
 ## Rules of thumb
 
 - **Records are never deleted** by `normalizebib` or `deduplicate_bib` (except `--restrict`, and empty text).

@@ -42,10 +42,18 @@
 </section>
 
 <section id="cldf">
-<h2>Planned: conversion to CLDF</h2>
-<ul>
-<li><a href="{{ url_for('main.eaf2cldf') }}">eaf2cldf</a> (ELAN)</li>
-<li><a href="{{ url_for('main.flex2cldf') }}">flex2cldf</a> (FLEx)</li>
-</ul>
+<h2>Linguistic examples</h2>
+<form action="{{ url_for('main.eaf2cldf') }}" method="post" enctype="multipart/form-data">
+<input type="hidden" name="orthographic_line" value="on">
+<p><label for="eaffile">ELAN file (.eaf): glossed sentences as a CLDF table and as LaTeX</label><br>
+<input id="eaffile" name="eaffile" type="file" accept=".eaf" required></p>
+<p><button type="submit">Convert</button> <a href="{{ url_for('main.eaf2cldf') }}">more options</a></p>
+</form>
+<form action="{{ url_for('main.flex2cldf') }}" method="post" enctype="multipart/form-data">
+<input type="hidden" name="orthographic_line" value="on">
+<p><label for="flexfile">FLEx text export (.flextext): the phrases as a CLDF table and as LaTeX</label><br>
+<input id="flexfile" name="flexfile" type="file" accept=".flextext" required></p>
+<p><button type="submit">Convert</button> <a href="{{ url_for('main.flex2cldf') }}">more options</a></p>
+</form>
 </section>
 {% endblock %}

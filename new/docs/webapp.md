@@ -14,7 +14,8 @@ package: `doc2tex`, `txt2bib` (references to BibTeX), `normalizebib` and the gui
 | `/normalizebib` | pasted BibTeX -> normalized | same code as the command `normalizebib` (the old page called it with `split_preamble=False`, which doubled the `@` of a first record) |
 | `POST /sanity` | one tex or bib file -> guideline check | the result page can **dismiss** a message or all messages of its kind, **group** messages by kind inside each file, and **collapse** the file reports; all of it is kept in the address of the page (`?hide=..&skip=..&group=class&fold=1`), nothing on the server; see `sanityview.py` |
 | `/sanity/github`, `/sanity/overleaf` | GitHub project `github.com/langsci/<number>` or Overleaf project | **POST** (the old `GET` addresses `/githubsanity?githuburl=` redirect to the prefilled form); Overleaf only if `OVERLEAF_TOKEN_FILE` is set |
-| `/eaf2cldf`, `/flex2cldf` | **placeholders**: a page saying "planned", `POST` gives 501 | see below |
+| `/eaf2cldf` | one `.eaf` file and options -> glossed examples | **POST** (the form is the `GET` page); the result page shows `examples.csv` and LaTeX for `langsci-gb4e`; see below |
+| `/flex2cldf` | one `.flextext` file and options -> glossed examples | the same for FLEx text exports; see below |
 | `/health` | `ok` | for monitoring |
 
 ## How it works
@@ -79,14 +80,24 @@ The file named by `LANGSCI_WEB_CONFIG` (or `create_app(config_file=...)`) overri
 One JSON line per request and per worker run (no manuscript content, no file names, no client address, no full job id), a report (`python -m langsci.web.report`),
 cron mail on crashes and time-outs, logrotate. Strategy, formats, retention proposals and the route from a user's "reference a1b2c3d4" to the cause: **`new/docs/logging.md`**.
 
-## Placeholders: `eaf2cldf` and `flex2cldf`
+## `eaf2cldf`: ELAN files to glossed examples
 
-The routes, the pages and a 501 for `POST` exist; nothing converts yet. To implement one: add a task function to `langsci/web/worker.py` (`TASKS`), a form in
-`templates/planned.html` (or a new template), and let the view in `views.py` save the upload with `save_upload`, call `_run(job, "<task>", params)` and `_finish(...)` like
-`doc2tex` (`_run` also writes the event log). The conversion code will come from `eldpy`. What the old (unfinished) code did, for the implementer: ELAN files through a class `ElanFile`
-(not in the archive: populate transcriptions, translations, glosses, comments;
-options: Spanish translations allowed, the type of each of the four tiers, `auto` by default), FLEx files through the external command `cldflex corpus FILE` (writes `examples.csv`);
-output columns `ID,Primary_Text,Analyzed_Word,Glosses,Translation,Comment,LGR`, then a tex file and a pdf with `xelatex`. Both belong in the sandbox, with their own timeouts.
+`POST /eaf2cldf` takes one `.eaf` file (`eaffile`, at most `MAX_CONTENT_LENGTH`) and these fields (all optional): `languages` (ISO 639-1 codes of the translations, default `en`; a
+translation tier must be in one of them, a transcription tier must not), `gloss_tier` (a `TIER_ID`, else the tier with the most varied glosses), the linguistic types of the four kinds of tiers
+(`transcription_types`, `translation_types`, `gloss_types`, `comment_types`, comma separated; default: the names in `langsci/elan/data/tier_types.csv`), and for the LaTeX
+`output_type` (`examples`, `lines`, `columns`, `pages`, `translation`), `orthographic_line`, `standalone`, `title`. The old form's `spanish` checkbox became `languages=en,es`.
+The result page shows the CLDF table `examples.csv` (`ID, Primary_Text, Analyzed_Word, Gloss, Translated_Text, Comment, LGRConformance`) and the LaTeX (`langsci-gb4e`); if no glossed sentence is found it lists the
+tiers of the file and their linguistic types, which is what to look at before naming types on the form. Typical time: below one second for a 3 MB file (`TIMEOUTS["eaf2cldf"]` is 120 s).
+
+The work is the task function `eaf2cldf` in `worker.py` (own process, limits and sandbox like `doc2tex`; no network). `langsci.elan` reads the XML without entities and without network access
+(an upload is untrusted) and imports only `lxml` and `langdetect`; the code is described in `new/docs/user-guide.md` ("ELAN files"). The uploaded file is deleted when the job is finished; the result is kept for a day.
+
+## `flex2cldf`: FLEx text exports to glossed examples
+
+`POST /flex2cldf` takes one `.flextext` file (`flexfile`) and the same LaTeX options as `eaf2cldf` (`output_type`, `orthographic_line`, `standalone`, `title`); `object_language` and `gloss_language` (the `lang` of the FLEx
+items, for example `nv` and `en`) are optional: by default they are the most frequent language of the words and of the glosses in the file. The result page is the same: `examples.csv` and the LaTeX, one row per phrase.
+The task function is `flex2cldf` in `worker.py`; the reader is `langsci.flex` (`lxml` only). Samples are in the maintainer's `test_input/flextext/` (nine Navajo texts, 1,429 phrases); the old application called the external
+command `cldflex corpus FILE`, whose conventions `langsci.flex` follows (see `new/docs/user-guide.md`, "FLEx text exports").
 
 ## Tests
 
@@ -95,9 +106,8 @@ waiting for a free slot), crashing worker, repository URL parsing, clone/fetch/r
 the placeholders, the real conversion of an odt (needs `w2l`), the bubblewrap sandbox (needs `bwrap`). Apache itself was exercised by hand with a private
 `httpd.conf` and the real `mod_wsgi` (see "Tested" above); that is not an automatic test.
 
-## Later: pandoc, eldpy
+## Later: pandoc
 
 - **pandoc** might replace `soffice` and `w2l` for the document conversion. Only the task function `doc2tex` in `worker.py` (and `UPLOAD_SUFFIXES`, `validate_odt`)
   would change: the worker interface is `request.json` -> `result.json`, so a different converter does not touch the views, the sandbox or the limits.
   Pandoc reads `docx` as well as `odt`; `docx` uploads would then need their own structure check (zip with `[Content_Types].xml`) next to `validate_odt`.
-- **CLDF** (`eaf2cldf`, `flex2cldf`) will come from the package `eldpy` (to be reviewed and converted). **The web service will eventually require `eldpy`**: it then becomes a normal dependency of the `webapp` extra (not an optional one), the installer needs no further step (`pip` installs it), and the code that uses it is imported inside the task function in `worker.py`, never in `views.py`.
