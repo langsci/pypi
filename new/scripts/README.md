@@ -35,6 +35,7 @@ the site's current layout and are not tested live. Network is needed for all of 
 | `bodtools/bodxml2.py ID [EDITION]` | Book-on-demand ordering files: `bod/<ISBN>_MasteringOrder.xml` and a zip per softcover/hardcover (needs `Bookblock.pdf`, cover pdfs, optional `colorpages`) | `bod` |
 | `paperhivetools/analyzepaperhive.py` | PaperHive comment statistics for book IDs 16-349; writes `paperhive.json` | `online` |
 | `imtvault/integrate_entities.py` | Merge `langscijson/*.json` with `closurejson/*.json` into `fulljson/*.json` (entities, `book_URL`, `language`, `label`); the result passes `langsci.imtvault.schema.validate_integrated` | none |
+| `elantools/cleanse_eaf.py INPUT_DIR OUTPUT_DIR [--salt SECRET \| --empty] [--keep-metadata] [--recursive]` | Copy every `.eaf` of a directory with the text of the annotations replaced by letters from a salted hash (`--salt`: same word, same letters; recommended), or masked (default: letters to `x`, digits to `0`, punctuation kept), or removed (`--empty`); names and paths in the header and the tiers (AUTHOR, ANNOTATOR, PARTICIPANT, media paths) are emptied unless `--keep-metadata`. All elements and attributes stay. Standard library only: the one file can be copied to another computer | none |
 
 Distributor exports (EBSCO, KU, ProQuest, Scopus, VLB, catalog table), built from one `BookRecord` per book; they replace
 the old `generate_*` scripts and `ku_csv.py`. All take book IDs and `--source crawler` (default, langsci-press.org),
