@@ -343,14 +343,16 @@ open("examples.tex", "w", encoding="utf-8").write(to_tex(rows, output_type="exam
 
 - **Tiers are recognised by the name of their linguistic type**, not by their position in the tier hierarchy. The names met so far are in `src/langsci/elan/data/tier_types.csv`
   (`kind,linguistic_type`: add a row for a new one); `populate(gloss_types=("mystery",))` and the other `*_types` arguments name types for one call. `eaf.tier_overview()` lists the tiers of a file with their types.
-- A **translation** tier must be in one of `major_languages` (detected with `langdetect`, seeded, so the same file always gives the same answer), averaging at least 1.5 words per annotation; a **transcription**
-  tier in one of them is not taken (it is the translation) and neither is a tier of running numbers. `major_languages=None` (in the web form: `any`) switches the detection off: the linguistic type alone decides
+- A **translation** tier must be in one of `major_languages` (default `("en",)`; detected with `langdetect`, seeded, so the same file always gives the same answer), averaging at least 1.5 words per annotation (words are counted between
+  spaces; in Chinese, Japanese and Thai, which have none, two characters make a word); a **transcription** tier in one of the languages is not taken (it is the translation) and neither is a tier of running numbers.
+  `ADDITIONAL_LANGUAGES` (web form and command: `additional`) are English, Portuguese, Russian, Indonesian, Chinese (`zh-cn`, `zh-tw`) and Arabic; `langdetect` has no profile for Tok Pisin, which it takes for Tagalog, so it is not in the list.
+  `languages_from_text("en,pt")` reads such a field. `major_languages=None` (in the web form: `any`) switches the detection off: the linguistic type alone decides
   (for text in which no language can be detected, and for a result that does not depend on `langdetect`). Without a gloss tier of a known type there are no examples.
 - **Sentences without glosses are left out** (by decision of the maintainer). `eaf.examples(include_unglossed=True)` (web form: *also the sentences that have no gloss*; command: `--unglossed`) adds them as rows with empty
-  `analyzed_word`, `gloss` and `lgr_conformance`. The sentences are the annotations of one transcription tier: first one that looks like sentences (more than 1.2 words per annotation) rather than like words, then the one
-  closest to the root of the hierarchy, then the one with most text (`eaf.tiers_used["sentence"]`); a glossed row stands in for its sentence; sentences with no text give no row. In LaTeX such a row is the text and the translation
-  without `\gll` (an empty `\gll` does not compile). On the 6,673 sample files the switch raises the number of files with rows from 1,174 to 5,552; where the chosen tier still holds single words (about 570 files)
-  the rows are words, not sentences (see `notes/eaf_investigation_and_plan.md`, question 2).
+  `analyzed_word`, `gloss` and `lgr_conformance`. **The sentences are the annotations of the tier that the translation tier hangs under** (maintainer's rule; if that tier holds only numbers, or there is no translation, a transcription tier:
+  one that looks like sentences (more than 1.2 words per annotation) rather than like words, then the one closest to the root, then the one with most text; `eaf.tiers_used["sentence"]`); a glossed row stands in for its sentence;
+  sentences with no text give no row. In LaTeX such a row is the text and the translation without `\gll` (an empty `\gll` does not compile). On the 6,673 sample files the switch raises the number of files with rows from 1,174 to 5,552.
+  Where every word has its own translation (elicitation files), the rows of the glossed examples are words: that is not corrected (maintainer's decision; the Teop files are being investigated).
 - A row is `Example(id, primary_text, analyzed_word, gloss, translation, comment, lgr_conformance)`: words and glosses are tab separated, morphemes hyphen or equal-sign separated;
   `MORPHEME_ALIGNED` if every word has the hyphens and equal signs of its gloss, else `WORD_ALIGNED`; `PRIMARY TEXT NOT RETRIEVED` and `TRANSLATION NOT RETRIEVED` where nothing was found.
 - The XML is read **without entities and without network access**, so that an uploaded file cannot read files or fetch URLs; broken references (loops, parents that do not exist) leave the annotation out.

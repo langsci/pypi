@@ -208,9 +208,9 @@ Not done, and why:
 
 - Read `old/further_instructions` first (the user adds instructions there), then this file, then `notes/eaf_investigation_and_plan.md`.
 - **Decided (2026-11-06):** B sentences without glosses are dropped by default; a switch adds them (`include_unglossed`, web `unglossed`, `--unglossed`; F68). F (languages `any`, tiers used, downloads) is done.
-- **Waiting for the user's answers**, explained with measurements in section 10 of that note: 2 the sentence unit when glosses hang below a word tier (rule proposed: the parent of the translation tier; about 50 files, 18 % of the rows),
-  3 the gloss types `mgl`, `word division` and the translation type `none-separable`, 4 a structural fallback for the gloss tier (not recommended: 119 of 198 candidates are sentence translations), 5 the names (`igt`/`elan`/`flex`,
-  chosen without an answer) and the default of the language detection (recommended: `any`, detection opt-in; it discards 4 % of the translations of the 155 raw files). Also asked: look at six example files; optionally expected CSVs for 10 to 20 raw files.
+- **Decided (2026-11-06):** sentence tier = the tier the translation tier hangs under (done); default language `en` and option `additional` (done); `mgl` is a gloss type (done); names `igt`/`elan`/`flex` kept (F69). Not decided, left as proposed:
+  4 a structural fallback for the gloss tier (not implemented; not recommended: 119 of 198 candidates are sentence translations), the gloss type `word division` and the translation type `none-separable` (not added). Still asked: look at six example files
+  (the Teop file is being investigated by the user); optionally expected CSVs for 10 to 20 raw files.
 - Other open items: the credentials in `inbox/eldpy` (user), `/workspace/langsci_refactor` (user deletes), the 4 unreadable files in `inbox/eldpy/eldpy/dist` and `.kate-swp` (not needed), plan step "batch upload / zip" for the web service.
 - Working tree committed except what the last session left (see `git status`); the local dev server was not started.
 
