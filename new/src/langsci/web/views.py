@@ -317,6 +317,7 @@ def _eaf_params(form) -> dict:
     return {
         "languages": ["en"] if languages == [] else languages,
         "gloss_tier": gloss_tier,
+        "unglossed": form.get("unglossed") == "on",
         "transcription_types": _names(form.get("transcription_types", ""), "Transcription tier types"),
         "translation_types": _names(form.get("translation_types", ""), "Translation tier types"),
         "gloss_types": _names(form.get("gloss_types", ""), "Gloss tier types"),

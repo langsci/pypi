@@ -22,6 +22,9 @@ from langsci.igt.examples import Example
 
 log = logging.getLogger(__name__)
 
+# a transcription tier with so few words per annotation holds words, not sentences
+WORD_LIKE_WORDS_PER_ANNOTATION = 1.2
+
 
 class Annotation(NamedTuple):
     """An annotation of a tier: its ID, the annotation it refers to (None if time-aligned), the annotation that
@@ -124,6 +127,7 @@ class ElanFile:
         self.comments: dict[str, dict[str, dict[str, str]]] = {}
         self.glossed_sentences: dict[str, dict[str, list]] = {}
         self.tiers_used: dict[str, list[str]] = {}  # set by examples(): the TIER_IDs the rows come from, by kind
+        self._parents = {tier.attrib.get("TIER_ID"): tier.attrib.get("PARENT_REF") for tier in self.root.findall("TIER")}
         try:
             self._references = {
                 _required(element, "ANNOTATION_ID"): _required(element, "ANNOTATION_REF")
@@ -231,12 +235,39 @@ class ElanFile:
             found.setdefault(linguistic_type, {})[tier_id] = tiers.glossed_sentences(annotations, self._ancestors, words)
         self.glossed_sentences = found
 
-    def examples(self, gloss_tier: str | None = None) -> list[Example]:
+    def _tier_depth(self, tier_id: str) -> int:
+        depth, seen = 0, set()
+        while self._parents.get(tier_id) and tier_id not in seen:
+            seen.add(tier_id)
+            tier_id = self._parents[tier_id]
+            depth += 1
+        return depth
+
+    def _sentence_tier(self) -> tuple[str | None, list[tuple[str, str]]]:
+        """The transcription tier whose annotations are taken as the sentences when sentences without glosses are wanted: a tier
+        that looks like sentences (more than 1.2 words per annotation on average) before one that looks like words, then the one
+        closest to the root of the tier hierarchy, then the one with most text."""
+        best: tuple[int, int, int] | None = None
+        chosen: tuple[str | None, list[tuple[str, str]]] = (None, [])
+        for tiers_of_type in self.transcriptions.values():
+            for tier_id, with_ids in tiers_of_type.items():
+                texts = [text for _, text in with_ids if text.strip()]
+                words = sum(len(text.split()) for text in texts) / len(texts) if texts else 0
+                key = (words <= WORD_LIKE_WORDS_PER_ANNOTATION, self._tier_depth(tier_id), -sum(len(text) for text in texts))
+                if best is None or key < best:
+                    best, chosen = key, (tier_id, with_ids)
+        return chosen
+
+    def examples(self, gloss_tier: str | None = None, include_unglossed: bool = False) -> list[Example]:
         """The glossed sentences as rows. Call `populate()` first.
 
         If there are several gloss tiers, `gloss_tier` (a TIER_ID) names the one to take; by default it is the
         one whose glosses vary most (a tier of repeated glosses is a tier of parts of speech or the like). Without a
         gloss tier the result is empty. Afterwards `tiers_used` says which tiers the rows come from.
+
+        With `include_unglossed` the sentences that have no gloss are rows as well, with empty `analyzed_word`, `gloss` and
+        `lgr_conformance`: the sentences are the annotations of the transcription tier that is closest to the root of the
+        hierarchy (`tiers_used["sentence"]`), in their order; a glossed row stands in for its sentence.
         """
         transcriptions = {
             annotation_id: text
@@ -252,10 +283,28 @@ class ElanFile:
             row = tiers.example(sentence, transcriptions, self._children, translations, comments)
             if row is not None:
                 rows.append(row)
+        sentence_id = None
+        if include_unglossed:
+            sentence_id, sentence_tier = self._sentence_tier()
+            glossed_rows: dict[str, Example] = {}
+            for row in rows:
+                glossed_rows.setdefault(row.id, row)
+            merged, used = [], set()
+            for annotation_id, text in sentence_tier:
+                row = glossed_rows.get(annotation_id)
+                if row is not None:
+                    used.add(annotation_id)
+                else:
+                    row = tiers.unglossed_example(annotation_id, text, translations, comments)
+                if row is not None:
+                    merged.append(row)
+            rows = merged + [row for row in rows if row.id not in used]  # glossed rows of another unit than the sentence tier's
         self.tiers_used = {
             "transcription": [tier_id for tiers_of_type in self.transcriptions.values() for tier_id in tiers_of_type],
             "translation": [translation_id] if translation_id else [],
             "gloss": [gloss_id] if gloss_id else [],
             "comment": [comment_id] if comment_id else [],
         }
+        if sentence_id:
+            self.tiers_used["sentence"] = [sentence_id]
         return rows

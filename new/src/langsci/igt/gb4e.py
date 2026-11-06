@@ -115,8 +115,10 @@ def to_tex(
     vernaculars: list[str] = []
     translations: list[str] = []
     for example in examples:
-        primary_text = latex_quotation_marks(escape_latex(example.primary_text)) if orthographic_line else "%"
-        vernacular = _vernacular_words(example.analyzed_word.strip())
+        analyzed = bool(example.analyzed_word.strip())
+        primary_text = latex_quotation_marks(escape_latex(example.primary_text)) if orthographic_line or not analyzed else "%"
+        # a sentence without analysis (no gloss) has only its text: that is its "vernacular" line
+        vernacular = _vernacular_words(example.analyzed_word.strip()) if analyzed else latex_quotation_marks(escape_latex(example.primary_text))
         gloss = _small_caps(escape_latex(example.gloss, no_spaces=True))
         if gloss.startswith("\t"):
             gloss = "{\\relax}" + gloss
@@ -124,7 +126,9 @@ def to_tex(
         translation = latex_quotation_marks(escape_latex(example.translation))
         if output_type == "examples":
             footnote = "\\footnote{%s}" % comment if comment else ""
-            result += f"\\ea\\label{{ex:{example.id}}}\n{primary_text}\\\\\n\\gll {vernacular}\\\\\n     {gloss}\\\\\n"
+            result += f"\\ea\\label{{ex:{example.id}}}\n{primary_text}\\\\\n"
+            if analyzed:
+                result += f"\\gll {vernacular}\\\\\n     {gloss}\\\\\n"
             result += f"\\glt `{translation}'{footnote}\n\\z\n\n"
         elif output_type == "lines":
             result += "\\verntrans{%s}{%s}\n" % (vernacular, translation)

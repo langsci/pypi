@@ -680,6 +680,20 @@ def test_eaf2cldf_with_languages_any_does_not_detect_languages(client):
     assert "&#34;The children go to the river&#34;" in html and "&#34;TRANSLATION NOT RETRIEVED&#34;" not in html
 
 
+def test_sentences_without_glosses_are_offered_and_come_with_a_switch(client):
+    flat = eaf_text(with_glosses=False)
+    html = page(convert_eaf(client, data=flat, languages="any"))
+    assert "No glossed sentences were found" in html
+    assert "The file has 2 sentences without glosses" in html and "also the sentences that have no gloss" in html
+    html = page(convert_eaf(client, data=flat, languages="any", unglossed="on"))
+    assert "2 sentences found, 2 of them without glosses" in html
+    assert "&#34;a1&#34;,&#34;ba-ka tu lo&#34;,&#34;&#34;,&#34;&#34;,&#34;The children go to the river&#34;" in html  # empty analyzed words and glosses
+    assert "<tr><td>sentence</td><td>tx</td><td>tx</td></tr>" in html
+    assert "\\gll" not in html and "\\glt `The children go to the river" in html
+    # a file with glosses is not changed by the switch where every sentence has them
+    assert "2 glossed sentences found" in page(convert_eaf(client, languages="any"))
+
+
 def test_the_result_page_says_which_tiers_were_used_and_how_many_examples_have_no_translation(client):
     html = page(convert_eaf(client, languages="es"))  # the translations are English: none is accepted
     assert "Where the rows come from" in html

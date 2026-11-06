@@ -83,7 +83,8 @@ cron mail on crashes and time-outs, logrotate. Strategy, formats, retention prop
 ## `eaf2cldf`: ELAN files to glossed examples
 
 `POST /eaf2cldf` takes one `.eaf` file (`eaffile`, at most `MAX_CONTENT_LENGTH`) and these fields (all optional): `languages` (ISO 639-1 codes of the translations, default `en`, or `any`: no language detection, the linguistic type
-of a tier alone decides; a translation tier must be in one of the languages, a transcription tier must not), `gloss_tier` (a `TIER_ID`, else the tier with the most varied glosses), the linguistic types of the four kinds of tiers
+of a tier alone decides; a translation tier must be in one of the languages, a transcription tier must not), `gloss_tier` (a `TIER_ID`, else the tier with the most varied glosses), `unglossed` (`on`: also the sentences that have no gloss, with
+empty analyzed words and glosses; off by default, the page says how many such sentences the file has when it found none), the linguistic types of the four kinds of tiers
 (`transcription_types`, `translation_types`, `gloss_types`, `comment_types`, comma separated; default: the names in `langsci/elan/data/tier_types.csv`), and for the LaTeX
 `output_type` (`examples`, `lines`, `columns`, `pages`, `translation`), `orthographic_line`, `standalone`, `title`. The old form's `spanish` checkbox became `languages=en,es`.
 The result page shows the CLDF table `examples.csv` (`ID, Primary_Text, Analyzed_Word, Gloss, Translated_Text, Comment, LGRConformance`) and the LaTeX (`langsci-gb4e`), a table of **the tiers the rows come from**

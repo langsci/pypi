@@ -105,7 +105,10 @@ def eaf2cldf(job: Path, params: dict, config: dict) -> dict:
             comment_types=params.get("comment_types") or None,
             major_languages=params.get("languages", ["en"]),  # None: no language detection
         )
-        examples = eaf.examples(params.get("gloss_tier") or None)
+        unglossed = bool(params.get("unglossed", False))
+        examples = eaf.examples(params.get("gloss_tier") or None, include_unglossed=unglossed)
+        # nothing found and the sentences were not asked for: say how many there are, so that the page can offer them
+        available = 0 if examples or unglossed else len(eaf.examples(params.get("gloss_tier") or None, include_unglossed=True))
     except ElanError as error:
         raise TaskError(f"This is not a usable ELAN file: {str(error).replace(str(path), 'the file')}") from None
     tex = to_tex(
@@ -124,6 +127,8 @@ def eaf2cldf(job: Path, params: dict, config: dict) -> dict:
     without_translation = sum(1 for row in examples if row.translation == "TRANSLATION NOT RETRIEVED")
     return {
         "count": len(examples),
+        "unglossed": sum(1 for row in examples if not row.analyzed_word),
+        "available_unglossed": available,
         "csv": to_csv(examples),
         "tex": tex,
         "tiers": eaf.tier_overview(),

@@ -52,6 +52,16 @@ def test_a_file_without_a_glossed_sentence_writes_nothing_and_is_not_an_error(fi
     assert not (out / "bare.csv").exists() and "no glossed sentences found" in capsys.readouterr().err
 
 
+def test_unglossed_sentences_are_written_with_the_switch(files):
+    out = files / "out"
+    assert eaf2cldf.main([str(files / "bare.eaf"), "--out", str(out), "--languages", "any", "--unglossed"]) == 0
+    rows = list(csv.reader(io.StringIO((out / "bare.csv").read_text(encoding="utf-8"))))
+    assert [row[:5] for row in rows[1:]] == [
+        ["a1", "ba-ka tu lo", "", "", "The children go to the river"],
+        ["a10", "mi sa", "", "", "I ate the fish yesterday evening"],
+    ]
+
+
 def test_flex2cldf_writes_the_csv_and_the_latex(files, capsys):
     out = files / "out"
     assert flex2cldf.main([str(files / "texts.flextext"), "--out", str(out), "--object-language", "nv", "--gloss-language", "en"]) == 0

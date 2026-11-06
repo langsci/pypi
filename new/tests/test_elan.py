@@ -106,6 +106,59 @@ def test_without_language_detection_the_linguistic_type_alone_decides(write, mon
     assert read_examples(write(eaf(*standard_tiers())), major_languages=None) == [FIRST, SECOND]
 
 
+def flat_tiers():
+    return [t for t in standard_tiers() if 'TIER_ID="tx"' in t or 'TIER_ID="ft"' in t or 'TIER_ID="note"' in t]
+
+
+def test_sentences_without_glosses_are_left_out_unless_asked_for(write):
+    path = write(eaf(*flat_tiers()))
+    assert read_examples(path, major_languages=None) == []
+    reader = ElanFile(path)
+    reader.populate(major_languages=None)
+    rows = reader.examples(include_unglossed=True)
+    assert rows == [
+        Example("a1", "ba-ka tu lo", "", "", "The children go to the river", "elicited", ""),
+        Example("a10", "mi sa", "", "", "I ate the fish yesterday evening", "", ""),
+    ]
+    assert reader.tiers_used["sentence"] == ["tx"] and reader.tiers_used["gloss"] == []
+
+
+def test_glossed_and_unglossed_sentences_keep_the_order_of_the_text(write):
+    # a second and a third sentence; only the first and the third have words and glosses
+    tiers = [
+        tier("tx", "tx", [aligned("a1", "ts1", "ts2", "ba-ka tu"), aligned("a10", "ts2", "ts3", "no words here"), aligned("a20", "ts3", "ts4", "mi sa")]),
+        tier("words", "wd", [ref("w1", "a1", "ba-ka"), ref("w2", "a1", "tu"), ref("w3", "a20", "mi"), ref("w4", "a20", "sa")], parent="tx"),
+        tier("gl", "gloss", [ref("g1", "w1", "child-PL"), ref("g2", "w2", "go"), ref("g3", "w3", "1SG"), ref("g4", "w4", "eat")], parent="words"),
+    ]
+    path = write(eaf(*tiers))
+    assert [row.id for row in read_examples(path, major_languages=None)] == ["a1", "a20"]
+    reader = ElanFile(path)
+    reader.populate(major_languages=None)
+    rows = reader.examples(include_unglossed=True)
+    assert [(row.id, row.gloss) for row in rows] == [("a1", "child-PL\tgo"), ("a10", ""), ("a20", "1SG\teat")]
+    assert rows[1].primary_text == "no words here" and rows[1].lgr_conformance == ""
+
+
+def test_a_tier_that_looks_like_sentences_is_preferred_to_one_that_looks_like_words(write):
+    # the word tier is at the root (a time subdivision of an ID tier is the usual case), the sentences one level down
+    words = tier("tx", "tx", [aligned("w1", "ts1", "ts2", "ba-ka"), aligned("w2", "ts2", "ts3", "tu"), aligned("w3", "ts3", "ts4", "lo")])
+    sentences = tier("text", "text", [ref("s1", "w1", "ba-ka tu lo")], parent="tx")
+    reader = ElanFile(write(eaf(words, sentences)))
+    reader.populate(major_languages=None)
+    rows = reader.examples(include_unglossed=True)
+    assert reader.tiers_used["sentence"] == ["text"] and [row.primary_text for row in rows] == ["ba-ka tu lo"]
+
+
+def test_the_sentence_tier_is_the_transcription_tier_closest_to_the_root_and_empty_sentences_are_skipped(write):
+    words = tier("tx2", "tx", [ref("t1", "a1", "ba-ka"), ref("t2", "a1", "tu")], parent="tx")  # a transcription of the words, one level down
+    sentences = tier("tx", "tx", [aligned("a1", "ts1", "ts2", "ba-ka tu"), aligned("a10", "ts2", "ts3", "  ")])
+    reader = ElanFile(write(eaf(sentences, words)))
+    reader.populate(major_languages=None)
+    rows = reader.examples(include_unglossed=True)
+    assert reader.tiers_used["sentence"] == ["tx"]
+    assert [row.id for row in rows] == ["a1"]  # the blank sentence a10 gives no row
+
+
 def test_a_gap_in_the_annotation_is_not_a_word_but_an_empty_word_with_a_gloss_is(write):
     # eldpy issue 22: "mi EMPTY casa" / "my EMPTY house" must give (mi, my) (casa, house), not an empty pair in between
     def sentence(gap_gloss):
@@ -256,6 +309,13 @@ def test_gb4e_example_with_small_capitals_and_a_footnote():
         "\\glt `The children go to the river'\\footnote{elicited}\n"
         "\\z\n\n"
     )
+
+
+def test_a_sentence_without_a_gloss_has_no_gll_line_and_is_its_own_vernacular_when_side_by_side():
+    row = Example("a10", 'mi "sa"', "", "", "I ate", "", "")
+    # \gll with empty lines would not compile: the sentence stands as plain text with its translation, whatever orthographic_line says
+    assert to_tex([row], standalone=False, orthographic_line=False) == "\\ea\\label{ex:a10}\nmi ``sa''\\\\\n\\glt `I ate'\n\\z\n\n"
+    assert to_tex([row], output_type="lines", standalone=False) == "\\verntrans{mi ``sa''}{I ate}\n"
 
 
 def test_a_standalone_document_has_preamble_and_end():

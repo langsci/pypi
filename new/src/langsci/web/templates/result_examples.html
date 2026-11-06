@@ -3,7 +3,7 @@
 {% block content %}
 <h1>{{ title }}</h1>
 {% if data.count %}
-<p>{{ data.count }} glossed {{ "sentence" if kind == "eaf2cldf" else "phrase" }}{{ "" if data.count == 1 else "s" }} found.
+<p>{{ data.count }} {% if not data.unglossed %}glossed {% endif %}{{ "sentence" if kind == "eaf2cldf" else "phrase" }}{{ "" if data.count == 1 else "s" }} found{% if data.unglossed %}, {{ data.unglossed }} of them without glosses{% endif %}.
 Download <a href="{{ url_for('main.download_examples', job_id=job_id, name='examples.csv') }}">examples.csv</a> or
 <a href="{{ url_for('main.download_examples', job_id=job_id, name='examples.tex') }}">examples.tex</a>.</p>
 {% if data.used %}
@@ -30,6 +30,10 @@ from the text area may change the tabs;</li>
 </div>
 {% elif kind == "eaf2cldf" %}
 <p class="notice">No glossed sentences were found.</p>
+{% if data.available_unglossed %}
+<p>The file has {{ data.available_unglossed }} sentence{{ "" if data.available_unglossed == 1 else "s" }} without glosses. To get them, tick
+<em>also the sentences that have no gloss</em> on the <a href="{{ url_for('main.eaf2cldf') }}">form</a>.</p>
+{% endif %}
 <p>A glossed sentence needs a gloss tier whose linguistic type is a known one (or one that you name on the
 <a href="{{ url_for('main.eaf2cldf') }}">form</a>). The tiers of your file are:</p>
 <table>

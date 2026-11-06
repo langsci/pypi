@@ -115,8 +115,8 @@ Duplicate keys within the file are reported.
 ### `eaf2cldf FILE.eaf... [--out DIR] [--languages en,es | any] [--latex TYPE]` and `flex2cldf FILE.flextext... [--out DIR] [--latex TYPE]`
 
 What the web service does at `/eaf2cldf` and `/flex2cldf`, on the command line: for every input file `NAME.csv` (the CLDF table `examples.csv`) and `NAME.tex` (LaTeX for `langsci-gb4e`) in DIR (default: the current directory).
-`--languages any` switches the language detection off; `--gloss-tier`, `--transcription-types` and the other `--*-types` name tiers (ELAN), `--object-language` and `--gloss-language` the FLEx languages; `--latex` is one of
-`examples`, `lines`, `columns`, `pages`, `translation`; `--no-primary-text`, `--standalone`, `--title`. A file that cannot be read is reported on stderr (exit status 1) and the others are converted; a file without any glossed sentence writes nothing.
+`--languages any` switches the language detection off; `--gloss-tier`, `--transcription-types` and the other `--*-types` name tiers (ELAN), `--unglossed` adds the sentences that have no gloss (empty analyzed words and glosses), `--object-language` and
+`--gloss-language` the FLEx languages; `--latex` is one of `examples`, `lines`, `columns`, `pages`, `translation`; `--no-primary-text`, `--standalone`, `--title`. A file that cannot be read is reported on stderr (exit status 1) and the others are converted; a file without any glossed sentence writes nothing.
 Details of the readers: "ELAN files" and "FLEx text exports" below. For a whole directory of ELAN files use `eafsurvey` first.
 
 ## Scripts
@@ -346,6 +346,11 @@ open("examples.tex", "w", encoding="utf-8").write(to_tex(rows, output_type="exam
 - A **translation** tier must be in one of `major_languages` (detected with `langdetect`, seeded, so the same file always gives the same answer), averaging at least 1.5 words per annotation; a **transcription**
   tier in one of them is not taken (it is the translation) and neither is a tier of running numbers. `major_languages=None` (in the web form: `any`) switches the detection off: the linguistic type alone decides
   (for text in which no language can be detected, and for a result that does not depend on `langdetect`). Without a gloss tier of a known type there are no examples.
+- **Sentences without glosses are left out** (by decision of the maintainer). `eaf.examples(include_unglossed=True)` (web form: *also the sentences that have no gloss*; command: `--unglossed`) adds them as rows with empty
+  `analyzed_word`, `gloss` and `lgr_conformance`. The sentences are the annotations of one transcription tier: first one that looks like sentences (more than 1.2 words per annotation) rather than like words, then the one
+  closest to the root of the hierarchy, then the one with most text (`eaf.tiers_used["sentence"]`); a glossed row stands in for its sentence; sentences with no text give no row. In LaTeX such a row is the text and the translation
+  without `\gll` (an empty `\gll` does not compile). On the 6,673 sample files the switch raises the number of files with rows from 1,174 to 5,552; where the chosen tier still holds single words (about 570 files)
+  the rows are words, not sentences (see `notes/eaf_investigation_and_plan.md`, question 2).
 - A row is `Example(id, primary_text, analyzed_word, gloss, translation, comment, lgr_conformance)`: words and glosses are tab separated, morphemes hyphen or equal-sign separated;
   `MORPHEME_ALIGNED` if every word has the hyphens and equal signs of its gloss, else `WORD_ALIGNED`; `PRIMARY TEXT NOT RETRIEVED` and `TRANSLATION NOT RETRIEVED` where nothing was found.
 - The XML is read **without entities and without network access**, so that an uploaded file cannot read files or fetch URLs; broken references (loops, parents that do not exist) leave the annotation out.

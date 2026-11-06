@@ -17,7 +17,8 @@ detection off: then the linguistic type of a tier alone decides.</p>
 {% for value, label in output_types.items() %}<option value="{{ value }}">{{ label }}</option>
 {% endfor %}</select></p>
 <p><label><input type="checkbox" name="orthographic_line" checked> a line with the primary text above the glossed line</label><br>
-<label><input type="checkbox" name="standalone"> a preamble and <code>\end{document}</code>, so that the file compiles on its own</label></p>
+<label><input type="checkbox" name="standalone"> a preamble and <code>\end{document}</code>, so that the file compiles on its own</label><br>
+<label><input type="checkbox" name="unglossed"> also the sentences that have no gloss (their analyzed words and glosses stay empty; in LaTeX they are the text and the translation only)</label></p>
 <p><label for="title">Title (for the preamble)</label><br>
 <input id="title" name="title" type="text" size="40"></p>
 <details>

@@ -220,3 +220,23 @@ def example(
     if "".join(row[1:4]).strip() == "":
         return None
     return row
+
+
+def unglossed_example(
+    sentence_id: str, text: str | None, translations: Mapping[str, str], comments: Mapping[str, str]
+) -> Example | None:
+    """One row for a sentence that has no gloss: its text, translation and comment, empty analyzed words and glosses and no
+    alignment (`lgr_conformance` is empty). None if the sentence has no text."""
+    primary = (text or "").strip()
+    if not primary:
+        return None
+    translation = _lookup(translations, sentence_id)
+    return Example(
+        sentence_id,
+        primary,
+        "",
+        "",
+        NOT_RETRIEVED_TRANSLATION if translation is None else translation,
+        comments.get(sentence_id, ""),
+        "",
+    )
