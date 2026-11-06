@@ -1,13 +1,116 @@
 Metadata-Version: 2.4
 Name: langsci
 Version: 0.1.0
-Summary: Tools for Language Science Press: LaTeX/BibTeX processing and conversion
-Requires-Python: >=3.13
+Summary: Tools for Language Science Press: LaTeX/BibTeX processing and conversion, catalog and distributor exports, download statistics, web services
+Author-email: Sebastian Nordhoff <sebastian.nordhoff@glottotopia.de>
+Classifier: Programming Language :: Python :: 3
+Classifier: Operating System :: OS Independent
+Requires-Python: >=3.11
+Description-Content-Type: text/markdown
 Provides-Extra: sanity
 Requires-Dist: Pillow; extra == "sanity"
 Provides-Extra: git
 Requires-Dist: GitPython; extra == "git"
+Provides-Extra: online
+Requires-Dist: requests; extra == "online"
+Requires-Dist: beautifulsoup4; extra == "online"
+Provides-Extra: wikidata
+Requires-Dist: requests; extra == "wikidata"
+Requires-Dist: wptools; extra == "wikidata"
+Provides-Extra: exports
+Requires-Dist: requests; extra == "exports"
+Requires-Dist: beautifulsoup4; extra == "exports"
+Requires-Dist: openpyxl; extra == "exports"
+Provides-Extra: onix
+Requires-Dist: lxml; extra == "onix"
+Provides-Extra: proofreading
+Requires-Dist: requests; extra == "proofreading"
+Requires-Dist: beautifulsoup4; extra == "proofreading"
+Requires-Dist: pypdf; extra == "proofreading"
+Requires-Dist: numpy; extra == "proofreading"
+Requires-Dist: matplotlib; extra == "proofreading"
+Provides-Extra: bod
+Requires-Dist: requests; extra == "bod"
+Requires-Dist: beautifulsoup4; extra == "bod"
+Requires-Dist: pyyaml; extra == "bod"
+Requires-Dist: PyPDF2<3; extra == "bod"
+Provides-Extra: webapp
+Requires-Dist: Flask; extra == "webapp"
+Requires-Dist: Pillow; extra == "webapp"
+Provides-Extra: stats
+Requires-Dist: matplotlib; extra == "stats"
 Provides-Extra: test
 Requires-Dist: pytest; extra == "test"
 Requires-Dist: Pillow; extra == "test"
 Requires-Dist: GitPython; extra == "test"
+Requires-Dist: requests; extra == "test"
+Requires-Dist: beautifulsoup4; extra == "test"
+Requires-Dist: openpyxl; extra == "test"
+Requires-Dist: lxml; extra == "test"
+Requires-Dist: Flask; extra == "test"
+Requires-Dist: matplotlib; extra == "test"
+Provides-Extra: all
+Requires-Dist: Pillow; extra == "all"
+Requires-Dist: GitPython; extra == "all"
+Requires-Dist: requests; extra == "all"
+Requires-Dist: beautifulsoup4; extra == "all"
+Requires-Dist: wptools; extra == "all"
+Requires-Dist: openpyxl; extra == "all"
+Requires-Dist: pypdf; extra == "all"
+Requires-Dist: numpy; extra == "all"
+Requires-Dist: matplotlib; extra == "all"
+Requires-Dist: pyyaml; extra == "all"
+Requires-Dist: PyPDF2<3; extra == "all"
+Requires-Dist: lxml; extra == "all"
+Provides-Extra: build
+Requires-Dist: pyinstaller; extra == "build"
+
+# langsci
+
+Tools for Language Science Press: converting Word/OpenDocument manuscripts to LaTeX, cleaning BibTeX, checking LaTeX sources against the
+LangSci guidelines, and the press's own code (catalog and distributor exports, example extraction for CLDF, download statistics) and web services.
+
+```sh
+python -m venv .venv
+.venv/bin/pip install -e ".[sanity,git]"     # from this directory; extras: see below
+.venv/bin/doc2tex manuscript.docx             # needs w2l (Writer2LaTeX); soffice for docx/doc
+.venv/bin/normalizebib localbibliography.bib
+```
+
+Python 3.11 or newer. Without extras only the commands `doc2tex` and `normalizebib` and the BibTeX/LaTeX libraries work.
+
+## What is where
+
+| Part | Contents | Extra |
+|---|---|---|
+| `langsci.bib`, `langsci.latex`, `langsci.conversion`, `langsci.cli` | the core: BibTeX normalising, plain references to BibTeX, LaTeX helpers, the guideline checker, the docx/odt converter, the commands | `sanity` (Pillow) for the checker |
+| `langsci.catalog` | the catalog of the press: books, per-book data (CSV), crawler, distributor exports (ONIX, KU, EBSCO, ...), title mapping | `online`, `exports`, `onix` |
+| `langsci.services`, `langsci.imtvault`, `langsci.resources` | Zenodo and Glottolog, the interlinear examples for the Lucene/CLDF store, reference lists | `online`, `wikidata` |
+| `langsci.downloads` | download statistics: add up the reports (OMP, OAPEN, Zenodo), plots and tables | `stats` |
+| `langsci.web` | the web services (doc2tex, txt2bib, normalizebib, guideline checks) for Apache + mod_wsgi | `webapp` |
+| `scripts/` | about 30 small scripts of the press, one binary each (`packaging/build_binaries.py`) | see `scripts/README.md` |
+| `deploy/` | `install.sh`: install and update the web services on a server | |
+
+## Documentation
+
+| For | Read |
+|---|---|
+| using the commands, the library, the scripts | [docs/user-guide.md](docs/user-guide.md) |
+| how the package is organised, where data live, the rules for changing it | [docs/architecture.md](docs/architecture.md) |
+| the download statistics (monthly report) | [docs/downloadstats.md](docs/downloadstats.md) |
+| the web services: what they do, security, settings | [docs/webapp.md](docs/webapp.md) |
+| installing the web services on a server | [docs/install.md](docs/install.md) |
+| logs, reports and monitoring of the web services | [docs/logging.md](docs/logging.md) |
+| the scripts and their extras | [scripts/README.md](scripts/README.md) |
+
+Working notes of the refactoring (findings, decisions, what is open) are in `../notes/`; start with `handover.md`.
+
+## Tests
+
+```sh
+.venv/bin/pip install -e ".[test]"
+.venv/bin/python -m pytest tests -q          # offline, about a minute; real documents and the network are not needed
+```
+
+`w2l`, `bwrap` and `git` make a few more tests run; without them those tests are skipped. The ONIX validity tests need the EDItEUR schemas
+(`LANGSCI_ONIX_SCHEMAS=/path`, or `validate_onix --fetch`).

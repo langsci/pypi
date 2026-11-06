@@ -123,6 +123,7 @@ class ElanFile:
         self.translations: dict[str, dict[str, dict[str, str]]] = {}
         self.comments: dict[str, dict[str, dict[str, str]]] = {}
         self.glossed_sentences: dict[str, dict[str, list]] = {}
+        self.tiers_used: dict[str, list[str]] = {}  # set by examples(): the TIER_IDs the rows come from, by kind
         try:
             self._references = {
                 _required(element, "ANNOTATION_ID"): _required(element, "ANNOTATION_REF")
@@ -235,7 +236,7 @@ class ElanFile:
 
         If there are several gloss tiers, `gloss_tier` (a TIER_ID) names the one to take; by default it is the
         one whose glosses vary most (a tier of repeated glosses is a tier of parts of speech or the like). Without a
-        gloss tier the result is empty.
+        gloss tier the result is empty. Afterwards `tiers_used` says which tiers the rows come from.
         """
         transcriptions = {
             annotation_id: text
@@ -243,11 +244,18 @@ class ElanFile:
             for with_ids in tiers_of_type.values()
             for annotation_id, text in with_ids
         }
-        translations = tiers.retain_translation_tier(self.translations)
-        comments = tiers.retain_comment_tier(self.comments)
+        translation_id, translations = tiers.retain_translation_tier(self.translations)
+        comment_id, comments = tiers.retain_comment_tier(self.comments)
+        gloss_id, glossed = tiers.retain_gloss_tier(self.glossed_sentences, gloss_tier)
         rows = []
-        for sentence in tiers.retain_gloss_tier(self.glossed_sentences, gloss_tier):
+        for sentence in glossed:
             row = tiers.example(sentence, transcriptions, self._children, translations, comments)
             if row is not None:
                 rows.append(row)
+        self.tiers_used = {
+            "transcription": [tier_id for tiers_of_type in self.transcriptions.values() for tier_id in tiers_of_type],
+            "translation": [translation_id] if translation_id else [],
+            "gloss": [gloss_id] if gloss_id else [],
+            "comment": [comment_id] if comment_id else [],
+        }
         return rows

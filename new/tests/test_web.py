@@ -680,6 +680,36 @@ def test_eaf2cldf_with_languages_any_does_not_detect_languages(client):
     assert "&#34;The children go to the river&#34;" in html and "&#34;TRANSLATION NOT RETRIEVED&#34;" not in html
 
 
+def test_the_result_page_says_which_tiers_were_used_and_how_many_examples_have_no_translation(client):
+    html = page(convert_eaf(client, languages="es"))  # the translations are English: none is accepted
+    assert "Where the rows come from" in html
+    assert "<tr><td>gloss</td><td>gl</td><td>gloss</td></tr>" in html
+    assert "<tr><td>transcription</td><td>tx</td><td>tx</td></tr>" in html
+    assert "2 of 2 have no translation" in html
+
+
+def test_the_csv_and_the_latex_can_be_downloaded_as_files_with_their_tabs(client):
+    response = upload(client, "/eaf2cldf", "eaffile", "t.eaf", eaf_text(), languages="any", orthographic_line="on")
+    job_id = response.headers["Location"].rsplit("/", 1)[-1]
+    assert f"/download/{job_id}/examples.csv" in page(client.get(response.headers["Location"]))
+    csv_file = client.get(f"/download/{job_id}/examples.csv")
+    assert csv_file.status_code == 200 and csv_file.mimetype == "text/csv"
+    assert 'attachment; filename="examples.csv"' in csv_file.headers["Content-Disposition"] and csv_file.headers["Cache-Control"] == "no-store"
+    assert "ba-ka\ttu\tlo" in csv_file.get_data(as_text=True)  # the tabs are there
+    tex_file = client.get(f"/download/{job_id}/examples.tex")
+    assert tex_file.status_code == 200 and "\\ea\\label{ex:a1}" in tex_file.get_data(as_text=True)
+
+
+def test_only_the_two_files_of_an_examples_job_can_be_downloaded(client):
+    response = upload(client, "/eaf2cldf", "eaffile", "t.eaf", eaf_text(), languages="any")
+    job_id = response.headers["Location"].rsplit("/", 1)[-1]
+    for name in ("result.json", "examples.xml", "..%2Frequest.json"):
+        assert client.get(f"/download/{job_id}/{name}").status_code == 404
+    assert client.get("/download/" + "0" * 32 + "/examples.csv").status_code == 404
+    other = upload(client, "/sanity", "texbib", "ch.tex", b"Hello  world\n").headers["Location"].rsplit("/", 1)[-1]
+    assert client.get(f"/download/{other}/examples.csv").status_code == 404  # a job of another kind
+
+
 # --- flex2cldf ---------------------------------------------------------------------------------------------------------------
 
 

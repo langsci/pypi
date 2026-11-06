@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from urllib.parse import quote
 
-from flask import Blueprint, abort, current_app, g, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, Response, abort, current_app, g, redirect, render_template, request, send_file, url_for
 
 from langsci.web import repos, sanityview
 from langsci.web.uploads import UserError, check_suffix, display_name, read_text, save_upload, validate_odt
@@ -224,7 +224,7 @@ def result(job_id):
     meta = json.loads((job.path / "meta.json").read_text(encoding="utf-8"))
     data = json.loads(job.result_file.read_text(encoding="utf-8"))["data"]
     if meta["kind"] in ("eaf2cldf", "flex2cldf"):
-        return render_template("result_examples.html", title=meta["title"], kind=meta["kind"], data=data)
+        return render_template("result_examples.html", title=meta["title"], kind=meta["kind"], data=data, job_id=job.id)
     if meta["kind"] == "doc2tex":
         zip_url = overleaf = download_path = None
         if data["zip"] and job.zip_file.is_file():
@@ -247,6 +247,23 @@ def download(job_id):
     if job is None or not job.zip_file.is_file():
         abort(404)
     return send_file(job.zip_file, mimetype="application/zip", as_attachment=True, download_name="langsci-project.zip")
+
+
+EXAMPLE_FILES = {"examples.csv": ("csv", "text/csv"), "examples.tex": ("tex", "application/x-tex")}
+
+
+@bp.get("/download/<job_id>/<name>")
+def download_examples(job_id, name):
+    """The csv or the LaTeX of a finished `eaf2cldf` or `flex2cldf` job as a file (tabs inside csv cells do not survive a copy
+    from a text area)"""
+    job = _jobs().get(job_id)
+    if name not in EXAMPLE_FILES or job is None or not job.result_file.is_file() or not (job.path / "meta.json").is_file():
+        abort(404)
+    if json.loads((job.path / "meta.json").read_text(encoding="utf-8"))["kind"] not in ("eaf2cldf", "flex2cldf"):
+        abort(404)
+    key, mimetype = EXAMPLE_FILES[name]
+    data = json.loads(job.result_file.read_text(encoding="utf-8"))["data"]
+    return Response(data[key], mimetype=mimetype, headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
 
 
 # --- ELAN and FLEx to CLDF and LaTeX ---------------------------------------------------------------------------------------

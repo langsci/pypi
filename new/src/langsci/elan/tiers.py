@@ -79,8 +79,11 @@ def increment_key(annotation_id: str | None) -> str | None:
     return f"{match.group(1)}{match.group(2)}{int(match.group(3)) + 1}"
 
 
-def retain_translation_tier(translations: Mapping[str, Mapping[str, dict[str, str]]]) -> dict[str, str]:
-    """Among the translation tiers, the one with most characters (the last one if there is a tie)."""
+def retain_translation_tier(
+    translations: Mapping[str, Mapping[str, dict[str, str]]],
+) -> tuple[str | None, dict[str, str]]:
+    """`(tier ID, tier)` of the translation tier with most characters (the last one if there is a tie); `(None, {})` if there is none."""
+    best_id: str | None = None
     best: dict[str, str] = {}
     best_count = 0
     for tiers_of_type in translations.values():
@@ -88,38 +91,37 @@ def retain_translation_tier(translations: Mapping[str, Mapping[str, dict[str, st
             count = sum(len(text) for text in tier.values())
             if count >= best_count:
                 best_count = count
-                best = tier
+                best_id, best = tier_id, tier
                 log.info("retaining translation tier %s (%d characters)", tier_id, count)
-    return best
+    return best_id, best
 
 
-def retain_comment_tier(comments: Mapping[str, Mapping[str, dict[str, str]]]) -> dict[str, str]:
-    """The last comment tier of the last linguistic type; empty if there is none."""
+def retain_comment_tier(comments: Mapping[str, Mapping[str, dict[str, str]]]) -> tuple[str | None, dict[str, str]]:
+    """`(tier ID, tier)` of the last comment tier of the last linguistic type; `(None, {})` if there is none."""
     for tiers_of_type in reversed(list(comments.values())):
-        for tier in reversed(list(tiers_of_type.values())):
-            return tier
-    return {}
+        for tier_id, tier in reversed(list(tiers_of_type.items())):
+            return tier_id, tier
+    return None, {}
 
 
 def retain_gloss_tier(
     glossed: Mapping[str, Mapping[str, list[dict[str, list[list[Any]]]]]], tier_name: str | None = None
-) -> list[dict[str, list[list[Any]]]]:
-    """The gloss tier called `tier_name`; without a name, the one with the highest ratio of distinct glosses.
-
-    A tier with no gloss (ratio 0) is never chosen.
-    """
+) -> tuple[str | None, list[dict[str, list[list[Any]]]]]:
+    """`(tier ID, sentences)` of the gloss tier called `tier_name`; without a name, of the one with the highest ratio of
+    distinct glosses. A tier with no gloss (ratio 0) is never chosen; `(None, [])` if there is none."""
     best_ratio = 0.0
+    best_id: str | None = None
     best: list[dict[str, list[list[Any]]]] = []
     for tiers_of_type in glossed.values():
         for tier_id, sentences in tiers_of_type.items():
             if tier_name and tier_id == tier_name:
-                return sentences
+                return tier_id, sentences
             all_glosses = [pair[1] for sentence in sentences for pairs in sentence.values() for pair in pairs]
             ratio = len(set(all_glosses)) / len(all_glosses) if all_glosses else 0
             if ratio > best_ratio:
                 best_ratio = ratio
-                best = sentences
-    return best
+                best_id, best = tier_id, sentences
+    return best_id, best
 
 
 def glossed_sentences(

@@ -27,10 +27,11 @@ Turn the user's `langsci` code (`old/`) into one clean installable package in `n
 |---|---|
 | Package `langsci` with `bib`, `latex`, `conversion`, `cli` | migrated, tested; `doc2tex` and `normalizebib` are console commands |
 | Package `langsci` with `catalog`, `services`, `resources`, `imtvault`, `_vendor` | migrated 2026-11-05, see 5.1 |
+| Packages `langsci.igt` (rows and gb4e writer), `langsci.elan` (ELAN files), `langsci.flex` (FLEx text exports) | 2026-11-06, see 5.10 and `notes/eaf_investigation_and_plan.md`; web `/eaf2cldf` and `/flex2cldf` work |
 | Scripts `bibscripts`, `textools`, and the press scripts (`omptools`, `proofreadingtools`, `zenodotools`, `exports`, `bodtools`, `paperhivetools`, `imtvault`) | in `new/scripts/`, listed in `new/scripts/README.md` |
-| Tests | 464 default tests (about a minute) + 3 opt-in corpus tests (about 6 minutes for the whole corpus) |
+| Tests | about 560 default tests (about a minute; `test_robustness.py` is the slowest part) + opt-in corpus tests (`pytest -m corpus`; the ELAN ones need `test_input/eaf`, `eaf_golden.json`, or `$LANGSCI_EAF_SURVEY`) |
 | Phase 4.1 (unused imports) | done |
-| Findings | F1-F61, see `notes/findings.md`; fixed ones are covered by tests |
+| Findings | F1-F66, see `notes/findings.md`; fixed ones are covered by tests |
 | Documentation | `new/README.md` (overview and index), `new/docs/` (user guide, architecture, manuals); the package is organised as in `new/docs/architecture.md` |
 
 Bib parsing (the last work item): `parsefields` in `new/src/langsci/bib/bibtools.py` accepts
@@ -181,9 +182,9 @@ Not done, and why:
   skeleton without fonts (`langsci/conversion/skeleton`, moved there from `langsci/web`: it belongs to `ziptex`), deployment templates in `langsci/web/deploy/*.in` (written by `python -m langsci.web.deploy`), `new/deploy/install.sh` (first deployment from the
   checkout, updates from PyPI), manual `new/docs/install.md`. Docs: `new/docs/webapp.md`, `new/docs/logging.md`; review of the old app and the canonical/stale verdict: `notes/webapp_review.md`; findings F52-F56.
 - Verified with a private Apache 2.4.69 + mod_wsgi 5.0.2 (`apt-get download libapache2-mod-wsgi-py3`, `dpkg -x`, no root needed). The system-wide install (a2enmod, user, cron, logrotate) is untested.
-- Placeholders `/eaf2cldf`, `/flex2cldf` (501): the CLDF code will come from the package `eldpy`, to be reviewed. Pandoc may replace soffice/w2l (task function `doc2tex` in `worker.py` is the only place).
+- `/eaf2cldf` and `/flex2cldf` convert since 2026-11-06 (`langsci.elan`, `langsci.flex`, task functions in `worker.py`; see 5.10). Pandoc may replace soffice/w2l (task function `doc2tex` in `worker.py` is the only place).
 - Decided: logging/monitoring (`logging.md`): mails to info@langsci-press.org, no uptime monitor, retention as proposed; **no authentication and no rate limiting** (open service, not a target). Open: F55 (skeleton class vs TeX Live 2026), sandbox adoption in production.
-- **Future: the web service will require the package `eldpy`** (to be reviewed and converted, as for CLDF): then a dependency of the `webapp` extra in `pyproject.toml`, and the converted code goes into `langsci`'s own layering (`tests/test_layering.py`) or stays an external dependency, to be decided with the user.
+- The web service does **not** need the package `eldpy` any more: its ELAN part is `langsci.elan` (dependencies `lxml`, `langdetect` in the `webapp` extra); the archive and report part is a separate project, deprioritised (5.10).
 
 ### 5.6 Download statistics (state after 2026-11-05)
 
@@ -203,18 +204,21 @@ Not done, and why:
 - Left as it is, on purpose: scripts in two styles (old plain scripts, new thin ones: moving 30 scripts gains nothing); `downloads/data/zenodo_shared_records.csv` (one row; becomes a `books.csv` column if more of them appear); `catalog` (crawler, records, exports, per-book data) in one subpackage: they share the book record and nothing outside depends on the parts.
 - Open: **no license** in `pyproject.toml` (not invented: needed before publishing on PyPI). Done on 2026-11-05 by the user's decision: the root `langsci_tests.py` is deleted, `catalogmetadata.ROMANCE` is deleted (F44), book 77 is no longer in `books.csv` (it has the default metalanguage), book 401 is "French schwa: Phonological analysis in light of quantitative data" (added to `titles.csv`).
 
-### 5.9 Next session (decided by the user, 2026-11-05)
+### 5.9 Next session (state after 2026-11-06)
 
-- **First: reflect on the integration of `eldpy`** (to be reviewed and converted; the web service will eventually require it, see 5.5). Questions to bring: where it sits in the layering (`tests/test_layering.py`, `new/docs/architecture.md`: a subpackage of `langsci`, or an external dependency of the `webapp` extra); what `/eaf2cldf` and `/flex2cldf` need from it (input types, the old options in `notes/webapp_review.md` section 2); how its work runs in the web worker (`langsci.web.worker` task functions, limits, sandbox, timeouts); tests that do not need real corpus data.
-- Read `old/further_instructions` first (the user adds instructions there), then this file.
-- Nothing is half-done: the working tree is committed (last commit `29dafdc` and the notes commit after it); the local dev server was stopped.
+- Read `old/further_instructions` first (the user adds instructions there), then this file, then `notes/eaf_investigation_and_plan.md`.
+- **Waiting for the user's decisions** (section 4 of that note): B sentences without glosses (59 % of the files have no glossing), C sentence ancestors for time-subdivided word tiers (18 % of the examples are one word each), D the gloss
+  type `mgl`, E a structural fallback for the gloss tier, F (done: `languages=any`; open: show on the result page which tiers were used). Questions asked and not answered: the naming (`igt`/`elan`/`flex` was chosen without an answer; the
+  user had agreed to `langsci.elan`), whether to keep language detection at all.
+- Other open items: the credentials in `inbox/eldpy` (user), `/workspace/langsci_refactor` (user deletes), the 4 unreadable files in `inbox/eldpy/eldpy/dist` and `.kate-swp` (not needed), plan step "batch upload / zip" for the web service.
+- Working tree committed except what the last session left (see `git status`); the local dev server was not started.
 
 ### 5.10 eldpy decisions (2026-11-06; details in `notes/eldpy_review.md`)
 
 - The dev directory of eldpy was supplied in `/shared/inbox/eldpy/` (read only). **Never download from PyPI (or anywhere) without the user's explicit authorisation** (the user's rule, 2026-11-06; `langdetect` was authorised for `.venv`). Base location of the work is now `/shared/langsci_refactor` (the old `/workspace/langsci_refactor` is left for the user to delete).
 - Decided: job A (ELAN file to interlinear examples) goes into **`langsci.elan`** (deps `lxml`, `langdetect`; extra `elan`); job B (archive survey and reports) becomes a separate `eldpy` project later, **deprioritised** (harvesting and crawling got harder: bot traffic and security measures); job C (corpus analysis) and the LOD code (`lod/*`, Wikidata files) are **dropped**.
 - Sample files from the user: `inbox/testeafs/` (155 eaf) and `inbox/testflex/` (9 Navajo flextext), copied to the git-ignored `test_input/eaf/` and `test_input/flextext/`.
-- `/flex2cldf` stays a placeholder for now. **Much later (user): rewrite the package `cldflex` (by fmatter, available from PyPI and GitHub) inside `langsci`.** Not now; nothing from it was downloaded.
+- `cldflex` was downloaded **with the user's permission** (only that package) to `/shared/ref/cldflex/` (GitHub tarball, not installed, not run); `langsci.flex` is the rewrite of its corpus part (F65), `/flex2cldf` works. LIFT, lexicon links and the CLDF dataset writer are still not done.
 - Credentials found in the dev directory (`.env-prod`, `pseudorun.py`, a TLA cookie in `get_tla_sizes.py`) are the user's to remove and rotate; never copy them.
 
 ## 6. Working style that the user expects

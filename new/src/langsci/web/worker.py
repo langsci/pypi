@@ -115,7 +115,21 @@ def eaf2cldf(job: Path, params: dict, config: dict) -> dict:
         orthographic_line=params.get("orthographic_line", True),
         standalone=params.get("standalone", False),
     )
-    return {"count": len(examples), "csv": to_csv(examples), "tex": tex, "tiers": eaf.tier_overview()}
+    types = dict(eaf.tier_overview())
+    used = [
+        {"kind": kind, "tier": tier_id, "type": types.get(tier_id, "")}
+        for kind, tier_ids in eaf.tiers_used.items()
+        for tier_id in tier_ids
+    ]
+    without_translation = sum(1 for row in examples if row.translation == "TRANSLATION NOT RETRIEVED")
+    return {
+        "count": len(examples),
+        "csv": to_csv(examples),
+        "tex": tex,
+        "tiers": eaf.tier_overview(),
+        "used": used,
+        "without_translation": without_translation,
+    }
 
 
 def flex2cldf(job: Path, params: dict, config: dict) -> dict:

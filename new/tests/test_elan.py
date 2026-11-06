@@ -106,6 +106,19 @@ def test_without_language_detection_the_linguistic_type_alone_decides(write, mon
     assert read_examples(write(eaf(*standard_tiers())), major_languages=None) == [FIRST, SECOND]
 
 
+def test_the_tiers_the_rows_come_from_are_reported(write):
+    path = write(eaf(*standard_tiers()))
+    reader = ElanFile(path)
+    reader.populate(major_languages=None)
+    reader.examples()
+    assert reader.tiers_used == {"transcription": ["tx"], "translation": ["ft"], "gloss": ["gl"], "comment": ["note"]}
+    assert reader.tier_overview()[0] == ("tx", "tx")
+    without = ElanFile(write(eaf(*[t for t in standard_tiers() if 'TIER_ID="gl"' not in t]), name="no_gloss.eaf"))
+    without.populate(major_languages=None)
+    without.examples()
+    assert without.tiers_used["gloss"] == [] and without.tiers_used["translation"] == ["ft"]
+
+
 def test_csv_has_the_columns_of_the_cldf_examples_table(write):
     rows = list(csv.reader(io.StringIO(to_csv(read_examples(write(eaf(*standard_tiers())))))))
     assert rows[0] == ["ID", "Primary_Text", "Analyzed_Word", "Gloss", "Translated_Text", "Comment", "LGRConformance"]

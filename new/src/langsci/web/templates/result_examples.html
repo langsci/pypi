@@ -3,10 +3,21 @@
 {% block content %}
 <h1>{{ title }}</h1>
 {% if data.count %}
-<p>{{ data.count }} glossed {{ "sentence" if kind == "eaf2cldf" else "phrase" }}{{ "" if data.count == 1 else "s" }} found.</p>
+<p>{{ data.count }} glossed {{ "sentence" if kind == "eaf2cldf" else "phrase" }}{{ "" if data.count == 1 else "s" }} found.
+Download <a href="{{ url_for('main.download_examples', job_id=job_id, name='examples.csv') }}">examples.csv</a> or
+<a href="{{ url_for('main.download_examples', job_id=job_id, name='examples.tex') }}">examples.tex</a>.</p>
+{% if data.used %}
+<table>
+<caption>Where the rows come from</caption>
+<tr><th>kind of tier</th><th>tier</th><th>linguistic type</th></tr>
+{% for tier in data.used %}<tr><td>{{ tier.kind }}</td><td>{{ tier.tier }}</td><td>{{ tier.type }}</td></tr>
+{% endfor %}</table>
+{% if data.without_translation %}<p class="notice">{{ data.without_translation }} of {{ data.count }} have no translation.</p>{% endif %}
+{% endif %}
 <ul>
 <li><b>csv</b> is the CLDF table <code>examples.csv</code>{% if kind == "eaf2cldf" %}; where a transcription or a translation could not be found, the cell says
-<code>PRIMARY TEXT NOT RETRIEVED</code> or <code>TRANSLATION NOT RETRIEVED</code>{% endif %};</li>
+<code>PRIMARY TEXT NOT RETRIEVED</code> or <code>TRANSLATION NOT RETRIEVED</code>{% endif %}. Words and glosses are separated by tabs inside the cells: use the download, copying
+from the text area may change the tabs;</li>
 <li><b>latex</b> is the same for the <code>langsci-gb4e</code> package.</li>
 </ul>
 <div class="tabs">

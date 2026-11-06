@@ -1,7 +1,7 @@
 # The 6.6k ELAN files: investigation, attack plan, web plan (2026-11-06)
 
-Everything below is **aggregate**: counts and tier-structure statistics, no text of the files. The measuring scripts were throwaway scripts in `/tmp/eaf_survey/`
-(`survey.py`, `tiers2.py`, `analyze.py`, `fuzz.py`); the numbers can be reproduced with `langsci.elan` and a directory of files (see 6).
+Everything below is **aggregate**: counts and tier-structure statistics, no text of the files. The numbers come from the tool `scripts/elantools/eafsurvey.py`
+(`langsci.elan.survey`; it reproduces the table of section 3) and from throwaway scripts in `/tmp/eaf_survey/` for the tier statistics and the fuzzing (see 6).
 
 ## 1. The corpus
 
@@ -98,13 +98,55 @@ Not done and not planned now: `LIFT` dictionaries and wordlists (`cldflex dictio
 ## 6. How to reproduce
 
 ```sh
-# per-file facts: structure, what langsci.elan finds (detection off), time
-/tmp/eaf_survey/survey.py    # throwaway; ElanFile(path).populate(major_languages=None); .examples()
-# fuzzing
-/tmp/eaf_survey/fuzz.py SEED N
+# the counts of section 3, for any directory of ELAN files (detection off by default; --csv gives one row per file)
+.venv/bin/python new/scripts/elantools/eafsurvey.py /shared/inbox/testeafs --csv survey.csv
+# the opt-in guard: no crash, no file slower than 30 s
+LANGSCI_EAF_SURVEY=/shared/inbox/testeafs .venv/bin/python -m pytest -o addopts="" -m corpus new/tests/corpus/test_elan_survey_corpus.py -s
 ```
-The scripts are not in the repository on purpose (they read the maintainer's private files). Step G turns them into a documented tool.
 
-## 7. Fuzzing, further rounds
+Step G (the tool) and step H (the guard) are done. The tier statistics (depth, shape of the texts) and the fuzzing script were throwaway (`/tmp/eaf_survey/tiers2.py`, `fuzz.py`: they read the
+maintainer's private files); the *guarantee* of the fuzzing is now a permanent test, `tests/test_robustness.py`: seeded mutations of a synthetic ELAN and a synthetic FLEx file
+(truncation, damaged bytes, missing attributes, references into nowhere and into loops, duplicated and misplaced elements, odd texts, 100,000 nested elements, a chain of 20,000 references): only
+`ElanError`/`FlexError`, results that can be written as CSV and LaTeX.
 
-(filled in below when the rounds are finished)
+## 7. Fuzzing, all rounds
+
+| Round | Cases | Read | Refused (`ElanError`/`FlexError`) | Other exceptions | Timeouts | Slowest |
+|---|---|---|---|---|---|---|
+| seed 1 | 3,000 | 1,443 | 1,557 | **0** | 0 | 0.33 s |
+| seeds 21, 22, 23 (3 x 6,000) | 18,000 | 8,432 | 9,568 | **0** | 0 | 0.89 s |
+
+(A round of three runs with the same seed was a mistake of the shell and is not counted.) The fuzzer works on real files below 400 KB (60 ELAN files and the 9 FLEx files of the first delivery; 4 of 5 cases ELAN, 1 of 5 FLEx)
+and also writes the rows as CSV and LaTeX. The permanent version is `tests/test_robustness.py`.
+
+## 8. Web integration: state and plan
+
+**State (2026-11-06).** `/eaf2cldf` and `/flex2cldf` convert one uploaded file (worker subprocess with CPU, file-size and wall-clock limits and the optional sandbox, like `doc2tex`; no network; the upload is deleted when the job
+is finished, the result kept for a day): form with the options, result page with two tabs (csv, latex), refusals with the reader's own message and without a server path, an overview of the tiers when nothing is found. Options:
+languages of the translations (or `any`: no detection), the types of the four kinds of tiers, the gloss tier, the LaTeX type, primary-text line, standalone preamble, title; for FLEx the two languages. Tests: `tests/test_web.py`
+(real workers), `tests/test_robustness.py`.
+
+**Capacity, measured on the 6,673 files** (the web numbers are for one file, as the service takes one):
+
+| | |
+|---|---|
+| largest file | 14.5 MB, read in 0.56 s, peak memory 138 MB (about 10 times the file size); the upload limit is 25 MB (`MAX_CONTENT_LENGTH`), so at most about 250 MB per worker [INFERENCE for the upper end] |
+| most examples in a file | 1,629: csv 0.2 MB, latex 0.2 MB; 3 files have more than 1,000, none more than 5,000: a result page of a few hundred KB, no paging needed |
+| time | median 1 ms, slowest file 0.56 s: the timeout of 120 s (`TIMEOUTS`) is generous; `MAX_JOBS` = 2 workers at a time are enough for single files |
+| memory limit of a worker | not set (only CPU and file size): `RLIMIT_AS` would stop a pathological upload before the machine swaps; it must not be set for `doc2tex` (Java); so per task: `MEMORY_LIMITS = {"eaf2cldf": 1 GB, "flex2cldf": 1 GB}` (to be added) |
+
+**Plan, in this order** (each step small, with a test):
+
+1. **(done)** **Say which tiers were used** on the result page (transcription, translation, gloss, comment: tier ID and linguistic type) and how many examples have no translation. It answers "why is my translation missing" without reading a manual,
+   and shows a wrong choice at once. (`ElanFile.tiers_used` after `examples()`.)
+2. **(done)** **Download the two results as files** (`examples.csv`, `examples.tex`, with `Content-Disposition`), next to the text areas. A CSV with tabs inside the cells (words and glosses are tab separated) does not survive copying
+   out of a text area; this is the more urgent reason, the size is not.
+3. The decisions B, C, E of section 4 become **options** of the form (a tick box each, default as now) once the maintainer has decided; the result page names what was done ("sentences without glosses": n).
+4. **Command line twin**: `eaf2cldf FILE` and `flex2cldf FILE` as console commands (like `doc2tex`), writing `examples.csv` and `examples.tex`, so that the same conversion runs on a laptop without the web service (the binaries are built
+   from the commands). Bulk work (the 6.6k files) belongs here, not on the server: a directory option (`--out DIR`) and the survey table.
+5. **Several files at once** only if wanted: up to 20 files or one zip, total size limited, one result table with a row per file (name, category, number of examples, error) and one zip with the results; every file in its own worker
+   (limits apply per file; a refused file does not stop the others). Not planned for the first release: authentication, a queue with e-mail notification, anything that keeps manuscripts longer than a day.
+6. Memory limit per task (see the table), counts of examples in the event log (a number, no content), a line in `docs/logging.md`.
+7. Documentation: the user guide section "What to expect from real files" is linked from the form; examples of tier names that are recognised.
+
+**Not for the web service:** the survey of a corpus (`eafsurvey`), archive harvesting (deprioritised), the CLDF dataset writer of `cldflex` (LIFT, lexicon links).

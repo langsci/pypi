@@ -82,12 +82,14 @@ cron mail on crashes and time-outs, logrotate. Strategy, formats, retention prop
 
 ## `eaf2cldf`: ELAN files to glossed examples
 
-`POST /eaf2cldf` takes one `.eaf` file (`eaffile`, at most `MAX_CONTENT_LENGTH`) and these fields (all optional): `languages` (ISO 639-1 codes of the translations, default `en`; a
-translation tier must be in one of them, a transcription tier must not), `gloss_tier` (a `TIER_ID`, else the tier with the most varied glosses), the linguistic types of the four kinds of tiers
+`POST /eaf2cldf` takes one `.eaf` file (`eaffile`, at most `MAX_CONTENT_LENGTH`) and these fields (all optional): `languages` (ISO 639-1 codes of the translations, default `en`, or `any`: no language detection, the linguistic type
+of a tier alone decides; a translation tier must be in one of the languages, a transcription tier must not), `gloss_tier` (a `TIER_ID`, else the tier with the most varied glosses), the linguistic types of the four kinds of tiers
 (`transcription_types`, `translation_types`, `gloss_types`, `comment_types`, comma separated; default: the names in `langsci/elan/data/tier_types.csv`), and for the LaTeX
 `output_type` (`examples`, `lines`, `columns`, `pages`, `translation`), `orthographic_line`, `standalone`, `title`. The old form's `spanish` checkbox became `languages=en,es`.
-The result page shows the CLDF table `examples.csv` (`ID, Primary_Text, Analyzed_Word, Gloss, Translated_Text, Comment, LGRConformance`) and the LaTeX (`langsci-gb4e`); if no glossed sentence is found it lists the
-tiers of the file and their linguistic types, which is what to look at before naming types on the form. Typical time: below one second for a 3 MB file (`TIMEOUTS["eaf2cldf"]` is 120 s).
+The result page shows the CLDF table `examples.csv` (`ID, Primary_Text, Analyzed_Word, Gloss, Translated_Text, Comment, LGRConformance`) and the LaTeX (`langsci-gb4e`), a table of **the tiers the rows come from**
+(transcription, translation, gloss, comment: tier and linguistic type) with the number of examples that have no translation, and **downloads** of both (`GET /download/<job>/examples.csv` and `examples.tex`; the tabs inside
+the cells of the csv do not survive a copy from a text area). If no glossed sentence is found it lists the tiers of the file and their linguistic types, which is what to look at before naming types on the form.
+Typical time: below one second for a 3 MB file (`TIMEOUTS["eaf2cldf"]` is 120 s).
 
 The work is the task function `eaf2cldf` in `worker.py` (own process, limits and sandbox like `doc2tex`; no network). `langsci.elan` reads the XML without entities and without network access
 (an upload is untrusted) and imports only `lxml` and `langdetect`; the code is described in `new/docs/user-guide.md` ("ELAN files"). The uploaded file is deleted when the job is finished; the result is kept for a day.

@@ -133,6 +133,7 @@ DESCRIPTIONS = {
     "dezoterorize": "turns Zotero keys into LangSci keys (FILE.bib)",
     "doc2tex": "converts odt/docx/doc to LaTeX (FILE); needs w2l, and soffice for docx/doc",
     "downloadstats": "adds up the download reports (OMP, OAPEN, Zenodo, history) and writes plots and tables (--dir DIR)",
+    "eafsurvey": "surveys a directory of ELAN files: what the tools find in them (counts by category, one CSV row per file; DIR [--csv F] [--languages any])",
     "extractgll": "extracts interlinear glossed examples from the tex files of the books into JSON",
     "fixindex": "fixes the sorting of the XeLaTeX index files main.adx/.ldx/.sdx in place",
     "generate_catalog": "tab-separated catalog table of the books (--chapters adds chapter rows)",
