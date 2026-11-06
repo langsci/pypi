@@ -41,7 +41,7 @@ The core (`latex`, `bib`, `conversion`, `cli`) knows nothing of the press (`cata
 | `latex` | LaTeX text helpers, `texpatterns`, the guideline checker (`sanity`), index tools | no | `sanity` (images) |
 | `bib` | `normalize`, `Record` (a plain-text reference or BibTeX record), nouns and patterns | no | |
 | `conversion` | `convert` (docx/odt -> LaTeX with `w2l`), `Document`, `ziptex`, the **LaTeX skeleton** (`conversion/skeleton/`) that `ziptex` puts into the zip | no (`w2l`, `soffice` are programs) | |
-| `cli` | the commands `doc2tex`, `normalizebib` | no | |
+| `cli` | the commands `doc2tex`, `normalizebib`, `eaf2cldf`, `flex2cldf` (the last two are the conversions of the web service on the command line) | no | |
 | `igt` | **interlinear glossed text**: `Example` (one glossed sentence = a row of the CLDF table `examples.csv`), `to_csv`, `to_tex` (LaTeX for `langsci-gb4e`: examples, lines, columns, pages, translation), `lgr_conformance`; standard library only | no | |
 | `elan` | glossed sentences from **ELAN files** (`.eaf`): `ElanFile` (tiers recognised by the name of their linguistic type, `data/tier_types.csv`); the part of the author's package `eldpy` that the web service needs | no | `elan` (`lxml`, `langdetect`) |
 | `flex` | glossed phrases from **FLEx text exports** (`.flextext`): `read_examples`; conventions of `cldflex` (F. Matter), rewritten without Glottolog, pandas and click | no | `flex` (`lxml`) |

@@ -142,8 +142,8 @@ languages of the translations (or `any`: no detection), the types of the four ki
 2. **(done)** **Download the two results as files** (`examples.csv`, `examples.tex`, with `Content-Disposition`), next to the text areas. A CSV with tabs inside the cells (words and glosses are tab separated) does not survive copying
    out of a text area; this is the more urgent reason, the size is not.
 3. The decisions B, C, E of section 4 become **options** of the form (a tick box each, default as now) once the maintainer has decided; the result page names what was done ("sentences without glosses": n).
-4. **Command line twin**: `eaf2cldf FILE` and `flex2cldf FILE` as console commands (like `doc2tex`), writing `examples.csv` and `examples.tex`, so that the same conversion runs on a laptop without the web service (the binaries are built
-   from the commands). Bulk work (the 6.6k files) belongs here, not on the server: a directory option (`--out DIR`) and the survey table.
+4. **(done)** **Command line twin**: `eaf2cldf FILE...` and `flex2cldf FILE...` as console commands (like `doc2tex`; `langsci.cli.eaf2cldf`, `.flex2cldf`), writing `NAME.csv` and `NAME.tex` for every file into `--out DIR`, so that the same conversion runs on a
+   laptop without the web service (the binaries are built from the commands). Bulk work (the 6.6k files) belongs here, not on the server; `eafsurvey` gives the table first.
 5. **Several files at once** only if wanted: up to 20 files or one zip, total size limited, one result table with a row per file (name, category, number of examples, error) and one zip with the results; every file in its own worker
    (limits apply per file; a refused file does not stop the others). Not planned for the first release: authentication, a queue with e-mail notification, anything that keeps manuscripts longer than a day.
 6. Memory limit per task (see the table), counts of examples in the event log (a number, no content), a line in `docs/logging.md`.

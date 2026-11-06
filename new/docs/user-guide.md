@@ -6,7 +6,7 @@ library; the other manuals: [package organisation](architecture.md), [download s
 [web services](webapp.md), [installing them on a server](install.md), [logs and monitoring](logging.md). Overview: [README](../README.md).
 
 - [Installation](#installation)
-- [Commands](#commands): `doc2tex`, `normalizebib`
+- [Commands](#commands): `doc2tex`, `normalizebib`, `eaf2cldf`, `flex2cldf`
 - [Scripts](#scripts)
 - [Press code](#press-code-catalog-services-imtvault)
 - [Guideline checks](#guideline-checks-sanitylocal-and-sanitygit)
@@ -111,6 +111,13 @@ Records are not deleted:
 - `--restrict` is the one deliberate exception.
 
 Duplicate keys within the file are reported.
+
+### `eaf2cldf FILE.eaf... [--out DIR] [--languages en,es | any] [--latex TYPE]` and `flex2cldf FILE.flextext... [--out DIR] [--latex TYPE]`
+
+What the web service does at `/eaf2cldf` and `/flex2cldf`, on the command line: for every input file `NAME.csv` (the CLDF table `examples.csv`) and `NAME.tex` (LaTeX for `langsci-gb4e`) in DIR (default: the current directory).
+`--languages any` switches the language detection off; `--gloss-tier`, `--transcription-types` and the other `--*-types` name tiers (ELAN), `--object-language` and `--gloss-language` the FLEx languages; `--latex` is one of
+`examples`, `lines`, `columns`, `pages`, `translation`; `--no-primary-text`, `--standalone`, `--title`. A file that cannot be read is reported on stderr (exit status 1) and the others are converted; a file without any glossed sentence writes nothing.
+Details of the readers: "ELAN files" and "FLEx text exports" below. For a whole directory of ELAN files use `eafsurvey` first.
 
 ## Scripts
 

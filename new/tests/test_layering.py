@@ -18,7 +18,7 @@ ALLOWED = {
     "latex": set(),
     "bib": {"latex"},
     "conversion": {"bib", "latex"},
-    "cli": {"bib", "latex", "conversion"},
+    "cli": {"bib", "latex", "conversion", "elan", "flex", "igt"},
     "resources": set(),
     "igt": set(),
     "elan": {"igt"},
