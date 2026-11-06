@@ -1,0 +1,263 @@
+"""langsci.elan: the glossed sentences of an ELAN file, as CSV and as gb4e LaTeX."""
+
+import csv
+import io
+
+import pytest
+
+from langsci.elan import ElanError, ElanFile
+from langsci.elan.tiertypes import KINDS, tier_types
+from langsci.igt import Example, to_csv, to_tex
+
+HEAD = """<?xml version="1.0" encoding="UTF-8"?>
+<ANNOTATION_DOCUMENT AUTHOR="" DATE="2020-01-01T00:00:00+00:00" FORMAT="3.0" VERSION="3.0">
+    <HEADER MEDIA_FILE="" TIME_UNITS="milliseconds"/>
+    <TIME_ORDER>
+        <TIME_SLOT TIME_SLOT_ID="ts1" TIME_VALUE="0"/>
+        <TIME_SLOT TIME_SLOT_ID="ts2" TIME_VALUE="1000"/>
+        <TIME_SLOT TIME_SLOT_ID="ts3" TIME_VALUE="1000"/>
+        <TIME_SLOT TIME_SLOT_ID="ts4" TIME_VALUE="2500"/>
+    </TIME_ORDER>
+"""
+
+
+def aligned(id_, start, end, text):
+    return f"""<ANNOTATION><ALIGNABLE_ANNOTATION ANNOTATION_ID="{id_}" TIME_SLOT_REF1="{start}" TIME_SLOT_REF2="{end}">
+<ANNOTATION_VALUE>{text}</ANNOTATION_VALUE></ALIGNABLE_ANNOTATION></ANNOTATION>"""
+
+
+def ref(id_, parent, text, previous=None):
+    before = f' PREVIOUS_ANNOTATION="{previous}"' if previous else ""
+    return f"""<ANNOTATION><REF_ANNOTATION ANNOTATION_ID="{id_}" ANNOTATION_REF="{parent}"{before}>
+<ANNOTATION_VALUE>{text}</ANNOTATION_VALUE></REF_ANNOTATION></ANNOTATION>"""
+
+
+def tier(id_, linguistic_type, annotations, parent=None):
+    parent_ref = f' PARENT_REF="{parent}"' if parent else ""
+    return f'<TIER LINGUISTIC_TYPE_REF="{linguistic_type}"{parent_ref} TIER_ID="{id_}">{"".join(annotations)}</TIER>'
+
+
+TYPES = """
+    <LINGUISTIC_TYPE LINGUISTIC_TYPE_ID="tx" TIME_ALIGNABLE="true" GRAPHIC_REFERENCES="false"/>
+    <LINGUISTIC_TYPE LINGUISTIC_TYPE_ID="wd" CONSTRAINTS="Symbolic_Subdivision" TIME_ALIGNABLE="false" GRAPHIC_REFERENCES="false"/>
+    <LINGUISTIC_TYPE LINGUISTIC_TYPE_ID="gloss" CONSTRAINTS="Symbolic_Association" TIME_ALIGNABLE="false" GRAPHIC_REFERENCES="false"/>
+    <LINGUISTIC_TYPE LINGUISTIC_TYPE_ID="free translation" CONSTRAINTS="Symbolic_Association" TIME_ALIGNABLE="false" GRAPHIC_REFERENCES="false"/>
+    <LINGUISTIC_TYPE LINGUISTIC_TYPE_ID="cm" CONSTRAINTS="Symbolic_Association" TIME_ALIGNABLE="false" GRAPHIC_REFERENCES="false"/>
+"""
+
+
+def eaf(*tiers, types=TYPES):
+    return HEAD + "\n".join(tiers) + types + "</ANNOTATION_DOCUMENT>"
+
+
+def standard_tiers():
+    """Two sentences of an invented language: transcription, words, glosses (one split gloss), translation, comment."""
+    return [
+        tier("tx", "tx", [aligned("a1", "ts1", "ts2", "ba-ka tu lo"), aligned("a10", "ts3", "ts4", "mi sa")]),
+        tier("words", "wd", [ref("a2", "a1", "ba-ka"), ref("a3", "a1", "tu"), ref("a4", "a1", "lo"),
+                             ref("a11", "a10", "mi"), ref("a12", "a10", "sa")], parent="tx"),
+        tier("gl", "gloss", [ref("a5", "a2", "child-PL"), ref("a6", "a3", "go"), ref("a7", "a4", "river"),
+                             ref("a13", "a11", "1SG"), ref("a14", "a12", "eat"), ref("a15", "a12", "-PST", previous="a14")],
+             parent="words"),
+        tier("ft", "free translation", [ref("a8", "a1", "The children go to the river"),
+                                        ref("a16", "a10", "I ate the fish yesterday evening")], parent="tx"),
+        tier("note", "cm", [ref("a9", "a1", "elicited")], parent="tx"),
+    ]
+
+
+@pytest.fixture
+def write(tmp_path):
+    def write_file(text, name="text.eaf"):
+        path = tmp_path / name
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    return write_file
+
+
+def read_examples(path, **options):
+    eaf_file = ElanFile(path)
+    eaf_file.populate(**options)
+    return eaf_file.examples()
+
+
+FIRST = Example("a1", "ba-ka tu lo", "ba-ka\ttu\tlo", "child-PL\tgo\triver", "The children go to the river", "elicited", "MORPHEME_ALIGNED")
+SECOND = Example("a10", "mi sa", "mi\tsa", "1SG\teat-PST", "I ate the fish yesterday evening", "", "WORD_ALIGNED")
+
+
+def test_a_glossed_text_gives_one_row_per_sentence(write):
+    # translations are found by language, so the test depends on langdetect's seeded answer for these English sentences
+    assert read_examples(write(eaf(*standard_tiers()))) == [FIRST, SECOND]
+
+
+
+def test_the_language_of_the_translation_is_a_parameter(write):
+    rows = read_examples(write(eaf(*standard_tiers())), major_languages=("es",))
+    assert [row.translation for row in rows] == ["TRANSLATION NOT RETRIEVED"] * 2
+    assert [row.primary_text for row in rows] == ["ba-ka tu lo", "mi sa"]
+
+
+def test_without_language_detection_the_linguistic_type_alone_decides(write, monkeypatch):
+    # for text in which no language can be detected (the files that are shared without their words)
+    def refuse(*_):
+        raise AssertionError("the language was detected")
+
+    monkeypatch.setattr("langsci.elan.tiers.is_major_language", refuse)
+    assert read_examples(write(eaf(*standard_tiers())), major_languages=None) == [FIRST, SECOND]
+
+
+def test_csv_has_the_columns_of_the_cldf_examples_table(write):
+    rows = list(csv.reader(io.StringIO(to_csv(read_examples(write(eaf(*standard_tiers())))))))
+    assert rows[0] == ["ID", "Primary_Text", "Analyzed_Word", "Gloss", "Translated_Text", "Comment", "LGRConformance"]
+    assert rows[1] == list(FIRST)
+    assert len(rows) == 3
+
+
+def test_no_gloss_tier_no_examples(write):
+    tiers = [t for t in standard_tiers() if 'TIER_ID="gl"' not in t]
+    assert read_examples(write(eaf(*tiers))) == []
+
+
+def test_without_a_name_the_gloss_tier_with_most_variety_is_taken_and_a_name_chooses(write):
+    repeated = tier("pos", "gloss", [ref(f"p{i}", w, "N") for i, w in enumerate(["a2", "a3", "a4", "a11", "a12"])], parent="words")
+    path = write(eaf(*standard_tiers(), repeated))
+    assert read_examples(path)[0].gloss == "child-PL\tgo\triver"
+    chosen = ElanFile(path)
+    chosen.populate()
+    assert chosen.examples(gloss_tier="pos")[0].gloss == "N\tN\tN"
+
+
+def test_translation_tiers_of_one_word_per_annotation_are_not_translations(write):
+    # the original code failed with a NameError here
+    tags = tier("ft", "free translation", [ref("a8", "a1", "NOUN"), ref("a16", "a10", "VERB")], parent="tx")
+    tiers = [t for t in standard_tiers() if 'TIER_ID="ft"' not in t] + [tags]
+    assert [row.translation for row in read_examples(write(eaf(*tiers)))] == ["TRANSLATION NOT RETRIEVED"] * 2
+
+
+def test_a_tier_of_running_numbers_is_not_a_transcription(write):
+    numbers = tier("tx", "tx", [aligned("a1", "ts1", "ts2", "file001"), aligned("a10", "ts3", "ts4", "file002")])
+    tiers = [numbers] + [t for t in standard_tiers() if 'TIER_ID="tx"' not in t]
+    assert [row.primary_text for row in read_examples(write(eaf(*tiers)))] == ["PRIMARY TEXT NOT RETRIEVED"] * 2
+
+
+def test_the_types_of_the_tiers_can_be_given(write):
+    path = write(eaf(*standard_tiers()).replace('"gloss"', '"mystery"'))
+    assert read_examples(path) == []  # "mystery" is not a known type of gloss tier
+    assert read_examples(path, gloss_types=("mystery",)) == [FIRST, SECOND]
+
+
+def test_the_same_file_always_gives_the_same_rows(write):
+    path = write(eaf(*standard_tiers()))
+    assert read_examples(path) == read_examples(path)
+
+
+@pytest.mark.parametrize("text", ["", "<ANNOTATION_DOCUMENT><TIER>", "<html><body/></html>"])
+def test_a_file_that_is_not_an_elan_document_is_refused(write, text):
+    with pytest.raises(ElanError):
+        ElanFile(write(text))
+
+
+def test_a_missing_file_is_an_elan_error(tmp_path):
+    with pytest.raises(ElanError):
+        ElanFile(tmp_path / "missing.eaf")
+
+
+def test_an_annotation_without_its_id_is_refused(write):
+    broken = eaf(*standard_tiers()).replace(' ANNOTATION_ID="a2"', "")
+    with pytest.raises(ElanError, match="ANNOTATION_ID"):
+        ElanFile(write(broken))
+
+
+def test_a_tier_without_an_id_is_refused(write):
+    broken = eaf(*standard_tiers()).replace(' TIER_ID="note"', "")
+    eaf_file = ElanFile(write(broken))
+    with pytest.raises(ElanError, match="TIER_ID"):
+        eaf_file.populate()
+
+
+def test_entities_of_the_document_are_not_expanded(write):
+    # lxml's default parser expands `&x;` (and, for external entities, reads files and fetches URLs): uploads must not
+    document = (
+        '<?xml version="1.0"?><!DOCTYPE ANNOTATION_DOCUMENT [<!ENTITY x "SECRETTEXT">]>'
+        + eaf(*standard_tiers()).split("?>", 1)[1].replace("ba-ka tu lo", "&x;")
+    )
+    rows = read_examples(write(document))
+    assert "SECRETTEXT" not in repr(rows)
+    assert rows[0].primary_text == ""
+
+
+def test_a_loop_of_references_does_not_hang_and_leaves_the_annotations_out(write):
+    looping = [
+        tier("tx", "tx", [aligned("a1", "ts1", "ts2", "ba-ka tu lo")]),
+        tier("gl", "gloss", [ref("g1", "g2", "x"), ref("g2", "g1", "y")]),
+    ]
+    assert read_examples(write(eaf(*looping))) == []
+
+
+def test_every_kind_of_tier_has_known_types_without_repetition():
+    for kind in KINDS:
+        names = tier_types(kind)
+        assert names and len(names) == len(set(names))
+    assert "gloss" in tier_types("gloss") and "free translation" in tier_types("translation")
+
+
+# --- LaTeX -------------------------------------------------------------------------------------------------------
+
+def test_gb4e_example_with_small_capitals_and_a_footnote():
+    tex = to_tex([FIRST], standalone=False)
+    assert tex == (
+        "\\ea\\label{ex:a1}\n"
+        "ba-ka tu lo\\\\\n"
+        "\\gll ba-ka\ttu\tlo\\\\\n"
+        "     child-\\textsc{pl}\tgo\triver\\\\\n"
+        "\\glt `The children go to the river'\\footnote{elicited}\n"
+        "\\z\n\n"
+    )
+
+
+def test_a_standalone_document_has_preamble_and_end():
+    tex = to_tex([SECOND], title="Fish", standalone=True)
+    assert tex.startswith("\\documentclass") and "\\title{Fish}" in tex and tex.endswith("\\end{document}")
+    assert "\\usepackage{langsci-gb4e}" in tex
+
+
+def test_special_characters_are_escaped_once_and_quotes_become_latex_quotes():
+    example = Example("a1", 'say "hi" & go_home 50% {x}', "a_b\tc d", "x y\tz", '"yes" $5 ^ ~ \\', "", "WORD_ALIGNED")
+    assert to_tex([example], standalone=False) == (
+        "\\ea\\label{ex:a1}\n"
+        "say ``hi'' \\& go\\_home 50\\% \\{x\\}\\\\\n"
+        "\\gll a\\_b\t{c d}\\\\\n"  # a word with a space is braced after it was escaped
+        "     x\\_y\tz\\\\\n"
+        "\\glt ```yes'' \\$5 \\^{} {\\textasciitilde} {\\textbackslash}'\n"
+        "\\z\n\n"
+    )
+
+
+def test_the_line_with_the_primary_text_can_be_left_out():
+    assert to_tex([FIRST], standalone=False, orthographic_line=False).startswith("\\ea\\label{ex:a1}\n%\\\\\n")
+
+
+def test_lines_and_translations_only():
+    assert to_tex([FIRST, SECOND], output_type="lines", standalone=False) == (
+        "\\verntrans{ba-ka\ttu\tlo}{The children go to the river}\n"
+        "\\verntrans{mi\tsa}{I ate the fish yesterday evening}\n"
+    )
+    assert to_tex([FIRST, SECOND], output_type="translation", standalone=False) == (
+        "The children go to the river\nI ate the fish yesterday evening"
+    )
+
+
+@pytest.mark.parametrize("output_type", ["columns", "pages"])
+def test_long_texts_are_split_without_repeating_a_sentence(output_type):
+    rows = [Example(f"a{i}", "", f"word{i:03d} " * 40, "", f"translation {i:03d} " * 20, "", "WORD_ALIGNED") for i in range(30)]
+    tex = to_tex(rows, output_type=output_type, standalone=False)
+    for i in range(30):
+        assert tex.count(f"word{i:03d}") == 40, i  # once per sentence (the old code repeated the sentence that overflowed)
+        assert tex.count(f"translation {i:03d}") == 20
+    assert tex.count("\\newpage" if output_type == "pages" else "\\begin{tabular}") > 1
+
+
+def test_an_unknown_output_type_is_refused():
+    with pytest.raises(ValueError, match="output_type"):
+        to_tex([FIRST], output_type="slides")
+

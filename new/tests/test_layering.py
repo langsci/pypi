@@ -20,11 +20,14 @@ ALLOWED = {
     "conversion": {"bib", "latex"},
     "cli": {"bib", "latex", "conversion"},
     "resources": set(),
+    "igt": set(),
+    "elan": {"igt"},
+    "flex": {"igt"},
     "catalog": set(),
     "services": {"latex"},
     "_vendor": set(),
     "imtvault": {"_vendor", "catalog", "resources", "services"},
-    "web": {"bib", "latex", "conversion"},
+    "web": {"bib", "latex", "conversion", "elan", "flex", "igt"},
     "downloads": {"catalog"},
 }
 

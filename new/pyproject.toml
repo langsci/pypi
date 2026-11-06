@@ -28,11 +28,13 @@ exports = ["requests", "beautifulsoup4", "openpyxl"]
 onix = ["lxml"]  # validate_onix.py; ONIX 2.1 also needs a JDK (java)
 proofreading = ["requests", "beautifulsoup4", "pypdf", "numpy", "matplotlib"]
 bod = ["requests", "beautifulsoup4", "pyyaml", "PyPDF2<3"]
-webapp = ["Flask", "Pillow"]  # langsci.web (Apache + mod_wsgi); Pillow because the guideline checks read images
+elan = ["lxml", "langdetect"]  # langsci.elan: glossed sentences from ELAN files
+flex = ["lxml"]  # langsci.flex: glossed phrases from FLEx text exports (it also uses the rows and the LaTeX writer of langsci.elan, which needs langdetect to import)
+webapp = ["Flask", "Pillow", "lxml", "langdetect"]  # langsci.web (Apache + mod_wsgi); Pillow because the guideline checks read images; lxml and langdetect for langsci.elan
 stats = ["matplotlib"]  # langsci.downloads: the plots of the download statistics
-test = ["pytest", "Pillow", "GitPython", "requests", "beautifulsoup4", "openpyxl", "lxml", "Flask", "matplotlib"]
+test = ["pytest", "Pillow", "GitPython", "requests", "beautifulsoup4", "openpyxl", "lxml", "langdetect", "Flask", "matplotlib"]
 # everything the scripts need; for building the binaries (new/packaging/build_binaries.py)
-all = ["Pillow", "GitPython", "requests", "beautifulsoup4", "wptools", "openpyxl", "pypdf", "numpy", "matplotlib", "pyyaml", "PyPDF2<3", "lxml"]
+all = ["Pillow", "GitPython", "requests", "beautifulsoup4", "wptools", "openpyxl", "pypdf", "numpy", "matplotlib", "pyyaml", "PyPDF2<3", "lxml", "langdetect"]
 build = ["pyinstaller"]
 
 [tool.setuptools.packages.find]
@@ -41,6 +43,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 "langsci.catalog" = ["data/*.csv"]
 "langsci.downloads" = ["data/*.csv"]
+"langsci.elan" = ["data/*.csv"]
 "langsci.conversion" = ["skeleton/*", "skeleton/*/*"]
 "langsci.web" = ["templates/*.html", "static/*.css", "deploy/*.in"]
 
