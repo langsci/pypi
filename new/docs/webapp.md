@@ -118,8 +118,8 @@ primary text line. The job, the worker, the limits and the result are those of t
   does not apply to the project (the download `examples.tex` is as before).
 - **Open in Overleaf** and the zip are made by the function of doc2tex, `convertertools.write_project_zip` (`Document.ziptex` calls it too). The link needs `PUBLIC_BASE_URL` (Overleaf fetches the zip from there) and `SKELETON_DIR` (the package's skeleton by
   default; the development server uses it as well). The result pages of both layouts have the button.
-- **The PDF is compiled on the server**: `LATEX_COMMAND` (default `xelatex`, `""`: no PDF) runs twice in `chapters/` of the copy of the skeleton (`TEXINPUTS=../:`, `-interaction=nonstopmode -halt-on-error -no-shell-escape`, a font cache in the job),
-  at most `LATEX_TIMEOUT` (60) seconds per run, inside the 180 seconds of the task. A server without the command gives no PDF and no message; a failing run shows the end of its log on the result page (the other downloads stay). The task runs in the
+- **The PDF is compiled on the server**: `LATEX_COMMAND` (default `xelatex`, `""`: no PDF) runs **once** in `chapters/` of the copy of the skeleton (`TEXINPUTS=../:`, `-interaction=nonstopmode -halt-on-error -no-shell-escape`, a font cache in the job):
+  the chapter has no cross references and no bibliography (it has no `\printbibliography`), so no second run and no biber. At most `LATEX_TIMEOUT` (60) seconds. A server without the command gives no PDF and no message; a failing run shows the end of its log on the result page (the other downloads stay). The task runs in the
   sandbox of the workers like the others. A working LaTeX installation on the server is assumed (the packages are listed in `docs/install.md`); **no LaTeX was available for development: the tests use a script that makes a dummy PDF, so the real compilation
   of the chapter with `langscibook` is untested.**
 - `OTC_SITE_URL` (default empty, the same host) is put before the addresses of the site's stylesheet, images and menu when the application runs on another host.

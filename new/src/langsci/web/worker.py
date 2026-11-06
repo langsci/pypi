@@ -89,8 +89,9 @@ def normalizebib(job: Path, params: dict, config: dict) -> dict:
 
 def _compile_pdf(tex: Path, job: Path, config: dict) -> tuple[bool, str]:
     """Compile `tex` (a chapter in `chapters/` of the project) with the LaTeX of the server (`LATEX_COMMAND`, empty: none) into
-    `job/examples.pdf`. Two runs (cross references). Returns `(pdf made, the end of the log if it failed)`. The document is made of
-    escaped text and the package of the examples; shell escape is off. A server without LaTeX gives no PDF and no message."""
+    `job/examples.pdf`. One run: the document has no cross references and no bibliography (no biber). Returns `(pdf made, the end of
+    the log if it failed)`. The document is made of escaped text and the package of the examples; shell escape is off. A server
+    without LaTeX gives no PDF and no message."""
     name = config.get("LATEX_COMMAND", "xelatex")
     command = shutil.which(name) if name else None
     if not command:
@@ -100,16 +101,15 @@ def _compile_pdf(tex: Path, job: Path, config: dict) -> tuple[bool, str]:
     # the class and the commands are in the directory above; a font cache and the like go to the job, not to a home directory
     environment.update(TEXINPUTS="../:", HOME=str(work), TEXMFVAR=str(work / "texmf-var"), TEXMFCACHE=str(work / "texmf-var"))
     seconds = int(config.get("LATEX_TIMEOUT", 60))
-    for _ in range(2):
-        try:
-            run = subprocess.run(  # noqa: S603 (a fixed command and a file name made by this module)
-                [command, "-interaction=nonstopmode", "-halt-on-error", "-no-shell-escape", tex.name],
-                cwd=tex.parent, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=seconds,
-            )
-        except subprocess.TimeoutExpired:
-            return False, f"LaTeX did not finish within {seconds} seconds."
-        if run.returncode != 0:
-            return False, "\n".join(run.stdout.decode("utf-8", "replace").splitlines()[-40:])[-4000:]
+    try:
+        run = subprocess.run(  # noqa: S603 (a fixed command and a file name made by this module)
+            [command, "-interaction=nonstopmode", "-halt-on-error", "-no-shell-escape", tex.name],
+            cwd=tex.parent, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=seconds,
+        )
+    except subprocess.TimeoutExpired:
+        return False, f"LaTeX did not finish within {seconds} seconds."
+    if run.returncode != 0:
+        return False, "\n".join(run.stdout.decode("utf-8", "replace").splitlines()[-40:])[-4000:]
     pdf = tex.with_suffix(".pdf")
     if not pdf.is_file():
         return False, "LaTeX made no PDF file."
@@ -136,7 +136,7 @@ def _examples_project(job: Path, config: dict, examples: list, params: dict) -> 
         orthographic_line=params.get("orthographic_line", True),
         standalone=False,
     )
-    chapter = paper(body, escape_latex(params.get("title") or "Examples"))
+    chapter = paper(body, escape_latex(params.get("title") or "Examples"), bibliography=False)
     work = job / "work"
     name = write_project_zip(chapter, skeleton, str(job), str(work), commands=VERNTRANS + "\n", paper_chapter=True)
     (job / f"{name}.zip").rename(job / "project.zip")

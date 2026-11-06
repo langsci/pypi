@@ -178,11 +178,12 @@ PAPER_POSTAMBLE = """
 \\end{document}"""
 
 
-def paper(text, title="Title"):
+def paper(text, title="Title", bibliography=True):
     """`text` as a chapter of an edited volume: a document of its own, `\\documentclass[output=paper]{langscibook}`, that finds
     the commands and packages of the project in the directory above (`\\IfFileExists{../localcommands.tex}`). `title` must be
-    LaTeX (escaped)."""
-    return PAPER_PREAMBLE.replace("\\title{Title}", "\\title{%s}" % title, 1) + text + PAPER_POSTAMBLE
+    LaTeX (escaped). `bibliography=False` leaves out `\\printbibliography` (a text without citations needs no biber run)."""
+    postamble = PAPER_POSTAMBLE if bibliography else "\n\\end{document}"
+    return PAPER_PREAMBLE.replace("\\title{Title}", "\\title{%s}" % title, 1) + text + postamble
 
 
 def write_project_zip(chapter, skeletondir, outdir, workdir, original="", commands="", packages="", counters="", paper_chapter=False):

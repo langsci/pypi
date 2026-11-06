@@ -142,7 +142,7 @@ def test_overleaf_opens_a_project_whose_chapter_is_a_paper_of_the_edited_volumes
         assert {"main.tex", "langscibook.cls", "chapters/filename.tex"} <= set(archive.namelist())
         chapter = archive.read("chapters/filename.tex").decode("utf-8")
         assert chapter.startswith("\\documentclass[output=paper]{langscibook}") and chapter.rstrip().endswith("\\end{document}")
-        assert r"\gll" in chapter and r"\IfFileExists{../localcommands.tex}" in chapter
+        assert r"\gll" in chapter and r"\IfFileExists{../localcommands.tex}" in chapter and r"\printbibliography" not in chapter
         main = archive.read("main.tex").decode("utf-8")
         assert r"\includepaper{chapters/filename}" in main and r"\include{chapters/filename}" not in main
 
@@ -176,7 +176,7 @@ def test_the_server_compiles_the_chapter_to_a_pdf_that_the_page_offers(tmp_path)
     pdf = client.get(f"/download/{job_id}/examples.pdf")
     assert pdf.status_code == 200 and pdf.mimetype == "application/pdf" and pdf.data.startswith(b"%PDF")
     calls = (tmp_path / "latex-calls.txt").read_text().splitlines()
-    assert len(calls) == 2, "two runs for the cross references"
+    assert len(calls) == 1, "one run: no cross references, no bibliography"
     directory, texinputs, *arguments = calls[0].split(" ")
     assert directory.endswith("/skeleton/chapters") and texinputs == "TEXINPUTS=../:"
     assert arguments == ["-interaction=nonstopmode", "-halt-on-error", "-no-shell-escape", "filename.tex"]

@@ -42,7 +42,7 @@ On any other system, install a Python 3.11+ next to the system one and pass it w
    | Step | What |
    |---|---|
    | system packages | `apache2 libapache2-mod-wsgi-py3 python3-venv git bubblewrap default-jre-headless writer2latex` (`writer2latex` provides `w2l`, the document converter) |
-   | LaTeX (for the PDF of `/eaf2cldf` and `/flex2cldf`) | a working installation with `xelatex` and the packages of `langscibook.cls`, for example Debian `texlive-xetex texlive-latex-extra texlive-bibtex-extra texlive-fonts-recommended biber`. The list is a guess: no LaTeX was available for development, so the chapter was never compiled with `langscibook`. Without `xelatex` on the `PATH` (or `LATEX_COMMAND = ""`) there is simply no PDF |
+   | LaTeX (for the PDF of `/eaf2cldf` and `/flex2cldf`) | a working installation with `xelatex` and the packages of `langscibook.cls` (no biber: the PDF has no bibliography), for example Debian `texlive-xetex texlive-latex-extra texlive-fonts-recommended`. The list is a guess: no LaTeX was available for development, so the chapter was never compiled with `langscibook`. Without `xelatex` on the `PATH` (or `LATEX_COMMAND = ""`) there is simply no PDF |
    | user and directories | system user `langsciweb`; `/var/lib/langsci-web` (mode 0700, jobs, repository checkouts, event log); `/opt/langsci-web` (program); `/etc/langsci-web` (settings) |
    | virtual environment | `/opt/langsci-web/venv`, then `langsci[webapp]` from the source tree (a clean copy: your checkout gets no `build/` directory) |
    | files | `/opt/langsci-web/langsci_web.wsgi`, `/etc/apache2/conf-available/langsci-web.conf`, `/etc/cron.d/langsci-web`, `/etc/logrotate.d/langsci-web`, **once** `/etc/langsci-web/langsci_web.cfg` |
