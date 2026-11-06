@@ -157,6 +157,38 @@ def convert(fn, wd=WD, tmpdir=False):
     return Document(newcommands, newenvironments, newpackages, newcounters, text)
 
 
+def write_project_zip(chapter, skeletondir, outdir, workdir, original="", commands="", packages="", counters=""):
+    """A zip archive of the skeleton project with `chapter` as `chapters/filename.tex` (what Overleaf opens), moved to `outdir`.
+
+    The skeleton is copied to workdir/skeleton; `commands`, `packages` and `counters` are appended to its `localcommands.tex`,
+    `localpackages.tex` and `localcounters.tex`, `original` is kept as `chapters/filenameorig.tex` (where there is one).
+    Returns the name of the archive without the suffix (a random uuid).
+    """
+    localskeletond = os.path.join(workdir, "skeleton")
+    try:
+        shutil.rmtree(localskeletond)
+    except OSError:
+        pass
+    shutil.copytree(skeletondir, localskeletond)
+    os.makedirs(os.path.join(localskeletond, "chapters"), exist_ok=True)
+
+    def skeletonfile(name):
+        return os.path.join(localskeletond, name)
+
+    for name, text in (("localcommands.tex", commands), ("localpackages.tex", packages), ("localcounters.tex", counters)):
+        with codecs.open(skeletonfile(name), "a", encoding="utf-8") as local:
+            local.write(text)
+    with codecs.open(skeletonfile("chapters/filename.tex"), "w", encoding="utf-8") as content:
+        content.write(chapter)
+    if original:
+        with codecs.open(skeletonfile("chapters/filenameorig.tex"), "w", encoding="utf-8") as contentorig:
+            contentorig.write(original)
+    zipfn = str(uuid.uuid4())
+    archive = shutil.make_archive(os.path.join(workdir, zipfn), "zip", localskeletond)
+    shutil.move(archive, outdir)
+    return zipfn
+
+
 class Document:
     """A document which contains the text and all definitions of styles, counters
     and required packages
@@ -198,34 +230,16 @@ class Document:
           outdir (str): directory the finished zip archive is moved to (e.g. where Overleaf fetches it)
           workdir (str): scratch directory; the skeleton copy is made in workdir/skeleton
         """
-        localskeletond = os.path.join(workdir, "skeleton")
-        try:
-            shutil.rmtree(localskeletond)
-        except OSError:
-            pass
-        shutil.copytree(skeletondir, localskeletond)
-        os.makedirs(os.path.join(localskeletond, "chapters"), exist_ok=True)
-
-        def skeletonfile(name):
-            return os.path.join(localskeletond, name)
-
-        with codecs.open(skeletonfile("localcommands.tex"), "a", encoding="utf-8") as localcommands:
-            localcommands.write(self.commands)
-            localcommands.write(self.environments)
-        with codecs.open(skeletonfile("localpackages.tex"), "a", encoding="utf-8") as localpackages:
-            localpackages.write(self.packages)
-        with codecs.open(skeletonfile("localcounters.tex"), "a", encoding="utf-8") as localcounters:
-            localcounters.write(self.counters)
-        with codecs.open(skeletonfile("chapters/filename.tex"), "w", encoding="utf-8") as content:
-            content.write(self.modtext)
-        with codecs.open(
-            skeletonfile("chapters/filenameorig.tex"), "w", encoding="utf-8"
-        ) as contentorig:
-            contentorig.write(self.text)
-        zipfn = str(uuid.uuid4())
-        archive = shutil.make_archive(os.path.join(workdir, zipfn), "zip", localskeletond)
-        shutil.move(archive, outdir)
-        self.zipfn = zipfn
+        self.zipfn = write_project_zip(
+            self.modtext,
+            skeletondir,
+            outdir,
+            workdir,
+            original=self.text,
+            commands=self.commands + self.environments,
+            packages=self.packages,
+            counters=self.counters,
+        )
 
     def getModtext(self):
         """postprocess the raw output from the w2l converter"""

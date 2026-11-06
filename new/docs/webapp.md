@@ -16,6 +16,7 @@ package: `doc2tex`, `txt2bib` (references to BibTeX), `normalizebib` and the gui
 | `/sanity/github`, `/sanity/overleaf` | GitHub project `github.com/langsci/<number>` or Overleaf project | **POST** (the old `GET` addresses `/githubsanity?githuburl=` redirect to the prefilled form); Overleaf only if `OVERLEAF_TOKEN_FILE` is set |
 | `/eaf2cldf` | one `.eaf` file and options -> glossed examples | **POST** (the form is the `GET` page); the result page shows `examples.csv` and LaTeX for `langsci-gb4e`; see below |
 | `/flex2cldf` | one `.flextext` file and options -> glossed examples | the same for FLEx text exports; see below |
+| `/conversion`, `POST /conversionresult` | the page of the Open Text Collections site: one `.eaf`, `.flextext` or `.xml` file -> glossed examples | the form and the result in the layout of that site; see below |
 | `/health` | `ok` | for monitoring |
 
 ## How it works
@@ -70,7 +71,7 @@ Development: `python -m langsci.web --port 8080 [--skeleton-dir DIR]` (local onl
 
 ## Settings
 
-All in `src/langsci/web/config.py` with comments: `DATA_DIR`, `SKELETON_DIR`, `PUBLIC_BASE_URL`, `WORKER_PYTHON`, the limits (`MAX_CONTENT_LENGTH`, `MAX_TEXT_BYTES` (8 MB per pasted text),
+All in `src/langsci/web/config.py` with comments: `DATA_DIR`, `SKELETON_DIR`, `PUBLIC_BASE_URL`, `OTC_SITE_URL`, `WORKER_PYTHON`, the limits (`MAX_CONTENT_LENGTH`, `MAX_TEXT_BYTES` (8 MB per pasted text),
 `MAX_ODT_*`, `MAX_REPO_BYTES`, `MAX_JOBS`, `SLOT_WAIT_SECONDS`, `JOB_TTL_SECONDS`, `REPO_TTL_SECONDS`, `TIMEOUTS`, `CPU_SECONDS`), the sandbox (`WORKER_PREFIX`, `WORKER_PREFIX_NET`), `UPLOAD_SUFFIXES`
 (only `.odt`, as in the old application; `docx`/`doc` would need `soffice` and widen the attack surface), `GITHUB_ORGANISATION`, `OVERLEAF_TOKEN_FILE`, `LOG_FILE`.
 The file named by `LANGSCI_WEB_CONFIG` (or `create_app(config_file=...)`) overrides the defaults.
@@ -102,6 +103,23 @@ items, for example `nv` and `en`) are optional: by default they are the most fre
 The task function is `flex2cldf` in `worker.py`; the reader is `langsci.flex` (`lxml` only). Samples are in the maintainer's `test_input/flextext/` (nine Navajo texts, 1,429 phrases); the old application called the external
 command `cldflex corpus FILE`, whose conventions `langsci.flex` follows (see `new/docs/user-guide.md`, "FLEx text exports").
 
+## The Open Text Collections pages
+
+`GET /conversion` is the input page of the Open Text Collections site (its header, menu and footer, the stylesheet from that site), `POST /conversionresult` takes the form: `input_file` (`.eaf`; `.flextext` or `.xml` are
+FLEx exports), the checkboxes `spanish` and `portuguese` (English is always allowed; they add `es` and `pt` to the languages of the translations), and `tier-type-transcription`, `-translation`, `-gloss`, `-comment` (the linguistic type of the tier,
+`auto` or nothing: the known types, comma separated if there are several). Output is the numbered gb4e examples with the primary text line. It is the same job as `/eaf2cldf` and `/flex2cldf` (same worker, limits and result);
+the result page `/result/<job>` is shown in the layout of the site because the job remembers it (`layout` in `meta.json`). It has the downloads (`examples.csv`, `examples.tex`, the project zip, **Open in Overleaf**), the table of
+the rows (`ID, Primary_Text, Analyzed_Word, Glosses, Translation, Comment, LGR Conformance`) and the CSV as text.
+
+- **Tabs stay in the cells.** CLDF separates the words of `Analyzed_Word` and `Glosses` by tabs and HTML shows a tab as one space, so the words would run together. The cells keep their tabs and the page makes them visible
+  with the style `.cldf { white-space: pre-wrap; tab-size: 4 }` (in `templates/otc_base.html`); copying a cell gives the tabs back.
+- **Open in Overleaf** is the function of doc2tex: `langsci.conversion.convertertools.write_project_zip` copies the LangSci skeleton and puts the LaTeX of the examples (without the document around it) into `chapters/filename.tex`;
+  `Document.ziptex` calls the same function. The link needs `PUBLIC_BASE_URL` (Overleaf fetches the zip from there) and `SKELETON_DIR` (the package's skeleton by default; the development server uses it as well).
+  The `/eaf2cldf` and `/flex2cldf` result pages have the same button. The LaTeX was not compiled here (no TeX installation).
+- **No PDF.** The old page offered a PDF; this needs a TeX installation with `langsci-gb4e` on the server. Overleaf does the compiling instead.
+- `OTC_SITE_URL` (default empty, the same host) is put before the addresses of the site's stylesheet, images and menu when the application runs on another host.
+- The supplied HTML had two mistakes that are corrected: an unclosed `<a>` (Home) and `</label>` written as `/label>`.
+
 ## Memory
 
 Measured on the development machine (Python 3.13, Linux; peak resident memory of the worker process, `VmHWM`, plus, for `doc2tex`, the sum over the process tree including Java; 2026-11-06):
@@ -112,7 +130,7 @@ Measured on the development machine (Python 3.13, Linux; peak resident memory of
 | worker that does nothing (imports only) | 32 MB |
 | `eaf2cldf`, languages `any`, 0.09 / 0.66 / 4.1 / 24.6 MB file | 39 / 44 / 71 / 250 MB |
 | `eaf2cldf`, languages `en` (`langdetect` profiles: +60 MB and about 2.5 s start-up) | 100 / 105 / 129 / 250 MB |
-| `flex2cldf`, 3.1 MB file | 72 MB |
+| `flex2cldf`, 3.1 MB file | 72 MB (85 MB when the Overleaf project is made: the worker then also imports the converter module; same for `eaf2cldf` with `en`: +12 MB) |
 | `sanity`, 0.13 MB tex | 35 MB |
 | `txt2bib` | 49 MB |
 | `doc2tex` (Java `w2l` included), 0.09 / 1.8 / 11 / 41.5 MB odt | 103 / 177 / 222 / 269 MB |

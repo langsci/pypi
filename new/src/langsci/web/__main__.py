@@ -11,9 +11,9 @@ def main(argv=None):
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--host", default="127.0.0.1", help="default: %(default)s (only this machine)")
     parser.add_argument("--data-dir", help="job directory (default: a temporary directory)")
-    parser.add_argument("--skeleton-dir", help="the LangSci LaTeX skeleton for the zip files")
+    parser.add_argument("--skeleton-dir", help="the LangSci LaTeX skeleton for the zip files (default: the one in the package)")
     args = parser.parse_args(argv)
-    config = {"SKELETON_DIR": args.skeleton_dir}
+    config = {"SKELETON_DIR": args.skeleton_dir} if args.skeleton_dir else {}
     with tempfile.TemporaryDirectory(prefix="langsci-web-") as scratch:
         config["DATA_DIR"] = args.data_dir or scratch
         create_app(config).run(host=args.host, port=args.port)

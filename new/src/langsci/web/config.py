@@ -21,6 +21,10 @@ DEFAULTS = {
     # Scheme and host under which the site is reached from outside, e.g. "https://tools.example.org" (no path: the application
     # adds its own); used for the Overleaf link, because Overleaf fetches the zip. Empty: taken from the request.
     "PUBLIC_BASE_URL": "",
+    # The Open Text Collections pages (/conversion, and the result pages of the conversions made there) link to the stylesheet, the
+    # images and the menu of that site with addresses that start with "/". If the application is not served from the same host, put
+    # the scheme and host of the site here (no trailing slash), e.g. "http://otc.example.org". Empty: the same host.
+    "OTC_SITE_URL": "",
     # The Python that starts the workers. Under mod_wsgi `sys.executable` is the Apache binary, so the interpreter of the
     # virtual environment is looked for first.
     "WORKER_PYTHON": None,

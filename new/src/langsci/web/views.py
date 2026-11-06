@@ -1,6 +1,8 @@
 """The pages: one function per entry point of the old application (see notes/webapp_review.md)."""
 
 import contextlib
+import csv
+import io
 import json
 import re
 import shutil
@@ -84,14 +86,14 @@ def _run(job, task: str, params: dict, **kwargs) -> dict:
         )
 
 
-def _store_meta(job, kind: str, title: str, repo: dict | None = None) -> None:
-    (job.path / "meta.json").write_text(json.dumps({"kind": kind, "title": title, "repo": repo}), encoding="utf-8")
+def _store_meta(job, kind: str, title: str, repo: dict | None = None, layout: str | None = None) -> None:
+    (job.path / "meta.json").write_text(json.dumps({"kind": kind, "title": title, "repo": repo, "layout": layout}), encoding="utf-8")
 
 
-def _finish(job, kind: str, title: str, repo: dict | None = None, query: dict | None = None):
+def _finish(job, kind: str, title: str, repo: dict | None = None, query: dict | None = None, layout: str | None = None):
     """Keep the result of a job for a while and send the browser to it (so that reloading does not upload again)"""
     shutil.rmtree(job.input, ignore_errors=True)  # the manuscript itself is not kept, only the result
-    _store_meta(job, kind, title, repo)
+    _store_meta(job, kind, title, repo, layout)
     return redirect(url_for("main.result", job_id=job.id, **(query or {})), 303)
 
 
@@ -216,6 +218,23 @@ def sanity_overleaf():
 # --- results and downloads -------------------------------------------------------------------------------------------------
 
 
+def _overleaf(job, data: dict) -> tuple[str | None, str | None]:
+    """`(download path of the project zip, link that opens it in Overleaf)` of a job whose worker made a project (`data["zip"]`):
+    doc2tex (the converted text) and the example conversions (the examples as a chapter) share this"""
+    if not data.get("zip") or not job.zip_file.is_file():
+        return None, None
+    download_path = url_for("main.download", job_id=job.id)
+    public = _cfg("PUBLIC_BASE_URL").rstrip("/")  # Overleaf has to be able to fetch the zip from outside
+    zip_url = public + download_path if public else url_for("main.download", job_id=job.id, _external=True)
+    return download_path, f"https://www.overleaf.com/docs?snip_uri={quote(zip_url, safe='')}&engine=xelatex"
+
+
+def _example_rows(csv_text: str) -> list[list[str]]:
+    """The rows of `examples.csv` without the header, for a table. The cells keep their tabs: HTML shows them as one space, so the
+    page makes them visible with `white-space: pre-wrap` (`.cldf` in the template)."""
+    return list(csv.reader(io.StringIO(csv_text)))[1:]
+
+
 @bp.get("/result/<job_id>")
 def result(job_id):
     job = _jobs().get(job_id)
@@ -224,14 +243,16 @@ def result(job_id):
     meta = json.loads((job.path / "meta.json").read_text(encoding="utf-8"))
     data = json.loads(job.result_file.read_text(encoding="utf-8"))["data"]
     if meta["kind"] in ("eaf2cldf", "flex2cldf"):
-        return render_template("result_examples.html", title=meta["title"], kind=meta["kind"], data=data, job_id=job.id)
+        download_path, overleaf = _overleaf(job, data)
+        if meta.get("layout") == "otc":
+            return render_template(
+                "otc_result.html", title=meta["title"], data=data, job_id=job.id, rows=_example_rows(data["csv"]), overleaf=overleaf, download_path=download_path
+            )
+        return render_template(
+            "result_examples.html", title=meta["title"], kind=meta["kind"], data=data, job_id=job.id, overleaf=overleaf, download_path=download_path
+        )
     if meta["kind"] == "doc2tex":
-        zip_url = overleaf = download_path = None
-        if data["zip"] and job.zip_file.is_file():
-            download_path = url_for("main.download", job_id=job.id)
-            public = _cfg("PUBLIC_BASE_URL").rstrip("/")  # Overleaf has to be able to fetch the zip from outside
-            zip_url = public + download_path if public else url_for("main.download", job_id=job.id, _external=True)
-            overleaf = f"https://www.overleaf.com/docs?snip_uri={quote(zip_url, safe='')}&engine=xelatex"
+        download_path, overleaf = _overleaf(job, data)
         return render_template("result_doc2tex.html", title=meta["title"], texts=data["texts"], overleaf=overleaf, download_path=download_path)
     view = sanityview.View.from_args(request.args)
     page = sanityview.apply(data["files"], data["images"], view)
@@ -338,18 +359,19 @@ def _flex_params(form) -> dict:
     return {**languages, **_latex_params(form)}
 
 
-def _examples_upload(kind: str, field: str, suffix: str, params_of):
-    """The common part of the two conversions: one uploaded file and the options of the form -> a job -> its result page"""
+def _examples_upload(kind: str, field: str, suffix: str, params_of, layout: str | None = None, accepted: tuple[str, ...] | None = None):
+    """The common part of the conversions: one uploaded file and the options of the form -> a job -> its result page.
+    The file is stored as `upload<suffix>` (what the worker reads); `accepted` are the suffixes the client's file name may have."""
     storage = request.files.get(field)
     if storage is None or not storage.filename:
         raise UserError("You did not choose a file.")
-    check_suffix(storage.filename, (suffix,))
+    check_suffix(storage.filename, accepted or (suffix,))
     params = params_of(request.form)
     job = _new_job(kind)
     with _guard(job):
         save_upload(storage, job.input / f"upload{suffix}", _cfg("MAX_CONTENT_LENGTH"))
         _run(job, kind, params)
-    return _finish(job, kind, display_name(storage.filename))
+    return _finish(job, kind, display_name(storage.filename), layout=layout)
 
 
 @bp.route("/eaf2cldf", methods=["GET", "POST"])
@@ -364,6 +386,46 @@ def flex2cldf():
     if request.method == "GET":
         return render_template("flex2cldf.html", output_types=LATEX_OUTPUT_TYPES)
     return _examples_upload("flex2cldf", "flexfile", ".flextext", _flex_params)
+
+
+# --- the Open Text Collections pages -----------------------------------------------------------------------------------------
+# The input and output pages of that site (its header, menu and footer): one form for both kinds of file, as in the HTML it supplied.
+# The form posts to `conversionresult` and the result is `/result/<job>` in the same layout; the converters are those of /eaf2cldf and /flex2cldf.
+
+OTC_SUFFIXES = {".eaf": ("eaf2cldf", ".eaf"), ".flextext": ("flex2cldf", ".flextext"), ".xml": ("flex2cldf", ".flextext")}
+
+
+def _otc_types(form, kind: str) -> list[str]:
+    """The type of the tier of a kind from the form: `auto` or nothing means the known ones"""
+    value = form.get(f"tier-type-{kind}", "").strip()
+    return [] if value.lower() in ("", "auto") else _names(value, f"Type of the {kind} tier")
+
+
+def _otc_params(form, task: str) -> dict:
+    latex = {"output_type": "examples", "orthographic_line": True}
+    if task == "flex2cldf":
+        return latex
+    # English is always allowed (the default of the converter); the two checkboxes add Spanish and Portuguese
+    languages = ["en", *(code for field, code in (("spanish", "es"), ("portuguese", "pt")) if form.get(field))]
+    return {
+        "languages": languages,
+        **{f"{kind}_types": _otc_types(form, kind) for kind in ("transcription", "translation", "gloss", "comment")},
+        **latex,
+    }
+
+
+@bp.get("/conversion")
+def conversion():
+    return render_template("otc_convert.html")
+
+
+@bp.post("/conversionresult")
+def conversionresult():
+    storage = request.files.get("input_file")
+    if storage is None or not storage.filename:
+        raise UserError("You did not choose a file.")
+    task, suffix = OTC_SUFFIXES[check_suffix(storage.filename, tuple(OTC_SUFFIXES))]
+    return _examples_upload(task, "input_file", suffix, lambda form: _otc_params(form, task), layout="otc", accepted=tuple(OTC_SUFFIXES))
 
 
 # --- addresses of the old application --------------------------------------------------------------------------------------

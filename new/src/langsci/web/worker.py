@@ -86,6 +86,27 @@ def normalizebib(job: Path, params: dict, config: dict) -> dict:
     return {"output": normalize(params["text"])}
 
 
+def _examples_zip(job: Path, config: dict, examples: list, params: dict) -> bool:
+    """If a skeleton is configured: the project for Overleaf (`project.zip`, the same as doc2tex makes) with the examples as its chapter.
+    The chapter is the LaTeX without the document around it (`standalone` does not apply)."""
+    skeleton = config.get("SKELETON_DIR")
+    if not examples or not skeleton or not Path(skeleton).is_dir():
+        return False
+    from langsci.conversion.convertertools import write_project_zip
+    from langsci.igt import to_tex
+
+    chapter = to_tex(
+        examples,
+        title=params.get("title", ""),
+        output_type=params.get("output_type", "examples"),
+        orthographic_line=params.get("orthographic_line", True),
+        standalone=False,
+    )
+    name = write_project_zip(chapter, skeleton, str(job), str(job / "work"))
+    (job / f"{name}.zip").rename(job / "project.zip")
+    return True
+
+
 def eaf2cldf(job: Path, params: dict, config: dict) -> dict:
     """An ELAN file (input/upload.eaf) -> its glossed sentences as CLDF csv (the table `examples.csv`) and as LaTeX (langsci-gb4e)
 
@@ -134,6 +155,7 @@ def eaf2cldf(job: Path, params: dict, config: dict) -> dict:
         "tiers": eaf.tier_overview(),
         "used": used,
         "without_translation": without_translation,
+        "zip": _examples_zip(job, config, examples, params),
     }
 
 
@@ -157,7 +179,7 @@ def flex2cldf(job: Path, params: dict, config: dict) -> dict:
         orthographic_line=params.get("orthographic_line", True),
         standalone=params.get("standalone", False),
     )
-    return {"count": len(examples), "csv": to_csv(examples), "tex": tex}
+    return {"count": len(examples), "csv": to_csv(examples), "tex": tex, "zip": _examples_zip(job, config, examples, params)}
 
 
 def _error_data(error) -> dict:
