@@ -67,7 +67,7 @@ Principle (maintainer): robustness first. A wrong or invented example is worse t
 | **B** (done, switch) | **Sentences without glosses**: dropped by default (maintainer, 2026-11-06); `examples(include_unglossed=True)`, web `unglossed`, command `--unglossed` give one row per sentence of the best transcription tier with its translation and comment, `Analyzed_Word` and `Gloss` empty; LaTeX without `\gll`. Measured: files with rows 1,174 -> 5,552, rows 82,712 -> 857,306 (774,944 without gloss); in about 570 files (242,626 of the added rows) the chosen tier still holds single words, see C | 2,773 distinct files (59 %), 388,082 sentences | | |
 | **C** | **Sentence ancestors for time-subdivided word tiers**: find the sentence of a word by time inclusion (`Time_Subdivision`, `Included_In`) instead of taking the word as the sentence | 49 distinct files, 18 % of the examples, which are now one-word rows | medium: needs the time slots; compare with the old output (they differ on purpose) | yes/no (changes the output of those files) |
 | **D** | gloss types by **name**: add `mgl` (74 files); check `none-separable`, `txt`, a tier `gloss` of type `word division` by structure before naming them | about 150 files | low | add names? |
-| **E** | **structural fallback** for the gloss tier when no known type is present (section 3) | up to 197 files; includes word-by-word translations (`单词翻译`, `Translation` at depth 3) | medium: a fallback can pick a wrong tier; report which tier was taken | yes/no |
+| **E** | **structural fallback** for the gloss tier when no known type is present (section 3). **Revised after measuring (section 10): not recommended as a general fallback**: 119 of the 198 candidate files have 3 or more tokens per annotation, i.e. the candidate is a sentence translation, not a word gloss; parts-of-speech tiers cannot be told from glosses by vocabulary variety | at most about 80 files after dropping the sentence-like ones | high: it would put translations or POS tags into the gloss column | **no** (recommended); or an explicit opt-in |
 | **F** | web: tick box "I do not know the language of the translations" = `major_languages=None` (default stays `en`); show which tiers were used (transcription, translation, gloss, comment) on the result page | the cleansed corpus cannot be tested with detection on; detection fails for short tiers anyway | low | |
 | **G** | batch tool for many files: `python -m langsci.elan DIR OUT` (CSV and tex per file, a summary table with the counts of this section, duplicates by content hash reported once) | reproduces section 3 on any corpus, also for the maintainer's real files | low | |
 | **H** | corpus test (opt-in, path in an environment variable): no exception, no file slower than 30 s, and the counts of section 3 as lower bounds | keeps A and any later step honest | low | |
@@ -166,3 +166,71 @@ Those that concern the ELAN part, and what became of them in `langsci.elan` (the
 | 21 | differentiate CLDF `Primary_Text` and `Analyzed_Word` (cldf/cldf issue 153) | they are separate columns: `Primary_Text` is the sentence as transcribed, `Analyzed_Word` the words as analysed (tab separated, morphemes with `-` and `=`) |
 | 22 | prune empty `[[], []]` word-gloss pairs | **done**: an empty word with an empty gloss is a gap and is left out (280 pairs in 23 files of the 6.6k); an empty word with a gloss, or a word with an empty gloss, is kept (24,331 and 9,410 pairs): they are information |
 | 18 | support for the Pangloss format | not started (a different XML; the Pangloss collection is converted to ELAN by B. Galliot's XSLT converter, which would give `.eaf` files for `langsci.elan`) [INFERENCE from the issue text] |
+
+## 10. Questions 2 to 5 for the maintainer, explained (question 1, sentences without glosses, is decided: a switch, off by default, F68)
+
+### Question 2: what is "the sentence" when the glosses hang below a word tier?
+
+Today a gloss annotation is attached to its nearest *time-aligned* ancestor, and that ancestor is "the sentence". Where the word tier is itself time-aligned (`Time_Subdivision`, `Included_In`) the nearest time-aligned ancestor of a
+gloss is a *word*, so every word becomes an example: 15,220 of the 82,712 examples (18 %) in about 50 distinct files. Three structures (tier IDs without participants; the same files exist in the maintainer's originals under the same names):
+
+| Structure (child < parent < ... < root) | Files | Now | Wanted (my reading) | Example file |
+|---|---|---|---|---|
+| `ge`, `gn`, `p` (symbolic association) < `m` (included in) < `t` (included in) < `ref`; the free translations `fe`, `fn` hang under `ref` | 21 | 412 rows (one per word) | 92 rows: the sentences are the 92 annotations of `ref`; `ref` itself holds numbers (an ID tier), so the primary text has to be put together from the words of `t` | `-1537361324355542545.eaf` |
+| `Gloss` < `Morpheme Break` < `Words` (time subdivision) < `Text`; the free translations (`English Free Translation`, `Bislama Free Translation`) hang under `Text` | 15 | 77 rows | 12 rows: the sentences are the 12 annotations of `Text`, which hold the text | `0130-20130703-b-2012-05-16-b-session_002-b-Annotations-b-obanhy01002.eaf` |
+| `Spanish` (type `Gloss`) < `txR`, a root tier with no text | 9 | 17 rows, each translation taken for a gloss | not a gloss tier at all: a sentence-level translation that carries the type name `Gloss` | `-1211034700644334183.eaf` |
+
+**Proposed rule**: the sentence tier is the tier *under which the translation tier hangs* (the retained translation tier's parent); if there is no translation tier, the root tier of the gloss chain. All glosses below
+a sentence annotation (found by time inclusion for time-subdivided tiers) are the words of one example; the primary text is the text of the sentence annotation, or, if that tier holds only numbers (`is_id_tier`), the words joined.
+A gloss tier whose annotations are one per sentence and have several words each (the third structure) is reported, not used as gloss.
+
+**I need from you**: (a) is my reading of the three structures right, in particular that `ref` (first) and `Text` (second) are the sentences, and what `txR` is (third)? (b) Should the new unit be the default? I recommend yes: the present
+one-word rows are not what anybody wants; the old behaviour (identical to the original eldpy) stays available as `sentence_unit="word"` [to be built]. (c) Anything else that counts as a sentence in your corpora (utterances, clauses, lines)?
+Effect: about 50 files; their output changes completely (fewer, longer rows).
+
+### Question 3: gloss types by name
+
+What the unknown types look like (token statistics over all files; "tokens" are words per annotation, "TTR" the type-token ratio, 1.0 = no repetition):
+
+| Type | Files | Tokens / TTR / capitals | Where | My reading | Proposal |
+|---|---|---|---|---|---|
+| `mgl` | 94 | 1.0 / 0.42 / none | below `mph` (morpheme, symbolic subdivision) below `gw` (word) below `ref` | morpheme gloss | **add as gloss type** |
+| `lg` | 94 | 1.0 / **0.04** / none | sibling of `mgl`, below `mph` | one value for almost the whole tier: a language tag | do not add |
+| `word division` | 63 | 1.0 / 0.52 / **0.45** | below `morpheme` below `text`; or below `t` below `ref_id` | the many capitals (grammatical abbreviations) say gloss | **add as gloss type**, if you agree |
+| `none-separable` | 312 | **6.6** / 0.61 / none | below `default-lt` (a transcription type) | sentence-level, several words: a translation (free? literal?), not a gloss | add as **translation** type, if you agree |
+| `txt` | 186 | 4.0 / 1.00 / none | root tiers | sentence text: already a transcription type | nothing |
+
+Example files: `0268-20131202-b-elan-b-Annotations-b-song_la_hili.eaf` (`mgl`), `Teop_OTC_13_pandanus.eaf` (`word division`), `-4654905477673405281.eaf` (`none-separable`).
+**I need from you**: yes/no for each of the three proposals (`mgl` gloss, `word division` gloss, `none-separable` translation); the meaning of `lg`; and whether other names that you know from your corpora should be in `tier_types.csv`
+(you know the conventions of the archives better than the statistics do). Effect: about 150 files get glosses, 312 files get a translation they do not have now. Risk: low, the names are data (`data/tier_types.csv`), a wrong
+name is one deleted row.
+
+### Question 4: a structural fallback for the gloss tier
+
+Idea: if no tier has a known gloss type, take "a symbolic-association tier below a subdivided word tier". Measured on the files without a type-recognised gloss tier (198 distinct files have such a candidate):
+119 of them have 3 or more tokens per annotation (they are sentence translations, as in the third structure of question 2); the rest are `mgl`, `word division` and the like, which questions 3 and 2 handle by name or by rule.
+Parts-of-speech tiers (`ps`) cannot be told apart from glosses by vocabulary variety (TTR median 0.15 for 795 POS tiers, 0.24 for 1,917 known gloss tiers, with a large overlap), so a fallback would sometimes put POS tags
+into the gloss column. **Recommendation: no general fallback.** The remedy for an unknown name is the field "Linguistic types of the gloss tiers" on the web form (and `--gloss-types` on the command line), together with
+the tier overview on the result page; the names that turn up often get into `tier_types.csv` (question 3).
+**I need from you**: (a) no fallback (recommended); (b) an opt-in switch "take the gloss tier by structure" limited to tiers with at most 2 words per annotation, with the page naming the tier it took; (c) a fallback by default. If (b),
+a few files where you know which tier is the gloss (a list of file name and tier ID is enough) would let me test it.
+
+### Question 5: names and language detection
+
+(a) **Names.** `langsci.igt` (rows, CSV and LaTeX: interlinear glossed text), `langsci.elan` (ELAN files), `langsci.flex` (FLEx exports); the shared part had to be split off so that a FLEx user does not need `langdetect`.
+The alternative is one package, `langsci.interlinear`, with `eaf.py`, `flextext.py`, `rows.py`, `gb4e.py`: fewer packages, one extra. You had agreed to `langsci.elan` only; the rest was my choice.
+(b) **Language detection.** It decides which tiers are translations (must be in `major_languages`, default `en`) and drops transcription tiers that are in such a language. Measured on your 155 raw files: the rows are the same, but
+detection finds a translation for 8,176 of 8,864 rows and "no detection" for 8,518: **detection discards 342 translations (4 %)** (a tier is only taken above 95 % certainty, and short tiers fail); in 4 files the rows differ. It cannot be
+used on the cleansed files, it needs `langdetect` (a dependency, which is seeded so that the answer is repeatable), and it keeps non-English translation tiers out, which is what the original `eldpy` wanted. "No detection" (`any`) is
+deterministic and dependency-free but accepts a translation tier in whatever language and cannot tell a transcription of the language described from a tier of English notes under a transcription type.
+Options: (1) keep `en` as the default (the original's behaviour); (2) make `any` the default in the web form and on the command line and keep detection as the opt-in `--languages en,es`; then `langdetect` becomes an optional dependency imported only
+when needed. **My recommendation: (2)**: users see translations that the tool would otherwise hide, and the result page shows the tier that was taken.
+**I need from you**: (a) keep the three names or choose the one-package layout; (b) the default (1) or (2).
+
+### What else I ask of you
+
+1. The answers above (a line each is enough).
+2. Looking at the six example files named above (open the originals: the names are the same) to confirm or correct my reading of the structures. About twenty minutes.
+3. Optionally: for 10 to 20 raw files the examples you *expect* (a CSV in the columns of `examples.csv`): they become permanent tests of what "right" means, and settle questions 2 to 4 better than my statistics.
+4. Housekeeping that only you can do: remove `.env-prod` and the passwords in `pseudorun.py` in `inbox/eldpy` (and rotate them); delete `/workspace/langsci_refactor`; run `pip install -e new/` once so that the commands `eaf2cldf` and `flex2cldf` exist
+   (I cannot: the build backend needs the network, which I may not use without permission); and your permission, or not, to install `pyflakes` (the linter the handover mentions) into `.venv` (I used an AST check instead).
