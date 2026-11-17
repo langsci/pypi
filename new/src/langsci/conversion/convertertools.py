@@ -406,9 +406,9 @@ class Document:
             (r"(\\citet{%s)\}[,;] \\citealt{" % authorchars, "\1,"),
             # examples
             ("\n\\(\\)", r"\n\\ea \n \\gll \\\\\n   \\\\\n \\glt\n\\z\n\n"),
-            # only up to number (1999)
+            # (n) at the start of a line: an example number of up to three digits (a year in parentheses, "(1999) showed", is not one)
             (
-                "\n\\((1?[0-9]?[0-9]?[0-9])\\)",
+                "\n\\(([0-9]{1,3})\\)",
                 r"""\n\\ea%\1
     \\label{ex:key:\1}
     \\gll \\\\
@@ -420,14 +420,14 @@ class Document:
             ),
             (
                 r"\\label\{(bkm:Ref[0-9]+)\}\(\)",
-                r"""ea%\1
+                r"""\n\\ea%\1
     \\label{\1}
-    \\\\gll \\\\newline
-        \\\\newline
-    \\\\glt
+    \\gll \\\\
+         \\\\
+    \\glt
     \\z
 
-    """,
+        """,
             ),
         ]:
             modtext = re.sub(old, new, modtext)
