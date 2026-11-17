@@ -43,6 +43,7 @@ class Settings:
     mount: str = "/doc2tex"
     venv: str = ""  # the virtual environment that runs this code
     sandbox: bool = True  # run the workers in bubblewrap (see langsci_web.config.BWRAP_PREFIX)
+    w2l: bool = True  # the form offers Writer2LaTeX (Java) as well as pandoc; False: pandoc only (the settings say so; install.sh then leaves Java out)
     auth_file: str = ""  # an htpasswd file: HTTP basic authentication for the whole service; empty: open to everybody
     otc_mount: str = ""  # a second mount point (e.g. /otcapp) for the pages of the Open Text Collections site (EXAMPLES_LAYOUT = "otc"); empty: none
     otc_site_url: str = ""  # scheme and host of the Open Text Collections site, whose stylesheet those pages use; empty: the same host
@@ -172,6 +173,7 @@ class Settings:
             "CRON_DIR": self.cron_dir, "LOGROTATE_DIR": self.logrotate_dir, "USER": self.user, "MAILTO": self.mail,
             "PUBLIC_URL": self.effective_public_url().rstrip("/"), "MOUNT": self.mount, "VENV": venv, "PYTHON": f"{venv}/bin/python3",
             "SANDBOX": "" if self.sandbox else "#",  # the sandbox lines of the settings are commented out without it
+            "PANDOC_ONLY": "#" if self.w2l else "",  # the lines that make pandoc the only converter are commented out with w2l
             "STATIC_DIR": str(Path(__file__).parent / "static"), "AUTH": self.auth_block(), "OTC": self.otc_block(),
             "OTC_SITE_URL": self.otc_site_url.rstrip("/"), "OTC_MOUNT": self.otc_mount,
             "SERVER_NAME": self.server_name, "ACME_DIR": self.acme_dir.rstrip("/"), "HTTP_REDIRECT": self.http_redirect(), "SSL_VHOST": self.ssl_vhost(),
@@ -244,10 +246,11 @@ def main(argv=None) -> int:
     parser.add_argument("--tls", action="store_true", help="https with the Let's Encrypt certificate of --server-name (install.sh gets it first)")
     parser.add_argument("--hsts", action="store_true", help="with --tls: send Strict-Transport-Security")
     parser.add_argument("--no-sandbox", action="store_true", help="leave the bubblewrap sandbox of the workers out of the settings")
+    parser.add_argument("--no-w2l", action="store_true", help="pandoc is the only converter of doc2tex (a server without Java)")
     parser.add_argument("--dry-run", action="store_true", help="say what would be written")
     args = parser.parse_args(argv)
-    fields = {k: v for k, v in vars(args).items() if k not in ("dry_run", "no_sandbox")}
-    settings = Settings(**fields, sandbox=not args.no_sandbox)
+    fields = {k: v for k, v in vars(args).items() if k not in ("dry_run", "no_sandbox", "no_w2l")}
+    settings = Settings(**fields, sandbox=not args.no_sandbox, w2l=not args.no_w2l)
     try:
         for line in deploy(settings, args.dry_run):
             print(line)

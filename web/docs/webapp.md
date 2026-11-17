@@ -9,7 +9,7 @@ package: `doc2tex`, `txt2bib` (references to BibTeX), `normalizebib` and the gui
 | Address | What | Notes |
 |---|---|---|
 | `/` | all services | |
-| `POST /doc2tex` | odt -> LaTeX (`convert` + `ziptex`) | result at `/result/<job>`: four texts (book, chapter, preamble, expert) in **tabs** (CSS only, no script), link to Overleaf, zip at `/download/<job>.zip` |
+| `POST /doc2tex` | odt or docx -> LaTeX (`convert` + `ziptex`) with the converter of the form (`w2l` or `pandoc`) and an optional author key | result at `/result/<job>`: the notes of the converter (unknown styles, figures without a caption, pictures that could not be converted), four texts (book, chapter, preamble, expert) in **tabs** (CSS only, no script), link to Overleaf, zip at `/download/<job>.zip` (with the `figures/` of the pandoc converter) |
 | `/txt2bib` | pasted references, one per line -> BibTeX; LaTeX escapes in them (`\"o`, `\ss`, `{\o}`, ...) become Unicode characters first (`langsci.latex.accents.latex_to_unicode`) | formerly `/doc2bib` (redirects) |
 | `/normalizebib` | pasted BibTeX -> normalized | same code as the command `normalizebib` (the old page called it with `split_preamble=False`, which doubled the `@` of a first record) |
 | `POST /sanity` | one tex or bib file -> guideline check | the result page can **dismiss** a message or all messages of its kind, **group** messages by kind inside each file, and **collapse** the file reports; all of it is kept in the address of the page (`?hide=..&skip=..&group=class&fold=1`), nothing on the server; see `sanityview.py` |
@@ -39,7 +39,8 @@ browser --POST--> Flask view --checks--> job directory --subprocess--> worker --
 ## Security measures (details and reasons: `notes/webapp_review.md`)
 
 - Upload limits at three levels: Apache `LimitRequestBody`, Flask `MAX_CONTENT_LENGTH` (25 MB), and per text (`MAX_TEXT_BYTES`, 8 MB; the old page allowed 1 MB).
-- An odt must be a zip with the `mimetype` entry `application/vnd.oasis.opendocument.text`; entry count, unpacked size, compression ratio and entry names
+- An odt must be a zip with the `mimetype` entry `application/vnd.oasis.opendocument.text` and must not be password-protected (no encrypted entries in its manifest); a docx must be a zip with `[Content_Types].xml` and `word/document.xml`
+  (a password-protected docx is not a zip: it is refused with that explanation); the optional `.doc` only has its OLE signature checked (and is off by default: `UPLOAD_SUFFIXES`). Entry count, unpacked size, compression ratio and entry names
   are checked **before** the converter sees the file. Pasted text and tex/bib uploads must be UTF-8 without NUL bytes.
 - Repository checks: strict URL parsing (organisation `langsci`, number `[0-9]{2,}a?`; Overleaf 24 hex digits), shallow **blobless, sparse** `git clone`/`fetch` (`--filter=blob:none`, then a non-cone
   sparse checkout of `*.tex *.bib *.png *.jpg` in every directory: exactly what `SanityDir` reads, `repos.SANITY_PATTERNS`; pdfs, data and other binaries are never downloaded; a server that does not support
@@ -78,8 +79,8 @@ Development: `python -m langsci_web --port 8080 [--skeleton-dir DIR]` (local onl
 ## Settings
 
 All in `src/langsci_web/config.py` with comments: `DATA_DIR`, `SKELETON_DIR`, `PUBLIC_BASE_URL`, `OTC_SITE_URL`, `WORKER_PYTHON`, the limits (`MAX_CONTENT_LENGTH`, `MAX_TEXT_BYTES` (8 MB per pasted text),
-`MAX_ODT_*`, `MAX_REPO_BYTES`, `MAX_JOBS`, `SLOT_WAIT_SECONDS`, `JOB_TTL_SECONDS`, `REPO_TTL_SECONDS`, `TIMEOUTS`, `CPU_SECONDS`), the sandbox (`WORKER_PREFIX`, `WORKER_PREFIX_NET`), `UPLOAD_SUFFIXES`
-(only `.odt`, as in the old application; `docx`/`doc` would need `soffice` and widen the attack surface), `GITHUB_ORGANISATION`, `OVERLEAF_TOKEN_FILE`, `LOG_FILE`.
+`MAX_ODT_*` (they apply to docx too), `MAX_REPO_BYTES`, `MAX_JOBS`, `SLOT_WAIT_SECONDS`, `JOB_TTL_SECONDS`, `REPO_TTL_SECONDS`, `TIMEOUTS`, `CPU_SECONDS`, `SOFFICE_MAX_MB`, `PANDOC_MAX_MB`), the sandbox (`WORKER_PREFIX`, `WORKER_PREFIX_NET`), `UPLOAD_SUFFIXES`
+(`.odt` and `.docx`; `.doc` is possible with LibreOffice installed but widens the attack surface and has no structure check), `DOC2TEX_CONVERTERS` and `DOC2TEX_CONVERTER` (see "The converters of doc2tex"), `GITHUB_ORGANISATION`, `OVERLEAF_TOKEN_FILE`, `LOG_FILE`.
 The file named by `LANGSCI_WEB_CONFIG` (or `create_app(config_file=...)`) overrides the defaults.
 
 ## Logging and reporting
@@ -151,19 +152,36 @@ Measured on the development machine (Python 3.13, Linux; peak resident memory of
 | `sanity`, 0.13 MB tex | 35 MB |
 | `txt2bib` | 49 MB |
 | `doc2tex` (Java `w2l` included), 0.09 / 1.8 / 11 / 41.5 MB odt | 103 / 177 / 222 / 269 MB |
+| `doc2tex` with the pandoc converter (LibreOffice, pandoc and the worker), corpus of 310 manuscripts, one at a time, 2026-11-17 | median about 0.25 GB, 99% of the samples below 0.85 GB, at most 0.92 GB above a baseline of 0.75 GB (the corpus run also converted each file with w2l); the largest odt of the corpus is 36 MB |
 
 At most `MAX_JOBS` (2) workers run at the same time, so the web processes (about 80 MB), plus two of the heaviest workers (about 540 MB) is a worst case of roughly 0.7 GB above the system and Apache. The repository
 clone for `/sanity/repo` and the Java heap of very large documents were not measured. The Java heap limit defaults to a quarter of the physical memory. There is no `RLIMIT_AS`: an `eaf2cldf` file takes about 10 times its size.
 
 ## Tests
 
+`web/tests/test_doc2tex_pandoc.py`: the form, the options, the structure checks of docx and odt (limits, protected and damaged files), a real docx and a real odt converted with pandoc (key, notes, figures in the zip), a file that passes the checks
+but cannot be read, the memory limit of LibreOffice, and the settings written for `--no-w2l`.
 `web/tests/test_web.py` (about 120 tests): pages, headers, limits, odt validation, zip handling, job ids and cleanup, timeouts and killed process groups, busy server (and
 waiting for a free slot), crashing worker, repository URL parsing, clone/fetch/reset and the sparse checkout against a local git repository, the repository cache, the event log and the report,
 the deployment files (including the login), the examples services, the real conversion of an odt (needs `w2l`), the bubblewrap sandbox (needs `bwrap`). Apache itself was exercised by hand with a private
 `httpd.conf` and the real `mod_wsgi` (see "Installation with Apache" above); that is not an automatic test.
 
-## Later: pandoc
+## The converters of doc2tex
 
-- **pandoc** might replace `soffice` and `w2l` for the document conversion. Only the task function `doc2tex` in `worker.py` (and `UPLOAD_SUFFIXES`, `validate_odt`)
-  would change: the worker interface is `request.json` -> `result.json`, so a different converter does not touch the views, the sandbox or the limits.
-  Pandoc reads `docx` as well as `odt`; `docx` uploads would then need their own structure check (zip with `[Content_Types].xml`) next to `validate_odt`.
+`doc2tex` has two converters. **`w2l`** (Writer2LaTeX, Java; the converter so far) reads an odt directly, and a docx or doc through LibreOffice. **`pandoc`** reads a docx directly and an odt after LibreOffice has made a docx of it;
+it keeps the styles of the document and writes the LangSci markup (examples, captions, tables, notes) with a Lua filter (`langsci.conversion.pandoc`, `data/langsci.lua`). The form offers both when `DOC2TEX_CONVERTERS` lists both,
+the field `converter` picks one (the default is `DOC2TEX_CONVERTER`, `w2l` until the pandoc converter becomes the default of the package), the optional field `key` is the author key of the labels and picture names
+(lower case letters and digits; without it the key is derived from the document).
+
+The worker interface did not change (`request.json` -> `result.json`): the views check the upload and the options, `worker.doc2tex` calls `convert(..., converter=, key=)` and returns the texts, the **report** of the converter
+(shown on the result page) and the converter used. What is new for the sandbox and the limits:
+
+- **Memory.** Some documents make LibreOffice grow without end (one manuscript of the test corpus took 30 MB per second until the container was full). The pandoc converter therefore watches the resident memory of every LibreOffice
+  it starts (all its processes) and kills it above `SOFFICE_MAX_MB` (default 1500), and gives pandoc a heap limit (`PANDOC_MAX_MB`, default 2000, as `GHCRTS=-M`); the worker gets both through its environment. A document over a limit
+  gives the message "too large or too complicated", not a crash. `MAX_JOBS` jobs run at once: size the machine for `MAX_JOBS * (SOFFICE_MAX_MB + a few hundred MB)`.
+- **Time.** The `doc2tex` timeout of the job (300 s) also covers LibreOffice and pandoc, which have time limits of their own (180 s each); a timeout kills every process the converter started.
+- **Files that cannot be read.** Damaged and password-protected files are not supported, by choice. The upload checks refuse what they can recognise (not a zip, a protected odt, a docx without a document part) with a message that says
+  so; a file that passes the checks but cannot be read (pandoc or LibreOffice fails) gives "The file could not be read ... not supported". The details are in the `worker.log` of the job.
+- **Sandbox.** pandoc and LibreOffice run inside the same bubblewrap sandbox as the other workers: they read the upload from the job directory, write to the job directory and to the job's private `/tmp`; LibreOffice gets a profile
+  of its own in that `/tmp` for every conversion. Not tried inside `bwrap` on the development machine (user namespaces are not allowed there): the tests of the sandbox are skipped or fail there for every task, not only this one.
+- **Java** is only needed for `w2l`. A server installed with `install.sh --no-w2l` has neither Java nor writer2latex, and its settings offer `pandoc` only.

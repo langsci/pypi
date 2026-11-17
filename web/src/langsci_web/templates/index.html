@@ -6,8 +6,17 @@
 <section id="doc2tex">
 <h2>Convert a Word or LibreOffice file to LaTeX</h2>
 <form action="{{ url_for('main.doc2tex') }}" method="post" enctype="multipart/form-data">
-<p><label for="docfile">Choose a file ({{ suffixes }}). In Word or LibreOffice use <em>Save as ... OpenDocument Text</em> first.</label><br>
+<p><label for="docfile">Choose a file ({{ suffixes }}): a Word file (<code>.docx</code>) or a LibreOffice file (<code>.odt</code>). Password-protected and damaged files are not supported.</label><br>
 <input id="docfile" name="docfile" type="file" accept="{{ suffixes }}" required></p>
+{% if converters|length > 1 %}
+<p><label for="converter">Converter</label>
+<select id="converter" name="converter">
+{% for name in converters %}<option value="{{ name }}"{% if name == default_converter %} selected{% endif %}>{{ converter_names.get(name, name) }}</option>
+{% endfor %}</select></p>
+{% endif %}
+<p><label for="key">Author key (optional)</label>
+<input id="key" name="key" type="text" size="14" maxlength="30" pattern="[a-z][a-z0-9]*" placeholder="smith" aria-describedby="keyhelp"><br>
+<small id="keyhelp" class="count">Letters and digits only. It is part of the labels (<code>ex:smith:1</code>) and of the names of the pictures. If you leave it empty, it is taken from the document.</small></p>
 <p><button type="submit">Convert</button></p>
 </form>
 </section>

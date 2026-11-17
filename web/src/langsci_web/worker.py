@@ -42,14 +42,44 @@ def _limits(limits: dict) -> None:
 # --- tasks ---------------------------------------------------------------------------------------------------------------
 
 
-def doc2tex(job: Path, params: dict, config: dict) -> dict:
-    """odt -> the four texts and, if a skeleton is configured, the zip for Overleaf"""
-    from langsci.conversion.convertertools import convert
+MEMORY_MESSAGE = (
+    "The document is too large or too complicated for the converter: it needed more memory than a job may use. "
+    "Split the document into chapters, shrink or remove large graphics, and try again."
+)
+UNREADABLE_MESSAGE = (
+    "The file could not be read. Damaged and password-protected files are not supported: open the file in Word or LibreOffice, "
+    "check that it opens without a password, save it again as docx or odt, and try again."
+)
 
-    odt = job / "input" / "upload.odt"
+
+def _converter_failure(error: Exception) -> TaskError:
+    """The message for a failure of the pandoc converter (its programs run with time and memory limits, see `langsci.conversion.pandoc`)"""
+    if isinstance(error, subprocess.TimeoutExpired):
+        return TaskError("The conversion took too long and was stopped. Split the document into chapters and try again.", 504)
+    text = str(error)
+    if "soffice used" in text or "Heap exhausted" in text:
+        return TaskError(MEMORY_MESSAGE)
+    return TaskError(UNREADABLE_MESSAGE)
+
+
+def doc2tex(job: Path, params: dict, config: dict) -> dict:
+    """odt or docx -> the four texts, the notes of the converter and, if a skeleton is configured, the zip for Overleaf.
+
+    `params`: `converter` ("w2l" or "pandoc"), `key` (the author key of labels and picture names, or None: derived from the document),
+    `suffix` (".odt" or ".docx": the name the upload was stored under)."""
+    from langsci.conversion.convertertools import convert
+    from langsci.conversion.pandoc import ProgramMissing
+
+    upload = job / "input" / f"upload{params.get('suffix', '.odt')}"
     work = job / "work"
     try:
-        document = convert(str(odt), wd=str(work), tmpdir=str(work))
+        document = convert(str(upload), wd=str(work), tmpdir=str(work), converter=params.get("converter", "w2l"), key=params.get("key"))
+    except ProgramMissing:
+        traceback.print_exc()
+        raise TaskError("This converter is not available on this server.", 503) from None
+    except (RuntimeError, subprocess.TimeoutExpired) as error:
+        traceback.print_exc()
+        raise _converter_failure(error) from None
     except (UnicodeEncodeError, FileNotFoundError, ValueError, IndexError):
         traceback.print_exc()
         raise TaskError(
@@ -67,6 +97,8 @@ def doc2tex(job: Path, params: dict, config: dict) -> dict:
     )
     return {
         "texts": {"book": document.modtext, "chapter": document.papertext, "preamble": preamble, "expert": document.text},
+        "report": list(document.report),
+        "converter": params.get("converter", "w2l"),
         "zip": zipped,
     }
 

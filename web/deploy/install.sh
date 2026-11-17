@@ -12,8 +12,8 @@
 # PREFIX/web-src, so that the copy of the script can run again without a checkout).
 # Running it again is an update: the virtual environment, the Apache configuration, the cron and logrotate files are brought up to date;
 # your settings file (CONF_DIR/langsci_web.cfg), the data directory, the Overleaf token and the login (--auth-user) are never touched.
-# What it installs besides the web service: Apache with mod_wsgi, Java and writer2latex (w2l), TeX Live with xelatex and biber, soffice, and
-# fonts-croscore and fonts-dejavu-mono (the fonts the LangSci class needs); see docs/install.md.
+# What it installs besides the web service: Apache with mod_wsgi, pandoc, Java and writer2latex (w2l; not with --no-w2l), TeX Live with xelatex and
+# biber, soffice, and fonts-croscore and fonts-dejavu-mono (the fonts the LangSci class needs); see docs/install.md.
 set -euo pipefail
 
 PREFIX=/opt/langsci-web
@@ -32,6 +32,7 @@ LANGSCI_PATH=""   # remembered: with path, the directory with its pyproject.toml
 LANGSCI_VERSION="" # remembered: with pypi, a fixed release (empty: the newest)
 SKIP_SYSTEM=0
 NO_SANDBOX=""
+NO_W2L=""         # remembered: --no-w2l, pandoc is the only converter (no Java, no writer2latex)
 AUTH_USER=""
 AUTH_PASSWORD=${LANGSCI_AUTH_PASSWORD:-}   # better than --auth-password: a command line is visible to every user of the machine
 AUTH_FILE=""    # remembered: the htpasswd file in use (empty: no login)
@@ -64,6 +65,7 @@ Options (defaults in brackets):
   --apache-dir, --cron-dir, --logrotate-dir   [/etc/apache2, /etc/cron.d, /etc/logrotate.d]
   --skip-system        no apt, user, ownership, a2enmod or reload (to try everything as a normal user in directories you choose)
   --no-sandbox         do not run the workers in the bubblewrap sandbox (the default is to use it; it needs --prefix outside /tmp)
+  --no-w2l             pandoc is the only converter of doc2tex: no Java and no writer2latex are installed, and the settings of a first run say so [both converters]
   --auth-user NAME     HTTP basic authentication for the whole service, with this user [no login]; the password is in the environment variable
   --auth-password PW   LANGSCI_AUTH_PASSWORD or given here; kept only as a hash in APACHE_DIR/langsci-web.htpasswd, and the login stays on updates
   --no-auth            remove the login again
@@ -109,6 +111,7 @@ while [ $# -gt 0 ]; do
         --logrotate-dir) LOGROTATE_DIR=${2:?}; shift 2 ;;
         --skip-system) SKIP_SYSTEM=1; shift ;;
         --no-sandbox) NO_SANDBOX=--no-sandbox; shift ;;
+        --no-w2l) NO_W2L=--no-w2l; shift ;;
         --auth-user) AUTH_USER=${2:?}; shift 2 ;;
         --auth-password) AUTH_PASSWORD=${2:?}; shift 2 ;;
         --no-auth) NO_AUTH=1; shift ;;
@@ -174,7 +177,8 @@ fi
 # --- system packages, user, directories --------------------------------------------------------------------------------------
 if [ "$SKIP_SYSTEM" = 0 ]; then
     step "system packages"
-    apt-get install -y apache2 apache2-utils libapache2-mod-wsgi-py3 python3-venv git bubblewrap default-jre-headless writer2latex
+    apt-get install -y apache2 apache2-utils libapache2-mod-wsgi-py3 python3-venv git bubblewrap pandoc
+    if [ -z "$NO_W2L" ]; then apt-get install -y default-jre-headless writer2latex; fi
     # LaTeX: xelatex for the LangSci skeleton (langscibook.cls and what it loads), biber/bibtex/makeindex, soffice for docx and doc;
     # without the recommended packages (TeX Live would bring documentation and a desktop). The class sets Libertinus Serif (TeX Live,
     # texlive-fonts-extra), Arimo (fonts-croscore) and DejaVu Sans Mono (fonts-dejavu-mono); no other font: the language fonts
@@ -194,7 +198,8 @@ if [ "$SKIP_SYSTEM" = 0 ]; then
     install -d -o root -g "$SERVICE_USER" -m 0750 "$CONF_DIR"
 else
     mkdir -p "$DATA_DIR" "$PREFIX" "$CONF_DIR"
-    command -v w2l >/dev/null || echo "note: w2l (Writer2LaTeX) is not installed: doc2tex will not work until it is"
+    if [ -z "$NO_W2L" ]; then command -v w2l >/dev/null || echo "note: w2l (Writer2LaTeX) is not installed: the converter w2l of doc2tex will not work until it is"; fi
+    command -v pandoc >/dev/null || echo "note: pandoc is not installed: the converter pandoc of doc2tex will not work until it is"
 fi
 
 # --- virtual environment and the package -------------------------------------------------------------------------------------
@@ -243,7 +248,7 @@ if [ -n "$AUTH_USER" ]; then
 fi
 run_deploy() {   # $@: --tls [--hsts] once the certificate exists
     "$PREFIX/venv/bin/python3" -m langsci_web.deploy --prefix "$PREFIX" --data-dir "$DATA_DIR" --conf-dir "$CONF_DIR" --apache-dir "$APACHE_DIR" \
-        --cron-dir "$CRON_DIR" --logrotate-dir "$LOGROTATE_DIR" --user "$SERVICE_USER" --mail "$MAIL" --public-url "$PUBLIC_URL" --mount "$MOUNT" $NO_SANDBOX \
+        --cron-dir "$CRON_DIR" --logrotate-dir "$LOGROTATE_DIR" --user "$SERVICE_USER" --mail "$MAIL" --public-url "$PUBLIC_URL" --mount "$MOUNT" $NO_SANDBOX $NO_W2L \
         ${AUTH_FILE:+--auth-file "$AUTH_FILE"} ${OTC_MOUNT:+--otc-mount "$OTC_MOUNT" --otc-site-url "$OTC_SITE_URL"} \
         ${SERVER_NAME:+--server-name "$SERVER_NAME"} "$@"
 }
@@ -310,7 +315,7 @@ fi
 # itself is copied to PREFIX/install.sh, so that a later run needs no checkout: PREFIX/install.sh [--langsci-pypi | --langsci-path DIR]
 {
     echo "# options of the last run of install.sh; edit or delete freely"
-    for name in PREFIX DATA_DIR CONF_DIR APACHE_DIR CRON_DIR LOGROTATE_DIR SERVICE_USER MAIL PUBLIC_URL MOUNT PYTHON NO_SANDBOX AUTH_FILE OTC_MOUNT OTC_SITE_URL LANGSCI_SOURCE LANGSCI_PATH LANGSCI_VERSION SERVER_NAME TLS HSTS TLS_EMAIL; do
+    for name in PREFIX DATA_DIR CONF_DIR APACHE_DIR CRON_DIR LOGROTATE_DIR SERVICE_USER MAIL PUBLIC_URL MOUNT PYTHON NO_SANDBOX NO_W2L AUTH_FILE OTC_MOUNT OTC_SITE_URL LANGSCI_SOURCE LANGSCI_PATH LANGSCI_VERSION SERVER_NAME TLS HSTS TLS_EMAIL; do
         printf '%s=%q\n' "$name" "${!name}"
     done
 } > "$CONF_DIR/install.env"

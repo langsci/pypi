@@ -13,7 +13,7 @@ from urllib.parse import quote
 from flask import Blueprint, Response, abort, current_app, g, redirect, render_template, request, send_file, url_for
 
 from langsci_web import repos, sanityview
-from langsci_web.uploads import UserError, check_suffix, display_name, read_text, save_upload, validate_odt
+from langsci_web.uploads import UserError, check_suffix, display_name, read_text, save_upload, validate_doc, validate_docx, validate_odt
 
 bp = Blueprint("main", __name__)
 
@@ -99,12 +99,17 @@ def _finish(job, kind: str, title: str, repo: dict | None = None, query: dict | 
 
 # --- home ------------------------------------------------------------------------------------------------------------------
 
+CONVERTER_NAMES = {"w2l": "Writer2LaTeX (the converter used so far)", "pandoc": "pandoc (new; reads Word files directly)"}
+
 
 @bp.get("/")
 def index():
     return render_template(
         "index.html",
         suffixes=", ".join(_cfg("UPLOAD_SUFFIXES")),
+        converters=_cfg("DOC2TEX_CONVERTERS"),
+        default_converter=_cfg("DOC2TEX_CONVERTER"),
+        converter_names=CONVERTER_NAMES,
         overleaf=bool(_cfg("OVERLEAF_TOKEN_FILE")),
         organisation=_cfg("GITHUB_ORGANISATION"),
     )
@@ -118,19 +123,36 @@ def health():
 # --- doc2tex ---------------------------------------------------------------------------------------------------------------
 
 
+KEY_PATTERN = re.compile(r"[a-z][a-z0-9]{0,29}")
+VALIDATORS = {".odt": validate_odt, ".docx": validate_docx}
+
+
+def _doc2tex_options(form) -> tuple[str, str | None]:
+    """The converter and the author key of the form (both optional): the converter must be one that this server offers, the key is
+    lower case letters and digits (it becomes part of the labels, `ex:smith:1`, and of the names of the pictures)"""
+    converter = (form.get("converter") or _cfg("DOC2TEX_CONVERTER")).strip()
+    if converter not in _cfg("DOC2TEX_CONVERTERS"):
+        raise UserError("This converter is not offered.")
+    key = (form.get("key") or "").strip().lower()
+    if key and not KEY_PATTERN.fullmatch(key):
+        raise UserError("The author key may only have the letters a-z and digits, start with a letter and be at most 30 characters long (for example smith).")
+    return converter, key or None
+
+
 @bp.post("/doc2tex")
 def doc2tex():
     storage = request.files.get("docfile")
     if storage is None or not storage.filename:
         raise UserError("You did not choose a file.")
     suffix = check_suffix(storage.filename, _cfg("UPLOAD_SUFFIXES"))
+    converter, key = _doc2tex_options(request.form)
     job = _new_job("doc2tex")
     with _guard(job):
         path = job.input / f"upload{suffix}"
         save_upload(storage, path, _cfg("MAX_CONTENT_LENGTH"))
-        if suffix == ".odt":
-            validate_odt(path, _cfg("MAX_ODT_UNCOMPRESSED_BYTES"), _cfg("MAX_ODT_ENTRIES"), _cfg("MAX_ODT_RATIO"))
-        _run(job, "doc2tex", {})
+        VALIDATORS.get(suffix, validate_doc)(path, _cfg("MAX_ODT_UNCOMPRESSED_BYTES"), _cfg("MAX_ODT_ENTRIES"), _cfg("MAX_ODT_RATIO"))
+        environment = {"SOFFICE_MAX_MB": str(_cfg("SOFFICE_MAX_MB")), "PANDOC_MAX_MB": str(_cfg("PANDOC_MAX_MB"))}
+        _run(job, "doc2tex", {"converter": converter, "key": key, "suffix": suffix}, extra_env=environment)
     return _finish(job, "doc2tex", display_name(storage.filename))
 
 
@@ -258,7 +280,11 @@ def result(job_id):
         )
     if meta["kind"] == "doc2tex":
         download_path, overleaf = _overleaf(job, data)
-        return render_template("result_doc2tex.html", title=meta["title"], texts=data["texts"], overleaf=overleaf, download_path=download_path)
+        converter = data.get("converter", "")
+        return render_template(
+            "result_doc2tex.html", title=meta["title"], texts=data["texts"], overleaf=overleaf, download_path=download_path,
+            report=data.get("report", []), converter_name=CONVERTER_NAMES.get(converter, converter).split(" (")[0],
+        )
     view = sanityview.View.from_args(request.args)
     page = sanityview.apply(data["files"], data["images"], view)
     again = None

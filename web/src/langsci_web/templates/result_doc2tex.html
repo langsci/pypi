@@ -9,6 +9,15 @@
 <li>copy <b>preamble</b> to your file <code>localcommands.tex</code>: it contains all packages and commands the converter inserted;</li>
 <li><b>expert</b> is the output of the converter without further processing; it is rarely useful.</li>
 </ul>
+{% if report %}
+<section id="report" class="notice">
+<h2>Notes on the conversion</h2>
+<p>The converter ({{ converter_name }}) reports what you may want to look at or finish by hand:</p>
+<ul>
+{% for line in report %}<li>{{ line }}</li>
+{% endfor %}</ul>
+</section>
+{% endif %}
 {% if overleaf %}
 <p><a class="button" href="{{ overleaf }}" target="_blank" rel="noopener noreferrer">Open the project in Overleaf</a>
 <a href="{{ download_path }}">Download the project as a zip</a></p>

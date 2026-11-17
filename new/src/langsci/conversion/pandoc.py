@@ -30,6 +30,7 @@ TIMEOUT = 180  # seconds per program run
 SOFFICE_MAX_MB = 1500  # resident memory of one LibreOffice conversion (all its processes); `$SOFFICE_MAX_MB` overrides. Some documents make soffice grow without end
 PANDOC_MAX_MB = 4000  # heap of one pandoc run; `$PANDOC_MAX_MB` overrides
 WRITER = ["-t", "latex-smart", "--wrap=none"]  # Unicode quotes (as in the edited chapters), one paragraph per line
+PLACEHOLDER_CAPTION = "please provide a caption"  # the caption of a figure that has none; the editor searches for it
 
 
 class ProgramMissing(FileNotFoundError):
@@ -55,6 +56,18 @@ def _run(command, *, env=None, cwd=None):
     if result.returncode:
         raise RuntimeError(f"{Path(command[0]).name} failed ({result.returncode}): {result.stderr.strip()[-500:]}")
     return result
+
+
+def _text_notes(tex: str) -> list[str]:
+    """Lines for the report about what the person has to finish by hand: figures without a caption, pictures that were not converted."""
+    notes = []
+    placeholders = tex.count(f"\\caption{{{PLACEHOLDER_CAPTION}}}")
+    if placeholders:
+        notes.append(f"{placeholders} figure{'s' if placeholders > 1 else ''} without a caption: the caption is '{PLACEHOLDER_CAPTION}'; search for it and write the caption")
+    missing = tex.count("%% drawing missing")
+    if missing:
+        notes.append(f"{missing} picture{'s' if missing > 1 else ''} could not be converted (drawings and formulas of the word processor): search for '%% drawing missing'")
+    return notes
 
 
 def _profile_processes(profile: Path) -> dict[int, int]:
@@ -200,12 +213,13 @@ def run(fn, wd=None, tmpdir=False, key=None) -> RawConversion:
         made_figures = not figures.exists()
         figures.mkdir(exist_ok=True)
         author_key = key or derive_key(blocks, source)
-        env = {**os.environ, "LSP_STYLE_TSV": str(styles_file), "LSP_KEY": author_key, "LSP_FIGURES": str(figures)}
+        env = {**os.environ, "LSP_STYLE_TSV": str(styles_file), "LSP_KEY": author_key, "LSP_FIGURES": str(figures), "LSP_PLACEHOLDER": PLACEHOLDER_CAPTION}
         with as_file(files("langsci.conversion").joinpath("data", "langsci.lua")) as lua:
             result = _run([pandoc_program(), "-f", reader, *WRITER, *options, f"--lua-filter={lua}", str(document)], env=env)
     if made_figures and not any(figures.iterdir()):
         figures.rmdir()
     report += unknown.lines()
+    report += _text_notes(result.stdout)
     report += [line for line in result.stderr.splitlines() if line.strip()]
     return RawConversion("", "", "", "", result.stdout.rstrip() + "\n", tuple(report), figures if figures.exists() else None, author_key)
 

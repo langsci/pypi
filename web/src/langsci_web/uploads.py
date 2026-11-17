@@ -69,33 +69,68 @@ def read_text(raw: bytes | str, max_bytes: int, what: str = "The text") -> str:
     return text
 
 
+def _check_zip(archive: zipfile.ZipFile, max_uncompressed: int, max_entries: int, max_ratio: int) -> None:
+    """The limits against zip bombs and unsafe names, for every kind of document: number of entries, total unpacked size, ratio per
+    entry, no entry name that is absolute or climbs out with `..`."""
+    infos = archive.infolist()
+    if len(infos) > max_entries:
+        raise UserError("The file has too many parts to be a normal document.")
+    total = 0
+    for info in infos:
+        name = PurePosixPath(info.filename.replace("\\", "/"))
+        if name.is_absolute() or ".." in name.parts:
+            raise UserError("The file contains unsafe part names.")
+        total += info.file_size
+        if info.compress_size and info.file_size / info.compress_size > max_ratio and info.file_size > 1024 * 1024:
+            raise UserError("The file is compressed suspiciously well and was refused.")
+    if total > max_uncompressed:
+        raise UserError("The document is too large when unpacked.", 413)
+
+
 def validate_odt(path: Path, max_uncompressed: int, max_entries: int, max_ratio: int) -> None:
     """Refuse a file that is not a well-formed OpenDocument text before any converter sees it.
 
-    Checks: it is a zip; the `mimetype` entry says OpenDocument text; the number of entries, the total uncompressed size and the
-    ratio per entry are within the limits (zip bombs); no entry name is absolute or climbs out with `..`."""
+    Checks: it is a zip; the `mimetype` entry says OpenDocument text; the zip limits of `_check_zip`; the document is not
+    password-protected (its manifest has encrypted entries). Damaged and protected files are not supported, by choice."""
     if not zipfile.is_zipfile(path):
         raise UserError("This is not an OpenDocument (odt) file. In LibreOffice or Word, use Save as ... OpenDocument Text.")
     try:
         with zipfile.ZipFile(path) as archive:
-            infos = archive.infolist()
-            if len(infos) > max_entries:
-                raise UserError("The file has too many parts to be a normal document.")
-            total = 0
-            for info in infos:
-                name = PurePosixPath(info.filename.replace("\\", "/"))
-                if name.is_absolute() or ".." in name.parts:
-                    raise UserError("The file contains unsafe part names.")
-                total += info.file_size
-                if info.compress_size and info.file_size / info.compress_size > max_ratio and info.file_size > 1024 * 1024:
-                    raise UserError("The file is compressed suspiciously well and was refused.")
-            if total > max_uncompressed:
-                raise UserError("The document is too large when unpacked.", 413)
+            _check_zip(archive, max_uncompressed, max_entries, max_ratio)
             try:
                 mimetype = archive.read("mimetype")
             except KeyError:
                 raise UserError("This is not an OpenDocument (odt) file: the mimetype entry is missing.") from None
             if mimetype.strip() != ODT_MIMETYPE:
                 raise UserError("This is not an OpenDocument text file (odt).")
+            if "META-INF/manifest.xml" in archive.namelist() and b"encryption-data" in archive.read("META-INF/manifest.xml"):
+                raise UserError("The document is password-protected. Password-protected files are not supported: save an unprotected copy and try again.")
     except zipfile.BadZipFile:
-        raise UserError("The odt file is damaged.") from None
+        raise UserError("The odt file is damaged. Damaged files are not supported: open it in LibreOffice or Word, save it again and retry.") from None
+
+
+def validate_docx(path: Path, max_uncompressed: int, max_entries: int, max_ratio: int) -> None:
+    """The same for a Word (docx) file: a zip with `[Content_Types].xml` and `word/document.xml`, within the zip limits. A docx that is
+    password-protected is not a zip at all (an encrypted package in an OLE container), so it is refused with the first message."""
+    if not zipfile.is_zipfile(path):
+        raise UserError(
+            "This is not a Word (docx) file, or it is password-protected. Password-protected files are not supported: "
+            "save an unprotected copy as docx or OpenDocument Text and try again."
+        )
+    try:
+        with zipfile.ZipFile(path) as archive:
+            _check_zip(archive, max_uncompressed, max_entries, max_ratio)
+            names = set(archive.namelist())
+            if "[Content_Types].xml" not in names or "word/document.xml" not in names:
+                raise UserError("This is not a Word (docx) file: the document part is missing.")
+    except zipfile.BadZipFile:
+        raise UserError("The docx file is damaged. Damaged files are not supported: open it in Word or LibreOffice, save it again and retry.") from None
+
+
+def validate_doc(path: Path, max_uncompressed: int, max_entries: int, max_ratio: int) -> None:
+    """A binary Word (doc) file: only the signature of the OLE container can be checked (there is no zip to inspect, so the limits do not
+    apply). The suffix is not offered by default. A password-protected doc has the same signature: LibreOffice then fails and the user
+    gets the message for files that cannot be read."""
+    with path.open("rb") as handle:
+        if handle.read(8) != b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
+            raise UserError("This is not a Word (doc) file.")

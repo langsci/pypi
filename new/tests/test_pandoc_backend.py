@@ -182,6 +182,14 @@ def test_a_figure_without_a_caption_gets_the_placeholder_and_a_numeric_label(tmp
     assert r"\caption{please provide a caption}" in doc.text and r"\label{fig:abc:1}" in doc.text
 
 
+def test_the_report_tells_what_is_left_to_do_by_hand(tmp_path):
+    (tmp_path / "drawing.emf").write_bytes(b"not really an emf")
+    doc = tex_of(tmp_path, "![](pic.png)\n\n![](drawing.emf)\n", key="abc")
+    assert any("2 figures without a caption" in line and "please provide a caption" in line for line in doc.report)
+    assert any("1 picture could not be converted" in line for line in doc.report)
+    assert tex_of(tmp_path, "Just text.\n").report == ()
+
+
 def test_a_table_without_a_caption_is_a_bare_tabular_not_a_float(tmp_path):
     doc = tex_of(tmp_path, "| a | b |\n|---|---|\n| 1 | 2 |\n", key="abc")
     assert r"\begin{tabularx}" in doc.text

@@ -56,6 +56,11 @@ DEFAULTS = {
     "LATEX_COMMAND": "xelatex",
     "LATEX_TIMEOUT": 60,
     "CPU_SECONDS": 600,  # RLIMIT_CPU of a worker (the Java converter counts)
+    # The memory that one doc2tex job may use for LibreOffice (all its processes) and for pandoc (its heap), in MB. A converter above the
+    # limit is stopped and the user gets a message; some documents make LibreOffice grow without end. MAX_JOBS jobs run at once, so the
+    # server needs about MAX_JOBS * (SOFFICE_MAX_MB + a few hundred MB). The Java heap of w2l is limited by Java itself.
+    "SOFFICE_MAX_MB": 1500,
+    "PANDOC_MAX_MB": 2000,
     "MAX_FILE_BYTES": 4 * 1024**3,  # RLIMIT_FSIZE of a worker (git writes the downloaded files of a repository as one pack)
     # --- isolation ---------------------------------------------------------------------------------------------------
     # Command words put in front of the worker command (a sandbox: bwrap, systemd-run, firejail ...). The first is for
@@ -63,7 +68,15 @@ DEFAULTS = {
     "WORKER_PREFIX": [],
     "WORKER_PREFIX_NET": [],
     # --- what is offered ---------------------------------------------------------------------------------------------
-    "UPLOAD_SUFFIXES": [".odt"],  # accepted for doc2tex ("odt" only, as before; docx/doc need soffice)
+    # accepted for doc2tex: ".odt" and ".docx" (".doc", the binary format of old Word, is possible if LibreOffice is installed, but it
+    # is a larger attack surface and has no structure check: not offered by default). The pandoc converter reads both; w2l reads
+    # odt directly and docx through LibreOffice.
+    "UPLOAD_SUFFIXES": [".odt", ".docx"],
+    # The converters of doc2tex that the form offers (the first one that is installed on the server should be the default), and the
+    # default one. "w2l" is Writer2LaTeX (Java), the former converter; "pandoc" is the new one (pandoc and, for odt, LibreOffice). A
+    # server without Java sets ["pandoc"]. The default changes to "pandoc" when the pandoc route is the default of the library.
+    "DOC2TEX_CONVERTERS": ["w2l", "pandoc"],
+    "DOC2TEX_CONVERTER": "w2l",
     "GITHUB_ORGANISATION": "langsci",
     "OVERLEAF_TOKEN_FILE": None,  # file with the Overleaf git token; None switches the Overleaf check off
     # --- logging (see web/docs/webapp.md) ----------------------------------------------------------------------------

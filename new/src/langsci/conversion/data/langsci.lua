@@ -173,7 +173,7 @@ local function keyword_caption(text)       -- kind, number, text without "Table 
   end
 end
 
-local PLACEHOLDER = "please provide a caption"   -- the caption of a float whose document has none (or an empty one): the editor writes it
+local PLACEHOLDER = os.getenv("LSP_PLACEHOLDER") or "please provide a caption"   -- the caption of a float whose document has none (or an empty one): the editor writes it
 
 local function is_opener(x) return x.t == "RawInline" and x.format == "latex" and x.text:sub(-1) == "{" end
 local function is_closer(x) return x.t == "RawInline" and x.format == "latex" and x.text == "}" end
