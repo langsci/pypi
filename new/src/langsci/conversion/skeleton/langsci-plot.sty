@@ -1,48 +1,86 @@
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{langsci-plot}[2026/11/17 generic pgfplots style of the press]
+\ProvidesPackage{langsci-plot}[2026/11/17 v0.1 bar, line and pie charts for langscibook]
 
-% Charts made by doc2tex from word-processor charts load this file and
-% use the style `langsci plot'. Adapt the style here (or override single
-% keys in the axis options); the chart code itself stays data only.
+% Part of the langsci bundle (like langsci-optional, langsci-gb4e): it is
+% loaded after langscibook.cls and relies on the class for the colours
+% (lsDarkBlue, ...) and for the fonts (\sffamily is Arimo). Requires
+% pgfplots and pgf-pie.
 %
-% Fonts: nothing is set here. The labels use \sffamily, i.e. the sans-serif
-% font of the document (Arimo with langscibook.cls); the numbers at the bars
-% and the ticks follow it. The colours are those of langscibook.cls.
+%   \begin{tikzpicture}
+%   \begin{axis}[langsci bar, symbolic x coords={A,B,C}, xtick=data]
+%   \addplot+ coordinates {(A,3) (B,5) (C,2)};
+%   \end{axis}
+%   \end{tikzpicture}
+%
+% Styles of an axis: `langsci bar' (vertical bars), `langsci hbar'
+% (horizontal bars), `langsci line' (lines with marks; add `only marks'
+% to a plot for a scatter plot). They share `langsci plot': axes at the
+% left and at the bottom only, no grids, the values at the data points
+% (switch off with `nodes near coords=false'), the sans-serif font of the
+% document. Always use \addplot+ so that the colour cycle applies.
+%
+%   \lspPie{30/A, 50/B, 20/C}        % options of \pie as optional argument
 
 \RequirePackage{pgfplots}
+\RequirePackage{pgf-pie}
 \pgfplotsset{compat=1.16}
+
+% blues first (dark, mid, light), then orange, green, wine
+\pgfplotscreateplotcyclelist{langsci bars}{%
+  {fill=lsDarkBlue,draw=lsDarkBlue},
+  {fill=lsMidBlue,draw=lsMidBlue},
+  {fill=lsLightBlue,draw=lsLightBlue},
+  {fill=lsMidOrange,draw=lsMidOrange},
+  {fill=lsRichGreen,draw=lsRichGreen},
+  {fill=lsMidWine,draw=lsMidWine},
+}
+% each series has its own mark as well: they stay apart in black and white
+\pgfplotscreateplotcyclelist{langsci lines}{%
+  {color=lsDarkBlue,mark=*,mark options={fill=lsDarkBlue}},
+  {color=lsMidBlue,mark=square*,mark options={fill=lsMidBlue}},
+  {color=lsLightBlue,mark=triangle*,mark options={fill=lsLightBlue}},
+  {color=lsMidOrange,mark=diamond*,mark options={fill=lsMidOrange}},
+  {color=lsRichGreen,mark=pentagon*,mark options={fill=lsRichGreen}},
+  {color=lsMidWine,mark=o},
+}
 
 \pgfplotsset{
   langsci plot/.style={
     width=0.9\textwidth,
     height=0.5\textwidth,
-    % axes at the left and at the bottom only: no top and no right line
     axis lines=left,
-    % no grids
-    xmajorgrids=false,
-    ymajorgrids=false,
-    xminorgrids=false,
-    yminorgrids=false,
+    xmajorgrids=false, ymajorgrids=false,
+    xminorgrids=false, yminorgrids=false,
     tick align=outside,
-    % the values at the data points
     nodes near coords,
     every node near coord/.append style={font=\sffamily\scriptsize},
-    % fonts
     tick label style={font=\sffamily\footnotesize},
     label style={font=\sffamily\small},
     title style={font=\sffamily\small\bfseries},
     legend style={draw=none,font=\sffamily\footnotesize},
-    % blues of the press first (dark, mid, light), then orange, green, wine;
-    % different marks as well, so that the series stay apart in black and white
-    cycle list={%
-      {color=lsDarkBlue,fill=lsDarkBlue,mark=*},
-      {color=lsMidBlue,fill=lsMidBlue,mark=square*},
-      {color=lsLightBlue,fill=lsLightBlue,mark=triangle*},
-      {color=lsMidOrange,fill=lsMidOrange,mark=diamond*},
-      {color=lsRichGreen,fill=lsRichGreen,mark=pentagon*},
-      {color=lsMidWine,fill=lsMidWine,mark=o},
-    },
+  },
+  langsci bar/.style={
+    langsci plot,
+    ybar, ymin=0, bar width=8pt, enlarge x limits=0.15,
+    cycle list name=langsci bars,
+  },
+  langsci hbar/.style={
+    langsci plot,
+    xbar, xmin=0, bar width=8pt, enlarge y limits=0.15,
+    cycle list name=langsci bars,
+  },
+  langsci line/.style={
+    langsci plot,
+    cycle list name=langsci lines,
   },
 }
+
+% a pie chart: the sizes are shown as percentages of their sum
+\newcommand{\lspPie}[2][]{%
+  \begin{tikzpicture}[every node/.style={font=\sffamily\footnotesize}]
+    \pie[radius=2,sum=auto,after number=\,\%,
+      color={lsDarkBlue,lsMidBlue,lsLightBlue,lsMidOrange,lsRichGreen,lsMidWine},
+      #1]{#2}
+  \end{tikzpicture}}
 
 \endinput

@@ -5,7 +5,7 @@
 The data are in the chart's own table (`table:table`, the "local table"), the chart type in `chart:class`, titles and axis titles as `chart:title`. The replacement picture that
 LibreOffice stores (`ObjectReplacements/Object N`) is a VCL metafile ("VCLMTF"): neither pandoc nor LaTeX can use it, so the data are the only way (and the better one: the figure
 becomes vector graphics in the book's fonts). Not compiled here (no TeX Live in the container).
-The code uses the style `langsci plot` of `new/src/langsci/conversion/skeleton/langsci-plot.sty` (axes left and bottom, no grids, values at the data points, the press's colours and sans-serif font): `\\usepackage{langsci-plot}` goes into localpackages.tex, only for documents that have a chart.
+The code uses `langsci-plot.sty` (`new/src/langsci/conversion/skeleton/`, later part of the langsci bundle): the axis styles `langsci bar`, `langsci hbar`, `langsci line` and `\\lspPie` for pie charts (`chart:circle`; there is none in the corpus, tested on a hand-made chart only). `\\usepackage{langsci-plot}` goes into localpackages.tex, only for documents that have a chart.
 """
 import re, sys, zipfile
 from lxml import etree
@@ -50,11 +50,17 @@ def chart_to_pgfplots(chart) -> str:
     rows = table_of(chart)
     if not rows:
         raise ValueError("no data table in the chart")
+    if kind == "circle":
+        slices = [f"{r[1][1]:g}/{tex(r[0][0]).replace(',', '{,}')}" for r in rows[1:] if len(r) > 1 and r[1][1] is not None]
+        if not slices:
+            raise ValueError("a pie chart without numbers")
+        return "\\lspPie{" + ", ".join(slices) + "}"
     header, body = rows[0], rows[1:]
     ncols = max(len(r) for r in rows)
     series_names = [header[i][0] if i < len(header) else f"series {i}" for i in range(1, ncols)]
     categories = [r[0][0] for r in body]
-    options = ["langsci plot"] + (["legend pos=outer north east"] if len(series_names) > 1 else [])
+    horizontal = kind == "bar" and bool(chart.xpath("//*[@chart:vertical='true']", namespaces=NS))
+    options = ["langsci line" if kind in ("line", "scatter") else "langsci bar"] + (["legend pos=outer north east"] if len(series_names) > 1 else [])
     title = title_of(chart)
     if title:
         options.append(f"title={{{tex(title)}}}")
@@ -62,12 +68,15 @@ def chart_to_pgfplots(chart) -> str:
         label = title_of(axis)
         if label:
             options.append(f"{axis.get(Q('chart', 'dimension'))}label={{{tex(label)}}}")
-    vertical = chart.xpath(".//chart:plot-area/chart:*[@chart:vertical]", namespaces=NS)
     numeric_x = kind == "scatter" or all(r[0][1] is not None for r in body)
-    if kind == "bar":
-        options += ["xbar" if chart.xpath("//*[@chart:vertical='true']", namespaces=NS) else "ybar", "bar width=6pt", "enlarge x limits=0.15"]
+    if horizontal:                  # the category axis of ODF is the y axis of a horizontal bar chart
+        options[0] = "langsci hbar"
+        options = [re.sub(r"^([xy])label=", lambda m: ("y" if m.group(1) == "x" else "x") + "label=", o) for o in options]
     if not numeric_x or kind == "bar":
-        options += ["symbolic x coords={" + ",".join(tex(c).replace(",", "{,}") for c in categories) + "}", "xtick=data", "x tick label style={rotate=45,anchor=east}" if max(map(len, categories), default=0) > 6 else "x tick label style={}"]
+        axis_name = "y" if horizontal else "x"
+        options += [f"symbolic {axis_name} coords={{" + ",".join(tex(c).replace(",", "{,}") for c in categories) + "}", f"{axis_name}tick=data"]
+        if not horizontal and max(map(len, categories), default=0) > 6:
+            options.append("x tick label style={rotate=45,anchor=east}")
     lines = ["\\begin{tikzpicture}", "\\begin{axis}[" + ",\n  ".join(options) + "]"]
     for i, name in enumerate(series_names, start=1):
         points = []
@@ -75,7 +84,9 @@ def chart_to_pgfplots(chart) -> str:
             if i >= len(r) or r[i][1] is None:
                 continue
             x = r[0][1] if (numeric_x and kind != "bar") else tex(r[0][0]).replace(",", "{,}")
-            points.append(f"({x:g},{r[i][1]:g})" if isinstance(x, float) else f"({x},{r[i][1]:g})")
+            value = f"{r[i][1]:g}"
+            x = f"{x:g}" if isinstance(x, float) else x
+            points.append(f"({value},{x})" if horizontal else f"({x},{value})")
         style = "only marks" if kind == "scatter" else ""
         lines.append(f"\\addplot+[{style}] coordinates {{{' '.join(points)}}};")
         if len(series_names) > 1:
