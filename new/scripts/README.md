@@ -57,8 +57,8 @@ Not migrated: `omp2yaml` (stays in `old/`), `onixtemplates` (replaced by `langsc
 (degruyter, OUP, CUP, INEL; low priority). The library modules `langsci.imtvault.{wikidatagraph,transitiveclosure,extractgll}`
 run with `python -m langsci.imtvault.<name>`.
 
-`LaTexAccents.py` (third-party, by Hayk Aleksanyan, unmodified) is no longer a script: it moved to
-`src/langsci/_vendor/LaTexAccents.py` and is used by `langsci.imtvault`.
+`LaTexAccents.py` (third-party, by Hayk Aleksanyan, no license) is no longer a script: `langsci.latex.accents` replaces it (written anew, without its code,
+and checked against its output); `langsci.imtvault` uses it.
 
 **Binaries**: one single-file Linux binary per command and per script (named like the script, without `.py`):
 `python new/packaging/build_binaries.py --list | --outdir dist/bin | --smoke` (needs `pip install -e "new/[all,build]"`),

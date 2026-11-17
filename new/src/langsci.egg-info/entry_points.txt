@@ -1,6 +1,0 @@
-[console_scripts]
-doc2tex = langsci.cli.doc2tex:main
-extractgll = langsci.imtvault.extractgll:main
-normalizebib = langsci.cli.normalizebib:main
-transitiveclosure = langsci.imtvault.transitiveclosure:main
-wikidatagraph = langsci.imtvault.wikidatagraph:main

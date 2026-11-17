@@ -1,8 +1,0 @@
-# Settings of the Open Text Collections pages (the second mount point, @OTC_MOUNT@): those of langsci_web.cfg, with the layout of the Open Text
-# Collections site. Written once by `python -m langsci.web.deploy --otc-mount`; updates never overwrite it (a changed template is put next to it
-# as langsci_otc.cfg.new). Both mount points share the data directory, so a result opens at either address in the layout of its job.
-
-exec(compile(open("@CONF_DIR@/langsci_web.cfg", encoding="utf-8").read(), "@CONF_DIR@/langsci_web.cfg", "exec"))
-
-EXAMPLES_LAYOUT = "otc"
-OTC_SITE_URL = "@OTC_SITE_URL@"                   # scheme + host of the Open Text Collections site (its stylesheet, menu links); empty: the same host

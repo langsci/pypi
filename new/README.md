@@ -1,7 +1,7 @@
 # langsci
 
 Tools for Language Science Press: converting Word/OpenDocument manuscripts to LaTeX, cleaning BibTeX, checking LaTeX sources against the
-LangSci guidelines, and the press's own code (catalog and distributor exports, example extraction for CLDF, download statistics) and web services.
+LangSci guidelines, and the press's own code (catalog and distributor exports, example extraction for CLDF, download statistics).
 
 ```sh
 python -m venv .venv
@@ -20,9 +20,7 @@ Python 3.11 or newer. Without extras only the commands `doc2tex` and `normalizeb
 | `langsci.catalog` | the catalog of the press: books, per-book data (CSV), crawler, distributor exports (ONIX, KU, EBSCO, ...), title mapping | `online`, `exports`, `onix` |
 | `langsci.services`, `langsci.imtvault`, `langsci.resources` | Zenodo and Glottolog, the interlinear examples for the Lucene/CLDF store, reference lists | `online`, `wikidata` |
 | `langsci.downloads` | download statistics: add up the reports (OMP, OAPEN, Zenodo), plots and tables | `stats` |
-| `langsci.web` | the web services (doc2tex, txt2bib, normalizebib, guideline checks) for Apache + mod_wsgi | `webapp` |
 | `scripts/` | about 30 small scripts of the press, one binary each (`packaging/build_binaries.py`) | see `scripts/README.md` |
-| `deploy/` | `install.sh`: install and update the web services on a server | |
 
 ## Documentation
 
@@ -31,9 +29,8 @@ Python 3.11 or newer. Without extras only the commands `doc2tex` and `normalizeb
 | using the commands, the library, the scripts | [docs/user-guide.md](docs/user-guide.md) |
 | how the package is organised, where data live, the rules for changing it | [docs/architecture.md](docs/architecture.md) |
 | the download statistics (monthly report) | [docs/downloadstats.md](docs/downloadstats.md) |
-| the web services: what they do, security, settings | [docs/webapp.md](docs/webapp.md) |
-| installing the web services on a server | [docs/install.md](docs/install.md) |
-| logs, reports and monitoring of the web services | [docs/logging.md](docs/logging.md) |
+| the web services (a separate project, `langsci-web`: what they do, installing them on a server, logs) | [../web/README.md](../web/README.md) |
+| the ELAN/FLEx part under the name `eldpy` | [../eldpy/README.md](../eldpy/README.md) |
 | the scripts and their extras | [scripts/README.md](scripts/README.md) |
 
 Working notes of the refactoring (findings, decisions, what is open) are in `../notes/`; start with `handover.md`.
@@ -47,3 +44,7 @@ Working notes of the refactoring (findings, decisions, what is open) are in `../
 
 `w2l`, `bwrap` and `git` make a few more tests run; without them those tests are skipped. The ONIX validity tests need the EDItEUR schemas
 (`LANGSCI_ONIX_SCHEMAS=/path`, or `validate_onix --fetch`).
+
+## License
+
+MIT, see `LICENSE`. Publishing on PyPI (`langsci` and `eldpy`, with hatch): [docs/publishing.md](docs/publishing.md).

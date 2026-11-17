@@ -17,3 +17,6 @@ old/wrapperscripts/exports/langscijson/
 old/wrapperscripts/**/*.xlsx
 old/wrapperscripts/**/*.xslx
 old/wrapperscripts/**/*.ods
+# build output of the eldpy distribution (new/build/ and every dist/ are ignored above)
+eldpy/build/
+eldpy/src/*.egg-info/

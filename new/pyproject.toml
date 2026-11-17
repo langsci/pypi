@@ -1,16 +1,32 @@
 [build-system]
-requires = ["setuptools>=68"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
 
 [project]
 name = "langsci"
 version = "0.1.0"
-description = "Tools for Language Science Press: LaTeX/BibTeX processing and conversion, catalog and distributor exports, download statistics, web services"
+description = "Tools for Language Science Press: LaTeX/BibTeX processing and conversion, catalog and distributor exports, download statistics"
 readme = "README.md"
 authors = [{ name = "Sebastian Nordhoff", email = "sebastian.nordhoff@glottotopia.de" }]
-classifiers = ["Programming Language :: Python :: 3", "Operating System :: OS Independent"]
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["linguistics", "publishing", "LaTeX", "BibTeX", "interlinear glossed text", "ELAN", "CLDF"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Text Processing :: Linguistic",
+    "Topic :: Text Processing :: Markup :: LaTeX",
+]
 requires-python = ">=3.11"
 dependencies = []
+
+[project.urls]
+Homepage = "https://langsci-press.org"
 
 [project.scripts]
 doc2tex = "langsci.cli.doc2tex:main"
@@ -32,22 +48,19 @@ proofreading = ["requests", "beautifulsoup4", "pypdf", "numpy", "matplotlib"]
 bod = ["requests", "beautifulsoup4", "pyyaml", "PyPDF2<3"]
 elan = ["lxml", "langdetect"]  # langsci.elan: glossed sentences from ELAN files
 flex = ["lxml"]  # langsci.flex: glossed phrases from FLEx text exports (it also uses the rows and the LaTeX writer of langsci.elan, which needs langdetect to import)
-webapp = ["Flask", "Pillow", "lxml", "langdetect"]  # langsci.web (Apache + mod_wsgi); Pillow because the guideline checks read images; lxml and langdetect for langsci.elan
 stats = ["matplotlib"]  # langsci.downloads: the plots of the download statistics
-test = ["pytest", "Pillow", "GitPython", "requests", "beautifulsoup4", "openpyxl", "lxml", "langdetect", "Flask", "matplotlib"]
+test = ["pytest", "packaging", "Pillow", "GitPython", "requests", "beautifulsoup4", "openpyxl", "lxml", "langdetect", "matplotlib"]
 # everything the scripts need; for building the binaries (new/packaging/build_binaries.py)
 all = ["Pillow", "GitPython", "requests", "beautifulsoup4", "wptools", "openpyxl", "pypdf", "numpy", "matplotlib", "pyyaml", "PyPDF2<3", "lxml", "langdetect"]
 build = ["pyinstaller"]
+release = ["hatch"]  # new/packaging/build_release.py: `hatch build` of langsci and eldpy, checks, a trial install; `hatch publish` is yours
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.hatch.build.targets.wheel]
+packages = ["src/langsci"]  # the data files (csv, templates, skeleton) inside the package are included
 
-[tool.setuptools.package-data]
-"langsci.catalog" = ["data/*.csv"]
-"langsci.downloads" = ["data/*.csv"]
-"langsci.elan" = ["data/*.csv"]
-"langsci.conversion" = ["skeleton/*", "skeleton/*/*"]
-"langsci.web" = ["templates/*.html", "static/*.css", "deploy/*.in"]
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE", "pyproject.toml"]
+exclude = ["*.egg-info", "__pycache__", "*.pyc"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

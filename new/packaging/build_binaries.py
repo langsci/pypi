@@ -55,6 +55,17 @@ def discover() -> list[Target]:
     return sorted(targets, key=lambda t: t.name)
 
 
+# PyInstaller follows every import, also the optional ones (`try: import numpy`) of the packages in the build venv. Measured on 2026-11-17: sanitylocal 33.5 -> 15.9 MB
+# without numpy (Pillow's optional import), generate_ku 45 -> 28 MB, the rest of it the 4.6 MB (compressed) of cryptography that pypdf imports for AES-encrypted PDFs.
+# Only the tools that plot need numpy and matplotlib. Nothing here changes what a tool does, except that pypdf cannot open AES-encrypted PDFs (proofreading_email).
+EXCLUDE = ("tkinter", "setuptools", "pkg_resources", "distutils", "cryptography", "pycurl")
+NEEDS_NUMPY = frozenset({"downloadstats", "proofreadingdensity"})
+
+
+def excluded_modules(name: str) -> tuple[str, ...]:
+    return EXCLUDE if name in NEEDS_NUMPY else (*EXCLUDE, "numpy")
+
+
 def _entry_file(target: Target, workdir: Path) -> Path:
     """The file PyInstaller is given: the script itself, or a shim that calls the command's function"""
     if target.kind == "script":
@@ -76,6 +87,7 @@ def build(target: Target, outdir: Path) -> Path:
             "--workpath", str(workdir / "build"),
             "--specpath", str(workdir),
             "--collect-data", "langsci",  # data files (books.csv, ...), not only modules
+            *[arg for module in excluded_modules(target.name) for arg in ("--exclude-module", module)],
             str(entry),
         ]
         result = subprocess.run(command, capture_output=True, text=True)

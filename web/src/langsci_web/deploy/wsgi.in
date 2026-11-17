@@ -1,0 +1,5 @@
+# WSGI entry point for Apache/mod_wsgi, written by `python -m langsci_web.deploy` (web/docs/install.md); overwritten by updates.
+# The virtual environment is selected in the Apache configuration (python-home=...), not here.
+from langsci_web import create_app
+
+application = create_app(config_file="@CONF_DIR@/langsci_web.cfg")

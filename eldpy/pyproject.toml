@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "eldpy"
+version = "0.1.0"
+description = "Glossed examples from ELAN and FLEx files of endangered-language documentation, as CLDF rows, CSV and LaTeX (langsci-gb4e)"
+readme = "README.md"
+authors = [{ name = "Sebastian Nordhoff", email = "sebastian.nordhoff@glottotopia.de" }]
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["linguistics", "ELAN", "FLEx", "interlinear glossed text", "CLDF", "endangered languages"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Text Processing :: Linguistic",
+]
+requires-python = ">=3.11"
+# the code lives in langsci.elan, langsci.flex and langsci.igt; eldpy is its name and entry point for the researchers who know it
+dependencies = ["langsci[elan,flex]>=0.1.0,<0.2"]
+
+[project.urls]
+Homepage = "https://github.com/ZAS-QUEST/eldpy"
+"Bug Tracker" = "https://github.com/ZAS-QUEST/eldpy/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/eldpy"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "README.md", "LICENSE", "pyproject.toml"]
+exclude = ["*.egg-info", "__pycache__", "*.pyc"]

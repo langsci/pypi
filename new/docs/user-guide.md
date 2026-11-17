@@ -3,7 +3,7 @@
 Tools for Language Science Press: convert Word/OpenDocument manuscripts to LaTeX, clean and
 check BibTeX files, check LaTeX sources against the LangSci guidelines. This guide covers the commands, the scripts and the
 library; the other manuals: [package organisation](architecture.md), [download statistics](downloadstats.md),
-[web services](webapp.md), [installing them on a server](install.md), [logs and monitoring](logging.md). Overview: [README](../README.md).
+[web services, installing them on a server, logs and monitoring](../../web/README.md) (project `web/`). Overview: [README](../README.md).
 
 - [Installation](#installation)
 - [Commands](#commands): `doc2tex`, `normalizebib`, `eaf2cldf`, `flex2cldf`
@@ -32,7 +32,6 @@ python -m venv .venv
 | `wikidata` | wptools: `langsci.imtvault.wikidatagraph` |
 | `exports`, `proofreading`, `bod` | extra packages of single press scripts, see `new/scripts/README.md` |
 | `stats` | matplotlib: the plots of `downloadstats` (`langsci.downloads`), see `new/docs/downloadstats.md` |
-| `webapp` | Flask, Pillow: the web services `langsci.web` (doc2tex, txt2bib, normalizebib, guideline checks) behind Apache + mod_wsgi; see `new/docs/webapp.md`, logging `new/docs/logging.md` |
 | `test` | pytest and the above, to run the tests |
 
 Without extras only the commands and the bib tools are available. After the install,
@@ -132,7 +131,7 @@ Plain scripts in `new/scripts/`, run as `python new/scripts/<group>/<name>.py`. 
 | `textools/fixindex.py` | `python fixindex.py [TYPES [BASENAME]]` | Fixes the sort keys of `main.adx`, `main.ldx`, `main.sdx` **in place** (`TYPES` is any of `a`, `l`, `s`; default `a`, basename `main`). The original is kept as `main.ldx.bak`. A line that cannot be parsed is kept and a `WARNING` is printed. |
 | `textools/sanitylocal.py` | `python sanitylocal.py [DIR [CODE ...]]` | Guideline check of a local project, see next section. |
 | `textools/sanitygit.py` | `python sanitygit.py URL [TOKEN]` | Clones or pulls a GitHub (`langsci/NN`) or Overleaf repository, then runs the same checks. Needs the network and the `git` extra. |
-| `textools/LaTexAccents.py` | moved | Now `langsci/_vendor/LaTexAccents.py` (third-party code by Hayk Aleksanyan, unmodified); used by `langsci.imtvault`. |
+| `textools/LaTexAccents.py` | replaced | Third-party code by Hayk Aleksanyan without a license. Now `langsci.latex.accents.decode_accents`, written anew (`\i` under accents, accents of any letter, no stray characters); used by `langsci.imtvault`. |
 
 **`deduplicate_bib.py`**: records with the same year and author whose titles are identical (apart from
 braces) or one contained in the other are merged. The first record keeps its key and type; for every other
@@ -328,7 +327,7 @@ collects them with `README.txt`, `SHA256SUMS` and a tar.gz for download (see `ne
 
 ## ELAN files: `langsci.elan`
 
-The glossed sentences of an ELAN file (`.eaf`) as a CLDF table and as LaTeX for `langsci-gb4e`. Extra `elan` (`lxml`, `langdetect`); the web service offers it at `/eaf2cldf` (`new/docs/webapp.md`).
+The glossed sentences of an ELAN file (`.eaf`) as a CLDF table and as LaTeX for `langsci-gb4e`. Extra `elan` (`lxml`, `langdetect`); the web service offers it at `/eaf2cldf` (`web/docs/webapp.md`).
 
 ```python
 from langsci.elan import ElanFile
