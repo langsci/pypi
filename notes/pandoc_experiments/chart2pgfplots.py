@@ -4,8 +4,8 @@
 
 The data are in the chart's own table (`table:table`, the "local table"), the chart type in `chart:class`, titles and axis titles as `chart:title`. The replacement picture that
 LibreOffice stores (`ObjectReplacements/Object N`) is a VCL metafile ("VCLMTF"): neither pandoc nor LaTeX can use it, so the data are the only way (and the better one: the figure
-becomes vector graphics in the book's fonts). Not compiled here (no TeX Live in the container): the code is the plain pgfplots of the manual.
-Needs `\\usepackage{pgfplots}` (tikz is loaded by langscibook.cls; pgfplots would go into localpackages.tex) and `\\pgfplotsset{compat=1.16}` or newer.
+becomes vector graphics in the book's fonts). Not compiled here (no TeX Live in the container).
+The code uses the style `langsci plot` of `new/src/langsci/conversion/skeleton/langsci-plot.sty` (axes left and bottom, no grids, values at the data points, the press's colours and sans-serif font): `\\usepackage{langsci-plot}` goes into localpackages.tex, only for documents that have a chart.
 """
 import re, sys, zipfile
 from lxml import etree
@@ -45,7 +45,7 @@ def title_of(element) -> str:
     return " ".join(cell_text(p) for p in t)
 
 
-def chart_to_pgfplots(chart, width: str = r"0.9\textwidth") -> str:
+def chart_to_pgfplots(chart) -> str:
     kind = chart.get(Q("chart", "class")).split(":")[-1]
     rows = table_of(chart)
     if not rows:
@@ -54,7 +54,7 @@ def chart_to_pgfplots(chart, width: str = r"0.9\textwidth") -> str:
     ncols = max(len(r) for r in rows)
     series_names = [header[i][0] if i < len(header) else f"series {i}" for i in range(1, ncols)]
     categories = [r[0][0] for r in body]
-    options = [f"width={width}", "height=0.5\\textwidth", "legend pos=outer north east" if len(series_names) > 1 else "legend style={draw=none}"]
+    options = ["langsci plot"] + (["legend pos=outer north east"] if len(series_names) > 1 else [])
     title = title_of(chart)
     if title:
         options.append(f"title={{{tex(title)}}}")
@@ -76,9 +76,10 @@ def chart_to_pgfplots(chart, width: str = r"0.9\textwidth") -> str:
                 continue
             x = r[0][1] if (numeric_x and kind != "bar") else tex(r[0][0]).replace(",", "{,}")
             points.append(f"({x:g},{r[i][1]:g})" if isinstance(x, float) else f"({x},{r[i][1]:g})")
-        style = "only marks" if kind == "scatter" else "mark=*" if kind == "line" else ""
-        lines.append(f"\\addplot[{style}] coordinates {{{' '.join(points)}}};")
-        lines.append(f"\\addlegendentry{{{tex(name)}}}")
+        style = "only marks" if kind == "scatter" else ""
+        lines.append(f"\\addplot+[{style}] coordinates {{{' '.join(points)}}};")
+        if len(series_names) > 1:
+            lines.append(f"\\addlegendentry{{{tex(name)}}}")
     lines += ["\\end{axis}", "\\end{tikzpicture}"]
     return "\n".join(lines)
 

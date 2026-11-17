@@ -1,0 +1,48 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{langsci-plot}[2026/11/17 generic pgfplots style of the press]
+
+% Charts made by doc2tex from word-processor charts load this file and
+% use the style `langsci plot'. Adapt the style here (or override single
+% keys in the axis options); the chart code itself stays data only.
+%
+% Fonts: nothing is set here. The labels use \sffamily, i.e. the sans-serif
+% font of the document (Arimo with langscibook.cls); the numbers at the bars
+% and the ticks follow it. The colours are those of langscibook.cls.
+
+\RequirePackage{pgfplots}
+\pgfplotsset{compat=1.16}
+
+\pgfplotsset{
+  langsci plot/.style={
+    width=0.9\textwidth,
+    height=0.5\textwidth,
+    % axes at the left and at the bottom only: no top and no right line
+    axis lines=left,
+    % no grids
+    xmajorgrids=false,
+    ymajorgrids=false,
+    xminorgrids=false,
+    yminorgrids=false,
+    tick align=outside,
+    % the values at the data points
+    nodes near coords,
+    every node near coord/.append style={font=\sffamily\scriptsize},
+    % fonts
+    tick label style={font=\sffamily\footnotesize},
+    label style={font=\sffamily\small},
+    title style={font=\sffamily\small\bfseries},
+    legend style={draw=none,font=\sffamily\footnotesize},
+    % blues of the press first (dark, mid, light), then orange, green, wine;
+    % different marks as well, so that the series stay apart in black and white
+    cycle list={%
+      {color=lsDarkBlue,fill=lsDarkBlue,mark=*},
+      {color=lsMidBlue,fill=lsMidBlue,mark=square*},
+      {color=lsLightBlue,fill=lsLightBlue,mark=triangle*},
+      {color=lsMidOrange,fill=lsMidOrange,mark=diamond*},
+      {color=lsRichGreen,fill=lsRichGreen,mark=pentagon*},
+      {color=lsMidWine,fill=lsMidWine,mark=o},
+    },
+  },
+}
+
+\endinput
