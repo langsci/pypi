@@ -1,4 +1,4 @@
--- Prototype of the LangSci writer filter for pandoc (reader: docx+styles). Experiment of 2026-11-17, see notes/pandoc_strategy.md.
+-- The LangSci writer filter for pandoc (reader: docx+styles, or odt). Part of the package (langsci.conversion.pandoc); prototype of 2026-11-17, see notes/pandoc_strategy.md.
 --
 -- Decisions of the maintainer (2026-11-17): small caps and underline are kept (underline as \uline of ulem, which langsci-optional.sty loads with [normalem]); colour is not
 -- important (kept only in table cells; the pre-pass that would hand colours over is not part of this prototype); drop obvious cruft styles; captions go inside the float;
@@ -34,7 +34,8 @@ end
 local function latex(content)
   local blocks = content
   if #content > 0 and pandoc.utils.type(content[1]) == "Inline" then blocks = {pandoc.Plain(content)} end
-  return (pandoc.write(pandoc.Pandoc(blocks), "latex", {wrap_text = "none"}):gsub("%s+$", ""))
+  local doc = pandoc.Pandoc(blocks):walk{Table = function(t) return pandoc.RawBlock("latex", table_body(t)) end}   -- a table in a list or a quote: the lean one
+  return (pandoc.write(doc, "latex-smart", {wrap_text = "none"}):gsub("%s+$", ""))    -- latex-smart: Unicode quotes stay (the same as the main writer)
 end
 
 local function wrap(open, content)
@@ -59,6 +60,15 @@ function Underline(el) return wrap("\\uline{", el.content) end         -- ulem [
 function SmallCaps(el) return wrap("\\textsc{", el.content) end
 function Superscript(el)                                                -- a footnote anchor is not superscript text
   if #el.content == 1 and el.content[1].t == "Note" then return el.content end
+end
+function Note(el)                                                       -- Word starts a note with an empty note mark span and a space
+  local first = el.content[1]
+  if first and first.t == "Div" then first = first.content[1] end
+  if first and (first.t == "Para" or first.t == "Plain") then
+    local c = first.content
+    while c[1] and ((c[1].t == "Span" and #c[1].content == 0) or c[1].t == "Space" or c[1].t == "SoftBreak") do c:remove(1) end
+  end
+  return el
 end
 function Quoted(el)                                                     -- Unicode quotes, as in the edited chapters
   local o, c = "“", "”"
@@ -91,7 +101,7 @@ function table_text(blocks)
   for _, b in ipairs(blocks) do
     if b.t == "Table" then parts[#parts + 1] = flat_table_text(b)
     else
-      local s = latex({b}):gsub("\n+", " ")
+      local s = latex({b}):gsub("\\\\\n", "\\newline "):gsub("\n+", " ")   -- a line break in a cell is \newline (a `\\` would end the row)
       parts[#parts + 1] = s
     end
   end
@@ -104,7 +114,7 @@ local function has_nested(blocks)
   return found
 end
 
-local function table_body(tbl)
+function table_body(tbl)
   local ncols = #tbl.colspecs
   local rows, spans, nested = {}, false, false
   local function collect(list, kind)
@@ -151,8 +161,13 @@ local function keyword_caption(text)       -- kind, number, text without "Table 
   for kind, words in pairs(WORDS) do
     for _, word in ipairs(words) do
       if text:sub(1, #word) == word then
-        local number, rest = text:sub(#word + 1):match("^%s*(%d+)%s*[%.:]?%s*(.*)$")
-        if number then return kind, number, rest end
+        local after = text:sub(#word + 1)
+        local number, tail = after:match("^%s*(%d+%.%d+)(.*)$")          -- 4.1
+        if not number then number, tail = after:match("^%s*(%d+)(.*)$") end
+        if number then
+          local separator, rest = tail:match("^%s*([%.:]?)%s*(.*)$")
+          return kind, number, rest, separator ~= ""
+        end
       end
     end
   end
@@ -165,10 +180,6 @@ local function caption_of(b, kind)         -- the caption (number, text) of a bl
     local k, number, rest = keyword_caption(text)
     if k == nil or k == kind then return number or "", rest or text end
     return nil
-  end
-  if b.t == "Para" or b.t == "Plain" then
-    local k, number, rest = keyword_caption(pandoc.utils.stringify(b.content))
-    if k == kind then return number, rest end
   end
 end
 
@@ -211,7 +222,7 @@ local function styled(div)
   if action == "title" then return pandoc.RawBlock("latex", "%% title: " .. text) end
   if action == "author" or action == "affiliation" or action == "subtitle" then return pandoc.RawBlock("latex", "%% " .. action .. ": " .. text) end
   if action == "abstract" then return pandoc.RawBlock("latex", "\\begin{abstract}\n" .. text .. "\n\\end{abstract}") end
-  if action == "quote" then return pandoc.RawBlock("latex", "\\begin{quote}\n" .. text .. "\n\\end{quote}") end
+  if action == "quote" then return pandoc.RawBlock("latex", "\\begin{quote}\n\n" .. text .. "\n\\end{quote}") end
   if action == "verbatim" then return pandoc.RawBlock("latex", "\\begin{verbatim}\n" .. pandoc.utils.stringify(div.content) .. "\n\\end{verbatim}") end
   if action == "example-langinfo" then return pandoc.RawBlock("latex", "\\ea\\label{ex:" .. KEY .. ":}\n\\langinfo{}{}{" .. text .. "}\\\\") end
   if action == "example-source" then return pandoc.RawBlock("latex", "\\gll " .. text .. "\\\\") end
@@ -221,8 +232,20 @@ local function styled(div)
   return div.content
 end
 
--- the Blocks pass: captions into floats, tables, images ---------------------------------------------------------------------------------
-local figure_count = 0
+-- pictures --------------------------------------------------------------------------------------------------------------------------
+-- Every picture is numbered in the order of the document before anything else is done (figures/KEY-N.ext) and written to $LSP_FIGURES. A picture that is alone in a
+-- paragraph of the document's top level goes into a figure float (with its caption); any other (in a table cell, a list, a line of text) is an \includegraphics in place.
+local INCLUDABLE = {png = true, jpg = true, jpeg = true, pdf = true}
+local FIGURES = os.getenv("LSP_FIGURES")        -- the directory the pictures are written to (they are read from the media of the document)
+local pictures, figure_srcs, figure_count = {}, {}, 0
+
+local function save_media(src, name)
+  if not FIGURES then return end
+  local _, contents = pandoc.mediabag.lookup(src)
+  local f = contents and io.open(FIGURES .. "/" .. name:match("[^/]+$"), "wb")
+  if f then f:write(contents); f:close() end
+end
+
 local function images_of(b)                -- a paragraph that holds only images (and spaces): all of them
   if b.t ~= "Para" and b.t ~= "Plain" then return nil end
   local images = {}
@@ -232,37 +255,146 @@ local function images_of(b)                -- a paragraph that holds only images
   if #images > 0 then return images end
 end
 
-function Blocks(blocks)
-  local out, i = {}, 1
+local function flatten_wrappers(blocks)       -- a top-level div of a style without markup of its own (Word's "Captioned Figure" around a picture) is its content
+  local out = {}
+  for _, b in ipairs(blocks) do
+    local action = b.t == "Div" and action_of(b)
+    if (b.t == "Para" or b.t == "Plain") and #b.content == 0 then
+      -- an empty paragraph makes no output, but it would separate a caption from its table
+    elseif action == "drop" or action == "unknown" then
+      for _, inner in ipairs(flatten_wrappers(b.content)) do out[#out + 1] = inner end
+    else
+      out[#out + 1] = b
+    end
+  end
+  return out
+end
+
+-- A paragraph "Table 3. Text" / "Figure 2: Text" next to a table or a picture is its caption whatever its style is (authors use quote, body or unknown styles for it).
+-- It is turned into a block of the caption style; the number and a separator are required, so that "Table 3 above shows..." stays text.
+styles["paragraph\tlsp-caption"] = {action = "caption", level = 0}
+local function numbered_caption(b, kind)
+  if not (b and (b.t == "Para" or b.t == "Plain" or b.t == "Div" or b.t == "BlockQuote")) then return false end   -- pandoc reads the style Quote as a block quote
+  if b.t == "Div" then
+    local action = action_of(b)
+    if action == nil then return false end                 -- a div without a style: something else
+    if action ~= "drop" and action ~= "unknown" and action ~= "quote" and action ~= "table-head" and action ~= "table-cell" then return false end
+  end
+  local text = pandoc.utils.stringify(b.content)
+  local k, _, _, separator = keyword_caption(text)
+  return k == kind and separator
+end
+
+local function split_picture_captions(blocks)   -- a paragraph "<picture> Figure 3: text" (the picture is anchored in its caption paragraph) is a picture and its caption
+  local out = {}
+  for _, b in ipairs(blocks) do
+    local done = false
+    if (b.t == "Para" or b.t == "Plain") and b.content[1] and b.content[1].t == "Image" then
+      local n = 1
+      while b.content[n] and (b.content[n].t == "Image" or b.content[n].t == "Space" or b.content[n].t == "SoftBreak" or b.content[n].t == "LineBreak") do n = n + 1 end
+      if b.content[n] then
+        local pictures_part, rest = pandoc.List(), pandoc.List()
+        for k = 1, n - 1 do pictures_part:insert(b.content[k]) end
+        for k = n, #b.content do rest:insert(b.content[k]) end
+        if numbered_caption(pandoc.Para(rest), "figure") then
+          out[#out + 1] = pandoc.Para(pictures_part)
+          out[#out + 1] = pandoc.Div({pandoc.Plain(rest)}, pandoc.Attr("", {}, {["custom-style"] = "lsp-caption"}))
+          done = true
+        end
+      end
+    end
+    if not done then out[#out + 1] = b end
+  end
+  return out
+end
+
+local function mark_captions(blocks)
+  for i, b in ipairs(blocks) do
+    local kind = b.t == "Table" and "table" or (images_of(b) and "figure")
+    if kind then
+      for _, j in ipairs({i - 1, i + 1}) do
+        local c = blocks[j]
+        if numbered_caption(c, kind) then
+          local content = {pandoc.Plain((c.t == "Div" or c.t == "BlockQuote") and pandoc.utils.blocks_to_inlines(c.content) or c.content)}   -- as one paragraph: the quote filter would turn a block quote into raw text
+          blocks[j] = pandoc.Div(content, pandoc.Attr("", {}, {["custom-style"] = "lsp-caption"}))
+        end
+      end
+    end
+  end
+  return blocks
+end
+
+function register(doc)                     -- filter pass 0
+  doc.blocks = mark_captions(split_picture_captions(flatten_wrappers(doc.blocks)))
+  doc:walk{Image = function(img)
+    if not pictures[img.src] then
+      figure_count = figure_count + 1
+      local ext = (img.src:match("%.([%w]+)$") or ""):lower()
+      local name = string.format("figures/%s-%d.%s", KEY, figure_count, ext)
+      pictures[img.src] = {name = name, ext = ext}
+      if INCLUDABLE[ext] then save_media(img.src, name) end
+    end
+  end}
+  for _, b in ipairs(doc.blocks) do
+    for _, img in ipairs(images_of(b) or {}) do figure_srcs[img.src] = true end
+  end
+  return doc
+end
+
+function Image(img)                        -- a picture in a cell, a list or a line of text
+  local p = pictures[img.src]
+  if figure_srcs[img.src] or not p then return nil end
+  if INCLUDABLE[p.ext] then return pandoc.RawInline("latex", "\\includegraphics[width=\\linewidth]{" .. p.name .. "}") end
+  return pandoc.RawInline("latex", "\n%% drawing missing: " .. img.src .. "\n")   -- emf, wmf, ...: not converted (see notes/pandoc_strategy.md, section 12)
+end
+
+-- the top level: captions into floats, tables, pictures ----------------------------------------------------------------------------------
+function top_level(doc)
+  local blocks = doc.blocks
+  local out, i, pending, just_set = {}, 1, nil, false
   while i <= #blocks do
     local b = blocks[i]
     local nxt = blocks[i + 1]
     if b.t == "Table" then
-      local number, text = caption_of(out[#out], "table")
-      if text then out[#out] = nil else number, text = caption_of(nxt, "table"); if text then i = i + 1 end end
+      local number, text = caption_of(pending, "table")
+      if text then pending = nil else number, text = caption_of(nxt, "table"); if text then i = i + 1 end end
       if not text and b.caption.long and #b.caption.long > 0 then number, text = "", pandoc.utils.stringify(b.caption.long) end
       out[#out + 1] = pandoc.RawBlock("latex", float("table", "tab", table_body(b), number, text))
     elseif images_of(b) then
       local images = images_of(b)
       local includes = {}
       for _, img in ipairs(images) do
-        figure_count = figure_count + 1
-        local ext = (img.src:match("%.([%w]+)$") or "png"):lower()
-        local name = string.format("figures/%s-%d.%s", KEY, figure_count, ext)
+        local p = pictures[img.src]
         local width = #images == 1 and "\\textwidth" or string.format("%.2f\\textwidth", 0.95 / #images)
-        includes[#includes + 1] = "\\includegraphics[width=" .. width .. "]{" .. name .. "}  % " .. img.src
+        if INCLUDABLE[p.ext] then
+          includes[#includes + 1] = "\\includegraphics[width=" .. width .. "]{" .. p.name .. "}  % " .. img.src
+        else
+          includes[#includes + 1] = "%% drawing missing: " .. img.src
+        end
       end
-      local number, text = caption_of(nxt, "figure")
-      if text then i = i + 1 else number, text = caption_of(out[#out], "figure"); if text then out[#out] = nil end end
+      local number, text = caption_of(pending, "figure")
+      if text then pending = nil else number, text = caption_of(nxt, "figure"); if text then i = i + 1 end end
       out[#out + 1] = pandoc.RawBlock("latex", float("figure", "fig", table.concat(includes, "\n"), number, text))
+    elseif b.t == "Div" and action_of(b) == "caption" and nxt and (nxt.t == "Table" or images_of(nxt)) and not (pending or (blocks[i - 1] and (blocks[i - 1].t == "Table" or images_of(blocks[i - 1])))) then
+      pending, just_set = b, true                         -- the caption of the table or picture that follows (a caption below the previous one is that one's)
     elseif b.t == "Div" and action_of(b) == "caption" then
       out[#out + 1] = pandoc.RawBlock("latex", "%% NOTE: caption without a table or figure: " .. pandoc.utils.stringify(b.content))
     else
       out[#out + 1] = b
     end
+    if pending and not just_set then                       -- a caption before a table or picture of another kind
+      out[#out + 1] = pandoc.RawBlock("latex", "%% NOTE: caption without a table or figure: " .. pandoc.utils.stringify(pending.content))
+      pending = nil
+    end
+    just_set = false
     i = i + 1
   end
-  return out
+  doc.blocks = out
+  return doc
+end
+
+function BlockQuote(q)                                                  -- a blank line after \begin{quote}: the shared layer's patterns on "Table N:" paragraphs expect paragraphs between blank lines
+  return pandoc.RawBlock("latex", "\\begin{quote}\n\n" .. latex(q.content) .. "\n\\end{quote}")
 end
 
 function Div(div)
@@ -281,7 +413,9 @@ function Span(span)
 end
 
 return {
-  {Emph = Emph, Underline = Underline, SmallCaps = SmallCaps, Superscript = Superscript, Quoted = Quoted, Span = Span},
-  {Div = Div, Header = Header, BulletList = BulletList, OrderedList = OrderedList},
-  {Blocks = Blocks},
+  {Pandoc = register},
+  {Emph = Emph, Underline = Underline, SmallCaps = SmallCaps, Superscript = Superscript, Quoted = Quoted, Span = Span, Note = Note, Image = Image},
+  {Div = Div, Header = Header, BlockQuote = BlockQuote, BulletList = BulletList, OrderedList = OrderedList},
+  {Pandoc = top_level},
+  {Table = function(t) return pandoc.RawBlock("latex", table_body(t)) end},   -- the tables that are not at the top level (what is left after the floats)
 }

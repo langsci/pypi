@@ -3,12 +3,13 @@ Tools for the conversion of docx/odt into tex: the converter backends (`CONVERTE
 the `Document` and the project zip. The backends are in `langsci.conversion.w2l`, the shared LangSci layer in `langsci.conversion.markup`.
 """
 
+import re
 import os
 import shutil
 import uuid
 import codecs
 
-from langsci.conversion import markup, w2l
+from langsci.conversion import markup, pandoc, w2l
 
 WD = "/tmp"
 lspskeletond = os.path.join(os.path.dirname(__file__), "skeleton")  # the LangSci LaTeX skeleton of the package, without fonts (formerly /home/doc2tex/skeletonbase)
@@ -16,17 +17,18 @@ wwwdir = "/var/www/wlport"
 W2L_LAYERS = w2l.W2lConverter.layers
 
 
-CONVERTERS = {converter.name: converter for converter in (w2l.W2lConverter(),)}
+CONVERTERS = {converter.name: converter for converter in (w2l.W2lConverter(), pandoc.PandocConverter())}
 
 
-def convert(fn, wd=WD, tmpdir=False, converter="w2l"):
+def convert(fn, wd=WD, tmpdir=False, converter="w2l", key=None):
     """
     Convert a file in docx, doc or odt format to tex with the backend `converter` (a key of `CONVERTERS`)
 
     The working directory of the calling process is not changed (see the backend for the programs it runs and where).
+    `key`: the author key of labels and picture names (the pandoc backend; without it the key is derived from the document).
     """
     backend = CONVERTERS[converter]
-    return Document(*backend.convert(fn, wd, tmpdir), layers=backend.layers)
+    return Document(**backend.convert(fn, wd, tmpdir, key)._asdict(), layers=backend.layers)
 
 
 # The post-processing of the converted text, in the order in which it runs. "w2l" steps repair what Writer2LaTeX writes
@@ -54,7 +56,7 @@ STEPS = (
     ("w2l", w2l.merge_formatting_chains),
     ("shared", markup.no_italics_in_gloss_lines),
     ("shared", markup.bold_and_small_caps_per_word),
-    ("shared", markup.includegraphics),
+    ("w2l", w2l.includegraphics),
     ("w2l", w2l.list_footnote_and_spacing_cleanup),
     ("w2l", w2l.drop_style_environments),
     ("w2l", w2l.enumerate_styles),
@@ -102,7 +104,7 @@ def paper(text, title="Title", bibliography=True):
     return PAPER_PREAMBLE.replace("\\title{Title}", "\\title{%s}" % title, 1) + text + postamble
 
 
-def write_project_zip(chapter, skeletondir, outdir, workdir, original="", commands="", packages="", counters="", paper_chapter=False):
+def write_project_zip(chapter, skeletondir, outdir, workdir, original="", commands="", packages="", counters="", paper_chapter=False, media=None):
     """A zip archive of the skeleton project with `chapter` as `chapters/filename.tex` (what Overleaf opens), moved to `outdir`.
 
     The skeleton is copied to workdir/skeleton; `commands`, `packages` and `counters` are appended to its `localcommands.tex`,
@@ -118,6 +120,8 @@ def write_project_zip(chapter, skeletondir, outdir, workdir, original="", comman
         pass
     shutil.copytree(skeletondir, localskeletond)
     os.makedirs(os.path.join(localskeletond, "chapters"), exist_ok=True)
+    if media and os.path.isdir(media):  # the pictures that the chapter includes as figures/KEY-N.ext
+        shutil.copytree(media, os.path.join(localskeletond, "figures"), dirs_exist_ok=True)
 
     def skeletonfile(name):
         return os.path.join(localskeletond, name)
@@ -148,13 +152,16 @@ class Document:
     and required packages
     """
 
-    def __init__(self, commands, environments, packages, counters, text, layers=W2L_LAYERS):
+    def __init__(self, commands, environments, packages, counters, text, layers=W2L_LAYERS, report=(), media=None, key="key"):
         self.commands = commands
         self.environments = environments
         self.packages = packages
         self.counters = counters
         self.text = text
         self.layers = layers
+        self.report = tuple(report)  # lines for the person who converts (unknown styles, missing programs)
+        self.media = media  # the directory of the pictures of the document, or None
+        self.key = key
         self.modtext = self.getModtext()
         self.papertext = paper(self.modtext)
 
@@ -175,8 +182,12 @@ class Document:
             commands=self.commands + self.environments,
             packages=self.packages,
             counters=self.counters,
+            media=self.media,
         )
 
     def getModtext(self):
-        """postprocess the raw output of the converter: the steps of its layers (see `STEPS`)"""
-        return postprocess(self.text, self.layers)
+        """postprocess the raw output of the converter: the steps of its layers (see `STEPS`), then the author key in the labels of the shared layer"""
+        modtext = postprocess(self.text, self.layers)
+        if self.key != "key":
+            modtext = re.sub(r"\b(ex|tab|fig|sec):key:", rf"\1:{self.key}:", modtext)
+        return modtext

@@ -1,26 +1,36 @@
 """Convert a docx/doc/odt file to tex.
 
-usage: doc2tex filename.odt
+usage: doc2tex [--converter {w2l,pandoc}] [--key KEY] filename.odt
 
 Writes temporig.tex (raw conversion), temp.tex (postprocessed) and chapter.tex
-(wrapped in a chapter skeleton) to the current directory.
+(wrapped in a chapter skeleton) to the current directory; with the pandoc converter also the pictures
+in figures/. The converter is w2l (Writer2LaTeX) unless given. KEY is the author key of labels and picture
+names (pandoc; derived from the document if not given). Styles that the converter does not know and similar
+notes are printed to standard error.
 
 Characters outside the BMP, which w2l writes as pairs of surrogate halves, are restored. A lone
 surrogate half cannot be stored as UTF-8; it is replaced by UNICODESURROGATE plus its hex code
 (e.g. UNICODESURROGATED83D) in temp.tex and chapter.tex, to be fixed by hand.
 """
 
+import argparse
 import codecs
 import os
 import sys
 
-from langsci.conversion.convertertools import convert
+from langsci.conversion.convertertools import CONVERTERS, convert
 
 
 def main() -> None:
-    filename = sys.argv[1]
+    parser = argparse.ArgumentParser(prog="doc2tex", description="Convert a docx, doc or odt file to tex.")
+    parser.add_argument("filename")
+    parser.add_argument("--converter", choices=sorted(CONVERTERS), default="w2l", help="the program that reads the file (default: %(default)s)")
+    parser.add_argument("--key", help="author key of labels and picture names (pandoc converter; default: derived from the document)")
+    arguments = parser.parse_args()
     currentworkingdirectory = os.getcwd()
-    doc = convert(filename, tmpdir=currentworkingdirectory, wd=currentworkingdirectory)
+    doc = convert(arguments.filename, tmpdir=currentworkingdirectory, wd=currentworkingdirectory, converter=arguments.converter, key=arguments.key)
+    for line in doc.report:
+        print(line, file=sys.stderr)
 
     out1 = codecs.open("temporig.tex", "w", "utf-8")
     out1.write(doc.text)

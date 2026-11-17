@@ -1,0 +1,156 @@
+"""The pandoc backend (langsci.conversion.pandoc and data/langsci.lua) on documents built by pandoc itself from markdown (custom styles, tables, notes, pictures)."""
+
+import base64
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from langsci.conversion import pandoc
+from langsci.conversion.convertertools import Document, convert
+
+pytestmark = pytest.mark.skipif(shutil.which("pandoc") is None, reason="pandoc not installed")
+
+# a 1x1 png
+PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+
+
+def make_docx(tmp_path: Path, markdown: str, name: str = "doc") -> Path:
+    (tmp_path / "pic.png").write_bytes(PNG)
+    source = tmp_path / f"{name}.md"
+    source.write_text(markdown, encoding="utf-8")
+    target = tmp_path / f"{name}.docx"
+    subprocess.run(["pandoc", str(source), "-o", str(target), f"--resource-path={tmp_path}"], check=True, capture_output=True)
+    return target
+
+
+def tex_of(tmp_path, markdown, **kwargs):
+    return convert(make_docx(tmp_path, markdown), tmpdir=tmp_path, converter="pandoc", **kwargs)
+
+
+def test_character_formatting_and_notes(tmp_path):
+    doc = tex_of(tmp_path, "Some *italic*, [underlined]{.underline} and [small]{.smallcaps} text.[^1]\n\n[^1]: A note.\n")
+    assert r"\textit{italic}" in doc.text
+    assert r"\uline{underlined}" in doc.text
+    assert r"\textsc{small}" in doc.text
+    assert r"\footnote{A note.}" in doc.text
+    assert "textsuperscript" not in doc.text
+
+
+def test_unicode_quotes_are_not_made_into_tex_ligatures(tmp_path):
+    doc = tex_of(tmp_path, "He said “yes” to ‘say, tell’ and l’homme.\n")
+    assert "“yes”" in doc.text and "‘say, tell’" in doc.text
+    assert "``" not in doc.text and "''" not in doc.text
+
+
+def test_press_styles_make_sections_and_unknown_styles_are_reported(tmp_path):
+    doc = tex_of(
+        tmp_path,
+        '::: {custom-style="ls_Section1"}\nIntroduction\n:::\n\n::: {custom-style="ls_Section2"}\n1.2 Details\n:::\n\n'
+        '::: {custom-style="MyOwnStyle"}\nplain\n:::\n\n::: {custom-style="Normal (Web)"}\nweb\n:::\n',
+    )
+    assert r"\section{Introduction}" in doc.text
+    assert r"\subsection{Details}\label{sec:" in doc.text and ":1.2}" in doc.text
+    assert "plain" in doc.text and "web" in doc.text
+    assert any("MyOwnStyle" in line for line in doc.report)
+    assert not any("Normal (Web)" in line for line in doc.report)
+
+
+def test_lean_table(tmp_path):
+    doc = tex_of(tmp_path, "| a | b | c |\n|---|---|---|\n| 1 | 2 | 3 |\n| 4 | 5 | 6 |\n")
+    table = doc.text
+    assert r"\begin{tabularx}{\textwidth}{XXX}" in table
+    assert r"\lsptoprule" in table and r"\midrule" in table and r"\lspbottomrule" in table
+    for forbidden in (r"\hline", "longtable", r"\real{", "p{", "m{"):
+        assert forbidden not in table
+    assert "a & b & c" in table and "4 & 5 & 6" in table
+
+
+def test_a_numbered_caption_of_any_style_next_to_a_table_goes_into_the_float(tmp_path):
+    table = "| a | b |\n|---|---|\n| 1 | 2 |\n"
+    doc = tex_of(tmp_path, '::: {custom-style="Quote"}\n*Table 2: Sample phrases.*\n:::\n\n' + table + "\nTable 2 above shows more.\n", key="abc")
+    assert r"\caption{Sample phrases.}" in doc.text and r"\label{tab:abc:2}" in doc.text
+    assert doc.text.index(r"\begin{table}") < doc.text.index(r"\caption") < doc.text.index(r"\begin{tabularx}")
+    assert "begin{quote}" not in doc.text and "Table 2 above shows more." in doc.text
+    assert doc.modtext.count(r"\begin{table}") == doc.modtext.count(r"\end{table}") == 1
+
+
+def test_a_line_break_in_a_table_cell_is_newline(tmp_path):
+    doc = tex_of(tmp_path, "| a | b |\n|---|---|\n| one\\\ntwo | 2 |\n")
+    assert r"one\newline two & 2 \\" in doc.text
+
+
+def test_a_table_in_a_list_or_quote_is_lean_too(tmp_path):
+    doc = tex_of(tmp_path, "1. item\n\n    | a | b |\n    |---|---|\n    | 1 | 2 |\n\n> | c | d |\n> |---|---|\n> | 3 | 4 |\n")
+    assert doc.text.count(r"\begin{tabularx}") == 2
+    for forbidden in ("longtable", r"\real{", r"\hline"):
+        assert forbidden not in doc.text
+
+
+def test_a_caption_number_may_have_a_dot(tmp_path):
+    doc = tex_of(tmp_path, "Table 4.1: Background data\n\n| a | b |\n|---|---|\n| 1 | 2 |\n", key="abc")
+    assert r"\caption{Background data}" in doc.text and r"\label{tab:abc:4.1}" in doc.text
+
+
+def test_lists(tmp_path):
+    doc = tex_of(tmp_path, "- one\n- two\n\n1. first\n2. second\n")
+    assert doc.text.count(r"\begin{itemize}") == 1 and doc.text.count(r"\begin{enumerate}") == 1
+    assert r"\item one" in doc.text and r"\item second" in doc.text
+    assert "tightlist" not in doc.text
+
+
+def test_figure_with_caption_inside_the_float(tmp_path):
+    doc = tex_of(tmp_path, "![Figure 1. A map](pic.png)\n", key="gregersen")
+    assert r"\begin{figure}" in doc.text and r"\caption{A map}" in doc.text and r"\label{fig:gregersen:1}" in doc.text
+    assert r"\includegraphics[width=\textwidth]{figures/gregersen-1.png}" in doc.text
+    assert (tmp_path / "figures" / "gregersen-1.png").read_bytes() == PNG
+    assert doc.media == tmp_path / "figures"
+
+
+def test_a_picture_anchored_in_its_caption_paragraph_is_split(tmp_path):
+    doc = tex_of(tmp_path, "![](pic.png)Figure 5: A map\n", key="abc")
+    assert r"\caption{A map}" in doc.text and r"\label{fig:abc:5}" in doc.text and doc.text.count(r"\begin{figure}") == 1
+    assert doc.modtext.count(r"\begin{figure}") == doc.modtext.count(r"\end{figure}") == 1
+
+
+def test_a_picture_that_latex_cannot_include_is_a_missing_drawing(tmp_path):
+    (tmp_path / "drawing.emf").write_bytes(b"not really an emf")
+    doc = tex_of(tmp_path, "![](drawing.emf)\n")
+    assert "%% drawing missing" in doc.text and "includegraphics" not in doc.text
+
+
+def test_key_comes_from_the_option_else_the_author_else_the_file_name(tmp_path):
+    body = "A reference (1) and (2).\n"
+    named = '::: {custom-style="ls_Author"}\nAnna Müller\n:::\n\n' + body
+    assert convert(make_docx(tmp_path, named, "plain"), tmpdir=tmp_path, converter="pandoc").key == "muller"
+    assert convert(make_docx(tmp_path, body, "Smithpaper"), tmpdir=tmp_path, converter="pandoc").key == "smithpaper"
+    assert convert(make_docx(tmp_path, body, "02"), tmpdir=tmp_path, converter="pandoc").key == "key"
+    assert convert(make_docx(tmp_path, named, "plain"), tmpdir=tmp_path, converter="pandoc", key="abc").key == "abc"
+
+
+def test_the_key_is_in_the_labels_of_the_shared_layer(tmp_path):
+    doc = tex_of(tmp_path, "As in (1) and Table 2.\n", key="abc")
+    assert r"\REF{ex:abc:1}" in doc.modtext and r"\tabref{tab:abc:2}" in doc.modtext
+    assert ":key:" not in doc.modtext
+
+
+def test_only_the_shared_layer_runs_on_pandoc_output(tmp_path):
+    doc = Document("", "", "", "", "Text.", layers=("shared",))
+    assert doc.modtext.endswith("\\end{verbatim}")
+    assert "w2l" not in doc.layers and pandoc.PandocConverter.layers == ("shared",)
+
+
+def test_the_report_names_a_missing_libreoffice_for_odt(tmp_path, monkeypatch):
+    monkeypatch.setattr(pandoc, "soffice_program", lambda: None)
+    (tmp_path / "x.md").write_text("Some text\n", encoding="utf-8")
+    odt = tmp_path / "x.odt"
+    subprocess.run(["pandoc", str(tmp_path / "x.md"), "-o", str(odt)], check=True, capture_output=True)
+    doc = convert(odt, tmpdir=tmp_path, converter="pandoc")
+    assert "Some text" in doc.text
+    assert any("LibreOffice is not available" in line for line in doc.report)
+
+
+def test_quotes_in_table_cells_stay_unicode(tmp_path):
+    doc = tex_of(tmp_path, "| a | b |\n|---|---|\n| “Intro” | ‘x’ |\n")
+    assert "“Intro”" in doc.text and "``" not in doc.text and "''" not in doc.text

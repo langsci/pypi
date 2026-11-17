@@ -188,19 +188,6 @@ def bold_and_small_caps_per_word(modtext):
     return modtext
 
 
-def includegraphics(modtext):
-    """The includegraphics of a figure: a comment and the figures/ path."""
-    for old, new in [
-        (
-            "\\\\includegraphics\\[.*?width=\\\\textwidth\\]\\{",
-            r"%please move the includegraphics inside the {figure} environment\n\
-%%\\includegraphics[width=\\textwidth]{figures/",
-        ),
-    ]:
-        modtext = re.sub(old, new, modtext)
-    return modtext
-
-
 def blank_line_hygiene_2(modtext):
     """Blank lines around \item, \end, \gll, \lsptoprule, \ea."""
     for old, new in [

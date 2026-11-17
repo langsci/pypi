@@ -38,8 +38,8 @@ Without extras only the commands and the bib tools are available. After the inst
 `import langsci` and the commands `doc2tex` and `normalizebib` work from any directory; there are
 no symlinks and no `PYTHONPATH` to set.
 
-External programs: **`w2l`** (Writer2LaTeX, required by `doc2tex`) and **`soffice`** (LibreOffice, only
-for `.docx`/`.doc` input).
+External programs: **`w2l`** (Writer2LaTeX, required by `doc2tex` with the default converter), **`pandoc`** (`--converter pandoc`) and **`soffice`**
+(LibreOffice, for `.docx`/`.doc` input with w2l; for `.odt` and `.doc` with pandoc).
 
 ## Commands
 
@@ -55,10 +55,18 @@ doc2tex manuscript.docx
 
 | Output | Content |
 |---|---|
-| `temporig.tex` | raw conversion by w2l |
+| `temporig.tex` | raw conversion by the converter |
 | `temp.tex` | postprocessed text (what you usually edit) |
 | `chapter.tex` | `temp.tex` inside a `langscibook` chapter skeleton |
-| `manuscript.tex`, `manuscript.odt` | intermediate files next to the input (the `.odt` only for docx/doc) |
+| `figures/` | the pictures (`KEY-N.png`, ...), with the pandoc converter |
+| `manuscript.tex`, `manuscript.odt` | intermediate files next to the input (with w2l; the `.odt` only for docx/doc) |
+
+Two converters: `doc2tex --converter w2l FILE` (the default; Writer2LaTeX) and `doc2tex --converter pandoc [--key KEY] FILE` (new, **in
+development**: pandoc with the press's filter; the styles of the document drive the markup, tables are lean `tabularx`, no Java; odt and doc files
+go through LibreOffice first, because pandoc's own odt reader drops styles, underline and small caps). `--key` is the author key of labels and
+picture names (`ex:KEY:1`, `figures/KEY-1.png`); without it the key is the surname in the author paragraph, else the first word of the file name.
+The pandoc converter prints the **styles it did not know** and other notes to standard error (a paragraph in such a style is a plain paragraph);
+unknown styles are added to `langsci/conversion/data/styles.csv`.
 
 Behaviour worth knowing:
 

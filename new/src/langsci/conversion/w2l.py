@@ -150,7 +150,7 @@ class W2lConverter:
     name = "w2l"
     layers = ("w2l", "shared")      # which steps of `convertertools.STEPS` its output needs
 
-    def convert(self, fn, wd, tmpdir=False):
+    def convert(self, fn, wd, tmpdir=False, key=None):
         return run(fn, wd, tmpdir)
 
 
@@ -403,4 +403,17 @@ def empty_sections(modtext):
         (r"\section{}", ""),
     ]:
         modtext = modtext.replace(old, new)
+    return modtext
+
+
+def includegraphics(modtext):
+    """The includegraphics of a figure that w2l writes (a file name only): a comment and the figures/ path."""
+    for old, new in [
+        (
+            "\\\\includegraphics\\[.*?width=\\\\textwidth\\]\\{",
+            r"%please move the includegraphics inside the {figure} environment\n\
+%%\\includegraphics[width=\\textwidth]{figures/",
+        ),
+    ]:
+        modtext = re.sub(old, new, modtext)
     return modtext
