@@ -70,7 +70,7 @@ def chart_to_pgfplots(chart) -> str:
         label = title_of(axis)
         if label:
             options.append(f"{axis.get(Q('chart', 'dimension'))}label={{{tex(label)}}}")
-    numeric_x = kind == "scatter" or all(r[0][1] is not None for r in body)
+    numeric_x = all(r[0][1] is not None for r in body)
     if horizontal:                  # the category axis of ODF is the y axis of a horizontal bar chart
         options[1] = "xbar"
         options = [re.sub(r"^([xy])label=", lambda m: ("y" if m.group(1) == "x" else "x") + "label=", o) for o in options]
@@ -83,16 +83,20 @@ def chart_to_pgfplots(chart) -> str:
     for i, name in enumerate(series_names, start=1):
         points = []
         for r in body:
-            if i >= len(r) or r[i][1] is None:
+            if i >= len(r) or r[i][1] is None or r[i][1] != r[i][1]:      # empty cell or nan
                 continue
             x = r[0][1] if (numeric_x and kind != "bar") else tex(r[0][0]).replace(",", "{,}")
             value = f"{r[i][1]:g}"
             x = f"{x:g}" if isinstance(x, float) else x
             points.append(f"({value},{x})" if horizontal else f"({x},{value})")
+        if not points:
+            continue
         style = "only marks" if kind == "scatter" else ""
         lines.append(f"\\addplot+[{style}] coordinates {{{' '.join(points)}}};")
         if len(series_names) > 1:
             lines.append(f"\\addlegendentry{{{tex(name)}}}")
+    if not any(line.startswith("\\addplot") for line in lines):
+        raise ValueError("no data in the chart")
     lines += ["\\end{axis}", "\\end{tikzpicture}"]
     return "\n".join(lines)
 
