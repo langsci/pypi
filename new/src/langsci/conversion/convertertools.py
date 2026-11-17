@@ -1,160 +1,76 @@
 """
-Tools for the conversion of docx/odt into tex
+Tools for the conversion of docx/odt into tex: the converter backends (`CONVERTERS`), the ordered post-processing (`STEPS`),
+the `Document` and the project zip. The backends are in `langsci.conversion.w2l`, the shared LangSci layer in `langsci.conversion.markup`.
 """
 
-import re
 import os
 import shutil
-import subprocess
 import uuid
 import codecs
-from pathlib import Path
 
-from langsci.bib import bibtools
-
-from langsci.conversion.converter_helpers import (
-    yanks,
-    explicitreplacements,
-    authorchars,
-    yearchars,
-    bogus_styles,
-)
+from langsci.conversion import markup, w2l
 
 WD = "/tmp"
 lspskeletond = os.path.join(os.path.dirname(__file__), "skeleton")  # the LangSci LaTeX skeleton of the package, without fonts (formerly /home/doc2tex/skeletonbase)
 wwwdir = "/var/www/wlport"
+W2L_LAYERS = w2l.W2lConverter.layers
 
-SURROGATE_MARKER = "UNICODESURROGATE"
 
-# w2l writes characters it cannot represent as [XXX?] or [XXXX?] (hex code point or UTF-16 unit).
-# A character outside the BMP is written as two such units, a high (D800-DBFF) followed by
-# a low (DC00-DFFF) surrogate.
-_W2L_ESCAPE = re.compile(
-    r"\[(?P<high>[Dd][89ABab][0-9A-Fa-f]{2})\?\]\[(?P<low>[Dd][C-Fc-f][0-9A-Fa-f]{2})\?\]"
-    r"|\[(?P<code>[0-9A-Fa-f]{3,4})\?\]"
+CONVERTERS = {converter.name: converter for converter in (w2l.W2lConverter(),)}
+
+
+def convert(fn, wd=WD, tmpdir=False, converter="w2l"):
+    """
+    Convert a file in docx, doc or odt format to tex with the backend `converter` (a key of `CONVERTERS`)
+
+    The working directory of the calling process is not changed (see the backend for the programs it runs and where).
+    """
+    backend = CONVERTERS[converter]
+    return Document(*backend.convert(fn, wd, tmpdir), layers=backend.layers)
+
+
+# The post-processing of the converted text, in the order in which it runs. "w2l" steps repair what Writer2LaTeX writes
+# and go away with it; "shared" steps are the LangSci layer (`langsci.conversion.markup`) that every backend needs.
+# The order is that of the former `Document.getModtext`: some w2l steps depend on shared steps having run before.
+STEPS = (
+    ("w2l", w2l.replace_w2l_macros),
+    ("w2l", w2l.drop_w2l_cruft),
+    ("w2l", w2l.drop_empty_formatting),
+    ("w2l", w2l.lean_table_columns),
+    ("w2l", w2l.simplify_multicolumns),
+    ("w2l", w2l.style_environments_to_sections),
+    ("w2l", w2l.collapse_row_breaks),
+    ("shared", markup.citations_and_examples),
+    ("shared", markup.subexamples),
+    ("w2l", w2l.newline_to_row_break),
+    ("shared", markup.captions_and_references),
+    ("w2l", w2l.drop_frames_and_float_placement),
+    ("shared", markup.table_rules),
+    ("shared", markup.tabularx),
+    ("w2l", w2l.hhline),
+    ("w2l", w2l.drop_setcounter),
+    ("w2l", w2l.word_lists_to_itemize),
+    ("shared", markup.blank_line_hygiene_1),
+    ("w2l", w2l.merge_formatting_chains),
+    ("shared", markup.no_italics_in_gloss_lines),
+    ("shared", markup.bold_and_small_caps_per_word),
+    ("shared", markup.includegraphics),
+    ("w2l", w2l.list_footnote_and_spacing_cleanup),
+    ("w2l", w2l.drop_style_environments),
+    ("w2l", w2l.enumerate_styles),
+    ("shared", markup.blank_line_hygiene_2),
+    ("w2l", w2l.empty_sections),
+    ("shared", markup.example_hints_and_references_heading),
+    ("shared", markup.reference_list),
 )
 
 
-def _unescape_w2l(m: re.Match) -> str:
-    if m.group("high"):
-        high, low = int(m.group("high"), 16), int(m.group("low"), 16)
-        return chr(0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00))
-    code = m.group("code")
-    if len(code) == 4 and code[0] in "EeFf":
-        return m.group(0)  # private use area is left alone on purpose
-    if 0xD800 <= int(code, 16) <= 0xDFFF:
-        # a lone surrogate cannot be encoded; mark it with its code so it can be found and fixed
-        return SURROGATE_MARKER + code.upper()
-    return chr(int(code, 16))
-
-
-def unescape_w2l_unicode(text: str) -> str:
-    """Replace w2l's [XXXX?] escapes by the characters they stand for.
-
-    A high and a low surrogate in a row become the one character outside the BMP they encode.
-    A lone surrogate half is replaced by SURROGATE_MARKER followed by its code,
-    e.g. UNICODESURROGATED83D.
-    """
-    return _W2L_ESCAPE.sub(_unescape_w2l, text)
-
-
-# pylint: disable=anomalous-backslash-in-string,consider-using-f-string
-def convert(fn, wd=WD, tmpdir=False):
-    """
-    Convert a file in docx, doc or odt format to tex
-
-    The working directory of the calling process is not changed. soffice (docx, doc) runs in tmpdir,
-    which defaults to the directory of fn, and writes the odt there; w2l runs in wd. The tex file is
-    written next to the odt.
-    """
-    source = Path(fn)
-    if tmpdir is False:
-        tmpdir = source.parent.absolute()
-    if source.suffix in (".docx", ".doc"):
-        subprocess.run(
-            ["soffice", "--convert-to", "odt", "--outdir", str(tmpdir), str(source)],
-            cwd=tmpdir,
-            check=False,
-        )
-        odtfn = Path(tmpdir) / (source.stem + ".odt")
-    elif source.suffix == ".odt":
-        odtfn = Path(wd) / source
-    else:
-        raise ValueError
-    texfn = odtfn.with_suffix(".tex")
-    w2loptions = (
-        "-clean",
-        "-wrap_lines_after=0",
-        "-multilingual=false",
-        # floats
-        "-simple_table_limit=10",
-        "-use_supertabular=false",
-        "-float_tables=false",
-        "-float_figures=false",
-        "-use_caption=true",
-        r"-image_options=width=\textwidth",
-        # "use_colortbl=true",
-        # "original_image_size=true",
-        # input
-        "-inputencoding=utf8",
-        "-use_tipa=false",
-        "-use_bibtex=true",
-        "-ignore_empty_paragraphs=true",
-        "-ignore_double_spaces=false",
-        # formatting
-        "-formatting=convert_most",
-        "-use_color=false",
-        "-page_formatting=ignore_all",
-        "-use_hyperref=true",
-        # "-no_preamble=true"
-    )
-    subprocess.run(["w2l", *w2loptions, str(odtfn), str(texfn)], cwd=wd, check=False)
-    with open(texfn, encoding="utf-8") as w2l:
-        w2lcontent = w2l.read()
-    ipacharcodes = "251 25B 26A 254 28A? 259 268 289".split()
-    ipaset = [r"\[%s\?\]" % char for char in ipacharcodes]
-    IPACHARS = re.compile(f"({'|'.join(ipaset)})")
-    found_ipa_chars = sorted(set(IPACHARS.findall(w2lcontent)))  # sorted: reproducible output
-    warning = ""
-    if found_ipa_chars:
-        warning = f"% ATTENTION: Diacritics on the following phonetic\
- characters might have been lost during conversion: {{{', '.join(map(repr, found_ipa_chars))}}}\n"
-    preamble, text = w2lcontent.split(r"\begin{document}")
-    text = warning + text.split(r"\end{document}")[0]
-    preamble = preamble.split("\n")
-    newcommands = "\n".join(
-        [
-            l
-            for l in preamble
-            if l.startswith("\\newcommand")
-            and "@" not in l
-            and "writerlist" not in l
-            and "labellistLi" not in l
-            and "textsubscript" not in l
-        ]
-    )  # or l.startswith('\\renewcommand')])
-    # replace all definitions of new environments by {}{}
-    newenvironments = "\n".join(
-        [
-            "%s}{}{}" % l.split("}")[0]
-            for l in preamble
-            if l.startswith("\\newenvironment") and "listLi" not in l
-        ]
-    )  # or l.startswith('\\renewcommand')])
-    newpackages = "\n".join(
-        [
-            l
-            for l in preamble
-            if l.startswith("\\usepackage")
-            and "fontenc" not in l
-            and "inputenc" not in l
-        ]
-    )
-    newcounters = "\n".join(
-        [l for l in preamble if l.startswith("\\newcounter")]
-        + ["\\newcounter{itemize}"]
-    )
-    return Document(newcommands, newenvironments, newpackages, newcounters, text)
+def postprocess(text, layers=W2L_LAYERS):
+    """`text` after the steps of `STEPS` that belong to `layers`, in order."""
+    for layer, step in STEPS:
+        if layer in layers:
+            text = step(text)
+    return text
 
 
 PAPER_PREAMBLE = r"""\documentclass[output=paper]{langscibook}
@@ -232,12 +148,13 @@ class Document:
     and required packages
     """
 
-    def __init__(self, commands, environments, packages, counters, text):
+    def __init__(self, commands, environments, packages, counters, text, layers=W2L_LAYERS):
         self.commands = commands
         self.environments = environments
         self.packages = packages
         self.counters = counters
         self.text = text
+        self.layers = layers
         self.modtext = self.getModtext()
         self.papertext = paper(self.modtext)
 
@@ -261,339 +178,5 @@ class Document:
         )
 
     def getModtext(self):
-        """postprocess the raw output from the w2l converter"""
-
-        modtext = self.text
-
-        for old, new in explicitreplacements:
-            modtext = modtext.replace(old, new)
-
-        for y in yanks:
-            modtext = modtext.replace(y, "")
-        modtext = unescape_w2l_unicode(modtext)
-        # remove marked up white space and punctuation
-        modtext = re.sub("\\text(it|bf|sc)\\{([ \\.,]*)\\}", "\2", modtext)
-        # remove explicit table widths
-        for old, new in [
-            (r"m\{-?[0-9.]+(in|cm)\}", "X"),
-            (r"X\|", "X"),
-            (r"\|X", "X"),
-            (r"\\fontsize\{.*?\}\\selectfont", ""),
-        ]:
-            modtext = re.sub(old, new, modtext)
-        # remove stupid multicolumns and center multicolumns
-        for old, new in [
-            ("\\multicolumn{1}{l}{}", ""),
-            ("\\multicolumn{1}{l}", ""),
-            ("}{X}{", "}{c}{"),
-        ]:
-            modtext = modtext.replace(old, new)
-        # remove stupid Open Office styles
-        for old, new in [
-            (
-                "\\\\begin\\{styleLangSciSectioni\\}\n+(.*?)\n+\\\\end\\{styleLangSciSectioni\\}",
-                r"\\section{\1}",
-            ),
-            (
-                "\\\\begin\\{styleLangSciSectionii\\}\n+(.*?)\n+\\\\end\\{styleLangSciSectionii\\}",
-                r"\\subsection{\1}",
-            ),
-            (
-                "\\\\begin\\{styleLangSciSectioniii\\}\n+(.*?)\n+\\\\end\\{styleLangSciSectioniii\\}",
-                r"\\subsubsection{\1}",
-            ),
-            (
-                "\\\\begin\\{styleLangSciSectioniv\\}\n+(.*?)\n+\\\\end\\{styleLangSciSectioniv\\}",
-                r"\\subsubsubsection{\1}",
-            ),
-            (
-                "\\\\begin\\{stylelsSectioni\\}\n+(.*?)\n+\\\\end\\{stylelsSectioni\\}",
-                r"\\section{\1}",
-            ),
-            (
-                "\\\\begin\\{stylelsSectionii\\}\n+(.*?)\n+\\\\end\\{stylelsSectionii\\}",
-                r"\\subsection{\1}",
-            ),
-            (
-                "\\\\begin\\{stylelsSectioniii\\}\n+(.*?)\n+\\\\end\\{stylelsSectioniii\\}",
-                r"\\subsubsection{\1}",
-            ),
-            (
-                "\\\\begin\\{stylelsSectioniv\\}\n+(.*?)\n+\\\\end\\{stylelsSectioniv\\}",
-                r"\\subsubsubsection{\1}",
-            ),
-            (
-                r"\\begin\{styleHeadingi}\n+(.*?)\n+\\end\{styleHeadingi\}",
-                r"\\chapter{\1}",
-            ),
-            (
-                "\\\\begin\\{styleHeadingii\\}\n+(.*?)\n+\\\\end\\{styleHeadingii\\}",
-                r"\\section{\1}",
-            ),
-            (
-                "\\\\begin\\{styleHeadingiii\\}\n+(.*?)\n+\\\\end\\{styleHeadingiii}",
-                r"\\subsubsection{\1}",
-            ),
-            (
-                "\\\\begin\\{styleHeadingiv\\}\n+(.*?)\n+\\\\end\\{styleHeadingiv}",
-                r"\\subsubsection{\1}",
-            ),
-            # remove explicit shorttitle for sections
-            (
-                "\\\\(sub)*section(\\[.*?\\])\\{(\\text[bfmd][bfmd])\\?(.*)\\}",
-                "\\\1section{\\4}",
-            ),
-            # move explict section number to end of line and comment out
-            (r"section\{([0-9\.]+ )(.*)", r"section{\2 %\1/"),
-            (r"section\[.*?\]", "section"),
-            # table cells in one row
-            ("[\n ]*&[ \n]*", " & "),
-        ]:
-            modtext = re.sub(old, new, modtext)
-        modtext = modtext.replace(r"\ &", r"\&")
-
-        for old, new in [
-            # collapse newlines
-            ("\n*\\\\\\\\\n*", "\\\\\\\\\n"),
-            # bib
-            (
-                fr"\(({authorchars}) +et al\.?  +({yearchars}): *([0-9,-]+)\)",
-                r"\\citep[\3]{\1EtAl\2}",
-            ),
-            (fr"\(({authorchars}) +({yearchars}): *([0-9,-]+)\)", r"\\citep[\3]{\1\2}"),
-            (fr"\(({authorchars}) +et al\.? +({yearchars})\)", r"\\citep{\1EtAl\2}"),
-            (fr"\(({authorchars}) +({yearchars})\)", r"\\citep{\1\2}"),
-            # citet
-            (
-                fr"({authorchars}) +et al.? +\(({yearchars}): *([0-9,-]+)\)",
-                r"\\citet[\3]{\1EtAl\2}",
-            ),
-            (fr"({authorchars}) +\(({yearchars}): *([0-9,-]+)\)", r"\\citet[\3]{\1\2}"),
-            (fr"({authorchars}) +et al.? +\(({yearchars})\)", r"\\citet{\1EtAl\2}"),
-            (fr"({authorchars}) +\(({yearchars})\)", r"\\citet{\1\2}"),
-            # citegen
-            (
-                fr"({authorchars}) +et al\.?]['’]s +\(({yearchars})\)",
-                r"\\citegen{\1EtAl\2}",
-            ),
-            (fr"({authorchars})['’]s +\(({yearchars})\)", r"\\citegen{\1\2}"),
-            # citeapo
-            (
-                fr"({authorchars}) +et al\.?]['’] +\(({yearchars})\)",
-                r"\\citeapo{\1EtAl\2}",
-            ),
-            (fr"({authorchars})['’] +\(({yearchars})\)", r"\\citeapo{\1\2}"),
-            # catch all citealt
-            (f"({authorchars}) +({yearchars})", r"\\citealt{\1\2}"),
-            (fr"({authorchars}) et al\.? +({yearchars})", r"\\citealt{\1EtAl\2}"),
-            # integrate ampersands
-            (r"(%s) \\& \\citet{" % authorchars, r"\\citet{\1"),
-            (r"(%s) and \\citet{" % authorchars, r"\\citet{\1"),
-            (r"(%s) \\& \\citealt{" % authorchars, r"\\citealt{\1"),
-            (r"(%s) and \\citealt{" % authorchars, r"\\citealt{\1"),
-            # Smith (2000, 2001)
-            (
-                rf"({authorchars})\(({yearchars}), *({yearchars})\)",
-                r"\\citet{\1\2,\1\3}",
-            ),
-            # Smith 2000, 2001
-            (
-                r"\\citealt{(%s),(%s)}[,;] (%s)" % (authorchars, yearchars, yearchars),
-                r"\\citealt{\1\2,\1\3}",
-            ),
-            # condense chains of citations
-            (r"(\\citealt{%s)\}[,;] \\citealt{" % authorchars, "\1,"),
-            (r"(\\citet{%s)\}[,;] \\citealt{" % authorchars, "\1,"),
-            # examples
-            ("\n\\(\\)", r"\n\\ea \n \\gll \\\\\n   \\\\\n \\glt\n\\z\n\n"),
-            # (n) at the start of a line: an example number of up to three digits (a year in parentheses, "(1999) showed", is not one)
-            (
-                "\n\\(([0-9]{1,3})\\)",
-                r"""\n\\ea%\1
-    \\label{ex:key:\1}
-    \\gll \\\\
-         \\\\
-    \\glt
-    \\z
-
-        """,
-            ),
-            (
-                r"\\label\{(bkm:Ref[0-9]+)\}\(\)",
-                r"""\n\\ea%\1
-    \\label{\1}
-    \\gll \\\\
-         \\\\
-    \\glt
-    \\z
-
-        """,
-            ),
-        ]:
-            modtext = re.sub(old, new, modtext)
-
-        # subexamples
-        for old, new in [
-            ("\n *a. ", "\n% \\ea\n%\\gll \n%    \n%\\glt \n"),
-            ("\n *b. ", "%\\ex\n%\\gll \\\\\n%    \\\\\n%\\glt \n%\\z\n"),
-            ("\n *c. ", "%\\ex\n%\\gll \\\\\n%    \\\\\n%\\glt \n%\\z\n"),
-            ("\n *d. ", "%\\ex\n%\\gll \\\\\n%    \\\\\n%\\glt \n%\\z\n"),
-            (r"\newline", r"\\"),
-        ]:
-            modtext = modtext.replace(old, new)
-
-        for old, new in [
-            (
-                "\n\\\\textit{Table ([0-9]+)[\\.:] *(.*?)}\n",
-                r"%%please move \\begin{table} just above \\\\begin{tabular . \n\\begin{table}\n\\caption{\2}\n\\label{tab:key:\1}\n\\end{table}",
-            ),
-            (
-                "\nTable ([0-9]+)[\\.:] *(.*?) *\n",
-                r"%%please move \\begin{table} just above \\begin{tabular\n\\begin{table}\n\
-\\caption{\2}\n\\label{tab:key:\1}\n\\end{table}",
-            ),
-            # do not add } after tabular
-            ("Table ([0-9]+)", "\\\\tabref{tab:key:\\1}"),
-            (
-                "\nFigure ([0-9]+)[\\.:] *(.*?)\n",
-                r"\\begin{figure}\n\\caption{\2}\n\\label{fig:key:\1}\n\\end{figure}",
-            ),
-            ("Figure ([0-9]+)", "\\\\figref{fig:key:\\1}"),
-            (r"Section ([0-9\.]*[0-9])", "\\\\sectref{sec:key:\\1}"),
-            (r"§ *([0-9\.]*[0-9])", "\\\\sectref{sec:key:\\1}"),
-            (r" \(([0-9][0-9]?[0-9]?[a-h]?)\)", " \\\\REF{ex:key:\\1}"),
-            ("\\\\(begin|end){minipage}.*?\n", ""),
-            ("\\\\begin{figure}\\[h\\]", "\\\\begin{figure}"),
-            (
-                "(begin\\{tabular\\}[^\n]*)",
-                r"""\1\n
-\\lsptoprule""",
-            ),
-            (
-                r"\\end{tabular}\n*",
-                r"""\\lspbottomrule
-\\end{tabular}\n""",
-            ),
-        ]:
-            modtext = re.sub(old, new, modtext)
-
-        modtext = modtext.replace("begin{tabular}", "begin{tabularx}{\\textwidth}")
-        modtext = modtext.replace("end{tabular}", "end{tabularx}")
-        modtext = modtext.replace("\\hhline", "%\\hhline%%replace by cmidrule")
-
-        modtext = re.sub(r"\\setcounter{[^}]+\}\{0\}", "", modtext)
-
-        modtext = re.sub("""listWWNum[ivxlc]+level[ivxlc]+""", "itemize", modtext)
-        for old, new in [
-            ("\\begin{listLFOiileveli}\n\\item", ""),
-            ("\\begin{listLFOiilevelii}\n\\item", ""),
-            ("\\begin{listLFOiileveliii}\n\\item", ""),
-            ("\\end{listLFOiileveli}", ""),
-            ("\\end{listLFOiilevelii}", ""),
-            ("\\end{listLFOiileveliii}", ""),
-        ]:
-            modtext = modtext.replace(old, new)
-        modtext = re.sub("""listL[FO]*[ivxlc]+level[ivxlc]+""", "itemize", modtext)
-
-        modtext = modtext.replace(
-            "& \\begin{itemize}\n\\item", "& \n%%\\begin{itemize}\\item\n"
-        )
-        modtext = modtext.replace("\\end{itemize}\\\\\n", "\\\\\n%%\\end{itemize}\n")
-        modtext = modtext.replace("& \\end{itemize}", "& %%\\end{itemize}\n")
-
-        modtext = re.sub(r"""\n+\\z""", r"\n\\z", modtext)
-        modtext = re.sub("""\n\n+""", r"\n\n", modtext)
-
-        # merge useless chains of formatting
-        modtext = re.sub("(\\\\textbf\\{[^}]+)\\}\\\\textbf\\{", "\\1", modtext)
-        modtext = re.sub("(\\\\textit\\{[^}]+)\\}\\\\textit\\{", "\\1", modtext)
-        modtext = re.sub("(\\\\texttt\\{[^}]+)\\}\\\\texttt\\{", "\\1", modtext)
-        modtext = re.sub("(\\\\emph\\{[^}]+)\\}\\\\emph\\{", "\\1", modtext)
-
-        # remove all textits from sourcelines
-        i = 1
-        while i != 0:
-            modtext, i = re.subn(r"(\\gll.*)\\textit", r"\1", modtext)
-
-        # bold and smallcaps are used in example environments, so we want them to
-        # enclose only minimal words
-        for s in ("textbf", "textsc"):
-            i = 1
-            while i != 0:
-                modtext, i = re.subn(
-                    r"\\%s\{([^\}]+) " % s, r"\\%s{\1} \\%s{" % (s, s), modtext
-                )
-        for old, new in [
-            (
-                "\\\\includegraphics\\[.*?width=\\\\textwidth\\]\\{",
-                r"%please move the includegraphics inside the {figure} environment\n\
-%%\\includegraphics[width=\\textwidth]{figures/",
-            ),
-            ("\\\\item *\n+", r"\\item "),
-            (
-                r"\\begin{itemize}\n\\item *(\\section{.*?})\n\\end{itemize}",
-                r"\1",
-            ),
-            (
-                r"\\begin{itemize}\n\\item \\begin{itemize}\n\\item (\\subsection{.*?})\n\
-\\end{itemize}\n\\end{itemize}",
-                r"\1",
-            ),
-            (
-                r"\\begin{itemize}\n\\item *(\\section{.*?})\n\n\\begin{itemize}\n\
-\\item (\\subsection{.*?})\n\\end{itemize}\n\\end{itemize}",
-                r"\1\n\2",
-            ),
-            ("\\\\footnote\\{ +", "\\\\footnote{"),
-            # put spaces on right side of formatting
-            # right
-            (" +\\}", "} "),
-            # left
-            ("\\\\text(it|bf|sc|tt|up|rm)\\{ +", " \\\\text\\1{"),
-            ("\\\\text(it|bf|sc|tt|up|rm)\\{([!?\\(\\)\\[\\]\\.\\,\\>]*)\\}", "\\2"),
-            (r"\\tablefirsthead\{\}\n\n\\tabletail\{\}\n\\tablelasttail\{\}", ""),
-            # duplicated section names
-            (r"(chapter|section|paragraph)\[.*?\](\{.*\}.*)", r"\1\2"),
-        ]:
-            modtext = re.sub(old, new, modtext)
-
-        modtext = re.sub(f"\\\\(begin|end){('|'.join(bogus_styles))}", "", modtext)
-
-        for old, new in [
-            (
-                "\\begin{itemize}\n\\item \\begin{styleLangSciEnumerated}\n",
-                "\\begin{enumerate}\n\\item ",
-            ),
-            ("\\end{styleLangSciEnumerated}\n\\end{itemize}", "\\end{enumerate}"),
-            ("\\begin{styleLangSciEnumerated}", ""),
-            ("\\end{styleLangSciEnumerated}", ""),
-            ("\n\n\\item", "\n\\item"),
-            ("\n\n\\end", "\n\\end"),
-            ("\n\n\\gll", "\n\\gll"),
-            ("\n\n\\lsptoprule", "\n\\lsptoprule"),
-            ("\n\n\n\\ea", "\n\n\\ea"),
-            (r"\section{ ", r"\section{"),
-            (r"\section{}", ""),
-            (
-                r"\z",
-                r"\z % you might need an extra \z if this is the last of several subexamples",
-            ),
-            ("XX}", "XX}\n"),  # extra line after table start
-            (r"\textbf{References}", "References"),
-            (r"\section{References}", "References"),
-            (r"\chapter{References}", "References"),
-        ]:
-            modtext = modtext.replace(old,new)
-        bibliography = ""
-        a = re.compile("\n\\s*References\\s*\n").split(modtext)
-        if len(a) == 2:
-            modtext = a[0]
-            refs = a[1].split("\n")
-            bibliography = "\n".join([bibtools.Record(r).bibstring for r in refs])
-
-        return (
-            modtext
-            + "\n\\begin{verbatim}%%move bib entries to  localbibliography.bib\n"
-            + bibliography
-            + "\\end{verbatim}"
-        )
+        """postprocess the raw output of the converter: the steps of its layers (see `STEPS`)"""
+        return postprocess(self.text, self.layers)

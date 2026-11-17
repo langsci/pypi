@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from langsci.conversion.convertertools import SURROGATE_MARKER, Document, unescape_w2l_unicode
+from langsci.conversion.convertertools import Document
+from langsci.conversion.w2l import SURROGATE_MARKER, unescape_w2l_unicode
 
 
 def test_surrogate_pair_becomes_the_character():
