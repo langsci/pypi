@@ -38,8 +38,8 @@ Without extras only the commands and the bib tools are available. After the inst
 `import langsci` and the commands `doc2tex` and `normalizebib` work from any directory; there are
 no symlinks and no `PYTHONPATH` to set.
 
-External programs: **`w2l`** (Writer2LaTeX, required by `doc2tex` with the default converter), **`pandoc`** (`--converter pandoc`) and **`soffice`**
-(LibreOffice, for `.docx`/`.doc` input with w2l; for `.odt` and `.doc` with pandoc).
+External programs: **`w2l`** (Writer2LaTeX, Java; required by `doc2tex` with the default converter), **`pandoc`** (`--converter pandoc`, no Java) and **`soffice`**
+(LibreOffice, for `.docx`/`.doc` input with w2l; for `.odt` and `.doc` with pandoc; not needed for `.docx` with pandoc).
 
 ## Commands
 
@@ -61,12 +61,15 @@ doc2tex manuscript.docx
 | `figures/` | the pictures (`KEY-N.png`, ...), with the pandoc converter |
 | `manuscript.tex`, `manuscript.odt` | intermediate files next to the input (with w2l; the `.odt` only for docx/doc) |
 
-Two converters: `doc2tex --converter w2l FILE` (the default; Writer2LaTeX) and `doc2tex --converter pandoc [--key KEY] FILE` (new, **in
-development**: pandoc with the press's filter; the styles of the document drive the markup, tables are lean `tabularx`, no Java; odt and doc files
+Two converters: `doc2tex --converter w2l FILE` (the default; Writer2LaTeX) and `doc2tex --converter pandoc [--key KEY] FILE` (new: pandoc with the press's filter; the
+styles of the document drive the markup, tables are lean `tabularx`, no Java; a docx is read directly, odt and doc files
 go through LibreOffice first, because pandoc's own odt reader drops styles, underline and small caps). `--key` is the author key of labels and
 picture names (`ex:KEY:1`, `figures/KEY-1.png`); without it the key is the surname in the author paragraph, else the first word of the file name.
-The pandoc converter prints the **styles it did not know** and other notes to standard error (a paragraph in such a style is a plain paragraph);
-unknown styles are added to `langsci/conversion/data/styles.csv`.
+The pandoc converter prints **notes** to standard error: the styles it did not know (a paragraph in such a style is a plain paragraph), figures without a caption
+(they get the caption `please provide a caption`), pictures it could not convert (`%% drawing missing`). Unknown styles are added to `langsci/conversion/data/styles.csv`.
+A damaged or password-protected file is not supported: the command ends with one message and exit status 1.
+How to prepare a document, what each marker in the output means and what is left to do by hand: **[doc2tex manual](doc2tex-manual.md)**;
+how the converter is built: [the pandoc route](doc2tex-pandoc-route.md).
 
 Behaviour worth knowing:
 
@@ -412,7 +415,8 @@ open("examples.csv", "w", encoding="utf-8").write(to_csv(rows))
 ## Known limitations
 
 - Plain-text reference parsing is regular-expression based and deliberately strict. Unusual styles stay as text.
-- `doc2tex` depends on w2l; some Word/OpenOffice structures (OLE objects, index tables) are not converted.
+- `doc2tex` with w2l depends on Java and writer2latex; some Word/OpenOffice structures (OLE objects, index tables) are not converted. The pandoc converter
+  does not convert drawings, shapes, charts, formulas that are pictures, or colour (see the manual, section 4).
 - Sanity rules work on single lines; multi-line constructs are not understood.
 - `deduplicate_bib.py` drops fields outside its list (see above).
 - One conversion step ("remove marked up white space and punctuation" in `getModtext`) never matches because

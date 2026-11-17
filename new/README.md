@@ -6,7 +6,8 @@ LangSci guidelines, and the press's own code (catalog and distributor exports, e
 ```sh
 python -m venv .venv
 .venv/bin/pip install -e ".[sanity,git]"     # from this directory; extras: see below
-.venv/bin/doc2tex manuscript.docx             # needs w2l (Writer2LaTeX); soffice for docx/doc
+.venv/bin/doc2tex manuscript.docx             # needs w2l (Writer2LaTeX, Java); soffice for docx/doc
+.venv/bin/doc2tex --converter pandoc manuscript.docx   # needs pandoc (no Java); soffice only for odt/doc
 .venv/bin/normalizebib localbibliography.bib
 ```
 
@@ -27,6 +28,8 @@ Python 3.11 or newer. Without extras only the commands `doc2tex` and `normalizeb
 | For | Read |
 |---|---|
 | using the commands, the library, the scripts | [docs/user-guide.md](docs/user-guide.md) |
+| converting a manuscript with `doc2tex` (preparing the document, the markers, what is left to do) | [docs/doc2tex-manual.md](docs/doc2tex-manual.md) |
+| how the pandoc converter is built (pipeline, filter, limits, tests) | [docs/doc2tex-pandoc-route.md](docs/doc2tex-pandoc-route.md) |
 | how the package is organised, where data live, the rules for changing it | [docs/architecture.md](docs/architecture.md) |
 | the download statistics (monthly report) | [docs/downloadstats.md](docs/downloadstats.md) |
 | the web services (a separate project, `langsci-web`: what they do, installing them on a server, logs) | [../web/README.md](../web/README.md) |

@@ -171,7 +171,7 @@ the deployment files (including the login), the examples services, the real conv
 `doc2tex` has two converters. **`w2l`** (Writer2LaTeX, Java; the converter so far) reads an odt directly, and a docx or doc through LibreOffice. **`pandoc`** reads a docx directly and an odt after LibreOffice has made a docx of it;
 it keeps the styles of the document and writes the LangSci markup (examples, captions, tables, notes) with a Lua filter (`langsci.conversion.pandoc`, `data/langsci.lua`). The form offers both when `DOC2TEX_CONVERTERS` lists both,
 the field `converter` picks one (the default is `DOC2TEX_CONVERTER`, `w2l` until the pandoc converter becomes the default of the package), the optional field `key` is the author key of the labels and picture names
-(lower case letters and digits; without it the key is derived from the document).
+(lower case letters and digits; without it the key is derived from the document). How to prepare a document, and what each note and marker in the result means: `new/docs/doc2tex-manual.md`; how the pandoc converter is built: `new/docs/doc2tex-pandoc-route.md`.
 
 The worker interface did not change (`request.json` -> `result.json`): the views check the upload and the options, `worker.doc2tex` calls `convert(..., converter=, key=)` and returns the texts, the **report** of the converter
 (shown on the result page) and the converter used. What is new for the sandbox and the limits:
