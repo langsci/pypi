@@ -7,6 +7,7 @@ Attributes:
 import re
 import string
 
+from langsci.latex.accents import latex_to_unicode
 from langsci.latex.asciify import asciify
 from langsci.latex.delatex import dediacriticize
 from langsci.bib import bibpatterns
@@ -202,7 +203,7 @@ class Record:
                 self.unparsed = True
                 return
         else:  # get record from a one-line string
-            s = s.strip()
+            s = latex_to_unicode(s.strip())  # a reference pasted from a LaTeX text: its escapes become the characters
             self.orig = s
             self.bibstring = s
             d = {}  # a dictionary to hold the retrieved fields

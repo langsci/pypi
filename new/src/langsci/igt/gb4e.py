@@ -12,7 +12,7 @@ CHARACTERS_PER_COLUMNS_TABLE = 1700
 CHARACTERS_PER_PAGE = 3500
 
 # what the body of the output type `lines` needs besides the package: the standalone document defines it, and so does a project that
-# takes the body as a chapter (langsci.web.worker)
+# takes the body as a chapter (langsci_web.worker)
 VERNTRANS = r"\newcommand{\verntrans}[2]{\parbox[t]{.45\textwidth}{#1}\qquad\parbox[t]{.45\textwidth}{#2}\medskip\par}"
 
 PREAMBLE = r"""\documentclass{scrartcl}

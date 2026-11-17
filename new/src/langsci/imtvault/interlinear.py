@@ -14,7 +14,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
 
-from langsci._vendor import LaTexAccents
 from langsci.catalog.titlemapping import ID_to_title as titlemapping
 from langsci.imtvault.imtvaultconstants import (
     BRACESPATTERN,
@@ -32,6 +31,7 @@ from langsci.imtvault.imtvaultconstants import (
     TEXTEXT,
 )
 from langsci.imtvault.named_entities import get_entities, get_parent_entities
+from langsci.latex.accents import decode_accents
 from langsci.resources.macroareas import macroarea_d
 from langsci.services import webglottolog
 
@@ -44,8 +44,6 @@ ALLCAPS = re.compile(r"([-=.:A-Z0-9)(/\[\]]+)")
 ABBREVIATION = re.compile(r"[A-Z0-9]*[A-Z][A-Z0-9]*")
 
 LICENCE_URL = "https://creativecommons.org/licenses/by/4.0"
-
-converter = LaTexAccents.AccentConverter()
 
 
 class ExampleError(ValueError):
@@ -264,7 +262,7 @@ class gll:
 
 
     def striptex(self, s, sc2upper=False, html=False):
-        result = converter.decode_Tex_Accents(s, utf8_or_ascii=1)
+        result = decode_accents(s)
         if sc2upper:
             for m in re.findall(r"\\textsc{([-\.:=<> a-zA-Z0-9]*?)}", result):
                 result = result.replace("\\textsc{%s}" % m, m.upper())

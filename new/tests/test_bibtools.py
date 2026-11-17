@@ -132,3 +132,12 @@ def test_month_macro_only_in_month_field_and_bad_months_are_reported():
     assert rec in normalize(SECOND + "\n" + rec)
     bad = Record("book{B2001,\n author = {A, B},\n title = {T},\n year = {2001},\n month = {13}\n}", bibtexformat=True)
     assert any("month" in e for e in bad.errors)
+
+
+def test_a_plain_reference_with_latex_escapes_gives_the_record_of_the_same_reference_with_the_characters():
+    escaped = r'Schr\"oder, Jan. 1999. Stra\ss e und {\o}resund. Language 1(4). 130-156.'
+    plain = "Schröder, Jan. 1999. Straße und øresund. Language 1(4). 130-156."
+    record = Record(escaped)
+    assert record.bibstring == Record(plain).bibstring
+    assert "@article{Schröder1999," in record.bibstring
+    assert "title = {Straße und øresund}" in record.bibstring
