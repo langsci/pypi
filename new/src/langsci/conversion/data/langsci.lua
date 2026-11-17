@@ -326,6 +326,12 @@ end
 
 function register(doc)                     -- filter pass 0
   doc.blocks = mark_captions(split_picture_captions(flatten_wrappers(doc.blocks)))
+  doc = doc:walk{Table = function(tbl)       -- examples typed inside table cells are not allowed and not converted: their paragraphs stay plain text
+    return tbl:walk{Div = function(div)
+      local action = action_of(div)
+      if action and action:sub(1, 8) == "example-" then return div.content end
+    end}
+  end}
   doc:walk{Image = function(img)
     if not pictures[img.src] then
       figure_count = figure_count + 1

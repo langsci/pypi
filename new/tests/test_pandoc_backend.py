@@ -93,6 +93,17 @@ def test_a_caption_number_may_have_a_dot(tmp_path):
     assert r"\caption{Background data}" in doc.text and r"\label{tab:abc:4.1}" in doc.text
 
 
+def test_examples_in_table_cells_are_left_as_plain_text(tmp_path):
+    grid = (
+        "+----------------------------------------+-----+\n| a                                      | b   |\n+========================================+=====+\n"
+        '| ::: {custom-style="ls_SourceLine"}     | 2   |\n| he left                                |     |\n| :::                                    |     |\n'
+        "+----------------------------------------+-----+\n"
+    )
+    doc = tex_of(tmp_path, grid)
+    assert "he left & 2" in doc.text
+    assert r"\gll" not in doc.text and r"\ea" not in doc.text
+
+
 def test_lists(tmp_path):
     doc = tex_of(tmp_path, "- one\n- two\n\n1. first\n2. second\n")
     assert doc.text.count(r"\begin{itemize}") == 1 and doc.text.count(r"\begin{enumerate}") == 1

@@ -38,16 +38,19 @@ def problems(tex: str) -> list[str]:
         found.append(f"begin/end differ: {sorted(set(begins) ^ set(ends))}")
     for table in re.finditer(r"\\begin\{tabularx\}.*?\\end\{tabularx\}", body, flags=re.S):
         for row in re.split(r"\\\\\s*\n", table.group(0)):
-            if "\\\\" in row.replace("\\\\newline", ""):
+            if "\\\\" in row.replace("\\\\newline", "") and not re.search(r"\\(?:ea|gll|glt|z)\b", row):  # examples in table cells are left as they are (decision 14)
                 found.append("a \\\\ inside a table cell")
                 break
     return found
 
 
 def words(tex: str) -> list[str]:
-    """The words of the text of a converted document: no comments, no commands, no bibliography block, lower case."""
+    """The words of the text of a converted document: no comments, no commands, no environment names (w2l writes `\\begin{styleparagraph}`), no bibliography
+    (the verbatim block, or what follows a line `References`: one route moves the list, the other may not), lower case."""
     text = tex.split("\\begin{verbatim}%%move bib entries")[0]
+    text = re.split(r"(?mi)^\s*(?:\\\w+\*?\{)*\s*(?:references|bibliography|references cited|literature cited)\s*\}*\s*$", text)[0]
     text = re.sub(r"(?<!\\)%.*", "", text)
+    text = re.sub(r"\\(?:begin|end)\{[^}]*\}", " ", text)
     text = re.sub(r"\\[A-Za-z]+\*?", " ", text)
     return re.findall(r"\w+", text.lower())
 

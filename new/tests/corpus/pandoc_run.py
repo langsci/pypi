@@ -1,6 +1,6 @@
 """Run the pandoc backend over the odt corpus: robustness (T6), what must never appear (T2), agreement with w2l (T3). One JSON line per file.
 
-usage: python pandoc_run.py CORPUS_DIR OUT.jsonl [--jobs N] [--limit N] [--no-w2l]
+usage: python pandoc_run.py CORPUS_DIR OUT.jsonl [--jobs N] [--limit N] [--no-w2l] [--store DIR]
 
 Needs pandoc and soffice on the PATH (and w2l for the comparison). With the user-space `~/.local/bin/soffice` shim (one fixed profile) parallel jobs disturb each other and the
 results vary: run with `SOFFICE=~/.local/bin/soffice-raw`. A file is converted in a fresh process with a timeout; the outputs are not stored
@@ -30,7 +30,7 @@ def _alarm(signum, frame):
 
 
 def work(args):
-    path, with_w2l = args
+    path, with_w2l, store = args
     warnings.simplefilter("ignore")
     signal.signal(signal.SIGALRM, _alarm)
     signal.alarm(TIMEOUT)
@@ -49,11 +49,15 @@ def work(args):
             row["unknown_styles"] = [line for line in doc.report if line.startswith("unknown")]
             row["notes"] = [line for line in doc.report if not line.startswith("unknown")]
             row["figures"] = len(list(Path(doc.media).iterdir())) if doc.media else 0
+            if store:
+                (store / (Path(path).stem + ".new.tex")).write_text(doc.modtext, encoding="utf-8")
             if with_w2l:
                 t = time.time()
                 old = convert(local, tmpdir=tmp, wd=tmp, converter="w2l")
                 row["w2l_s"] = round(time.time() - t, 2)
                 row["recall"], row["precision"] = [round(x, 3) for x in pandoc_checks.agreement(doc.modtext, old.modtext)]
+                if store:
+                    (store / (Path(path).stem + ".old.tex")).write_text(old.modtext, encoding="utf-8")
                 row["w2l_problems"] = pandoc_checks.problems(old.modtext)
     except BaseException as error:  # noqa: BLE001 - a robustness run records everything
         row["error"] = f"{type(error).__name__}: {str(error)[:200]}"
@@ -70,10 +74,13 @@ def main() -> None:
         limit = int(sys.argv[sys.argv.index("--limit") + 1])
         files = [files[i * len(files) // limit] for i in range(limit)] if limit < len(files) else files
     with_w2l = "--no-w2l" not in sys.argv
+    store = Path(sys.argv[sys.argv.index("--store") + 1]) if "--store" in sys.argv else None  # keep the converted texts (to look at them or to change the metric without converting again)
+    if store:
+        store.mkdir(parents=True, exist_ok=True)
     sys.stdout = open(os.devnull, "w")  # w2l and the library print
     with mp.Pool(jobs, maxtasksperchild=1) as pool, open(out, "w", encoding="utf-8") as f:
         rows = []
-        for row in pool.imap_unordered(work, [(p, with_w2l) for p in files]):
+        for row in pool.imap_unordered(work, [(p, with_w2l, store) for p in files]):
             rows.append(row)
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
             f.flush()
