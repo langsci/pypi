@@ -1,5 +1,7 @@
 # Handover: langsci refactoring
 
+**After a crash or restart: read `notes/RESUME.md` before anything else** (a detached corpus run may be in progress; it says how to check and resume it).
+
 Read this first in a new session. Then `notes/findings.md` (status, findings F1-F40),
 `new/docs/user-guide.md` (what the tools do) and `instructions/00..05_*.txt` (the original task).
 `notes/strategy_latex_part.txt` is the old running log, kept for history. `notes/binaries_strategy.md` is the plan for Linux binaries.

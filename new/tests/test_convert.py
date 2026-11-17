@@ -72,3 +72,56 @@ def test_ipa_warning_does_not_depend_on_the_hash_seed(tmp_path, make_odt):
     lines = {first_line(seed) for seed in ("1", "2", "3", "4")}
     assert len(lines) == 1
     assert "ATTENTION" in lines.pop()
+
+
+def test_w2l_accent_commands_become_characters_and_greek_math_letters_unicode():
+    from langsci.conversion.w2l import replace_w2l_macros
+
+    assert replace_w2l_macros(r"ba\c{l}ay Niva\^cle \v{Z}ivot \'{a} $\alpha $") == "baļay Nivaĉle Život á α"
+    assert replace_w2l_macros("form\\=\\ica") == "formīca"  # w2l does not separate `\i` from the next letter
+    # Greek letters keep the case of the input; one math group can hold several; \varphi and \epsilon are not \phi and \varepsilon
+    assert replace_w2l_macros(r"$\Sigma \beta $ and $\mu \mu $ and $\varepsilon \epsilon \varphi $ but $x \beta $") == r"Σβ and μμ and εεφ but $x \beta $"  # epsilon: the reversed 3
+
+
+BODY = "Some text of the chapter.\n\n" * 40
+ENTRIES = "Smith, John. 2001. A title. London: Pub.\nJones, Ann. 2005. Another title. Paris: Press.\n"
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "\n\\section{References}\n\n",
+        "\n\\subsection*{References}\n\n",
+        "\n\\subsubsection{\\textbf{Bibliography}}\n\n",
+        "\n\\paragraph{Referencias}\n\n",
+        "\n\\section{Literatur}\n\n",
+        "\n\\section{6. References:}\n\n",
+        "\n\\section{Referencias}\\label{sec:key:8}\n\n",  # the converter puts the label of the heading behind it
+        "\n\\begin{enumerate}\n\\item References\n\\end{enumerate}\n\n",
+        "\n\\section{}\n\nReferences",  # EndNote: the heading is glued to the first entry
+        "\n\\section{}\n\n\\phantomsection\\label{_Toc213932966}{}References",
+    ],
+)
+def test_the_reference_list_is_found_after_the_usual_forms_of_its_heading(heading):
+    from langsci.conversion.markup import reference_list
+
+    text = reference_list(BODY + heading + ENTRIES)
+    body, bib = text.split("%%move bib entries to  localbibliography.bib")
+    assert bib.count("@") == 2 and "Smith2001" in bib and "Jones2005" in bib
+    assert "Smith, John" not in body and "enumerate" not in body and "section{}" not in body and "References" not in body
+    assert body.count("Some text of the chapter.") == 40
+
+
+def test_a_heading_in_the_first_part_of_the_text_is_no_reference_list():
+    from langsci.conversion.markup import reference_list
+
+    text = "\\section{Literature}\n\n" + ENTRIES + BODY * 3
+    assert reference_list(text).split("%%move bib entries to  localbibliography.bib")[1].count("@") == 0
+
+
+def test_the_last_heading_near_the_end_is_the_reference_list():
+    from langsci.conversion.markup import reference_list
+
+    text = BODY + "\n\\section{Literature}\n\nA review.\n" + BODY + "\n\\section{References}\n\n" + ENTRIES
+    body, bib = reference_list(text).split("%%move bib entries to  localbibliography.bib")
+    assert bib.count("@") == 2 and "A review." in body

@@ -15,8 +15,10 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
+import time
 import unicodedata
 from importlib.resources import as_file, files
 from pathlib import Path
@@ -25,6 +27,8 @@ from langsci.conversion.converter import RawConversion
 from langsci.conversion.styles import UnknownStyles, classify
 
 TIMEOUT = 180  # seconds per program run
+SOFFICE_MAX_MB = 1500  # resident memory of one LibreOffice conversion (all its processes); `$SOFFICE_MAX_MB` overrides. Some documents make soffice grow without end
+PANDOC_MAX_MB = 4000  # heap of one pandoc run; `$PANDOC_MAX_MB` overrides
 WRITER = ["-t", "latex-smart", "--wrap=none"]  # Unicode quotes (as in the edited chapters), one paragraph per line
 
 
@@ -45,10 +49,53 @@ def soffice_program() -> str | None:
 
 
 def _run(command, *, env=None, cwd=None):
+    env = dict(os.environ if env is None else env)
+    env.setdefault("GHCRTS", f"-M{os.environ.get('PANDOC_MAX_MB', PANDOC_MAX_MB)}m")  # heap limit of pandoc: it stops with "Heap exhausted" (exit 251) instead of taking all the memory
     result = subprocess.run(command, capture_output=True, text=True, env=env, cwd=cwd, timeout=TIMEOUT, check=False)
     if result.returncode:
         raise RuntimeError(f"{Path(command[0]).name} failed ({result.returncode}): {result.stderr.strip()[-500:]}")
     return result
+
+
+def _profile_processes(profile: Path) -> dict[int, int]:
+    """pid -> resident MB of the processes that run with this LibreOffice profile (soffice, oosplash, soffice.bin). Linux (/proc); elsewhere empty."""
+    found: dict[int, int] = {}
+    for entry in Path("/proc").glob("[0-9]*"):
+        try:
+            if str(profile) not in (entry / "cmdline").read_text(errors="replace"):
+                continue
+            pages = int((entry / "statm").read_text().split()[1])
+        except (OSError, ValueError, IndexError):
+            continue
+        found[int(entry.name)] = pages * os.sysconf("SC_PAGE_SIZE") // 1048576
+    return found
+
+
+def _run_soffice(command: list[str], profile: Path, cwd: Path) -> None:
+    """Run LibreOffice with a time and a memory fence: past `TIMEOUT` seconds or `SOFFICE_MAX_MB` it is killed, with every process it started
+    (`subprocess.run` would only kill the launcher and leave soffice.bin running and growing), and `TimeoutExpired` or `RuntimeError` is raised."""
+    limit = int(os.environ.get("SOFFICE_MAX_MB", SOFFICE_MAX_MB))
+    started = time.monotonic()
+    process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=cwd, start_new_session=True)
+    try:
+        while process.poll() is None:
+            if time.monotonic() - started > TIMEOUT:
+                raise subprocess.TimeoutExpired(command, TIMEOUT)
+            used = sum(_profile_processes(profile).values())
+            if used > limit:
+                raise RuntimeError(f"soffice used {used} MB (limit {limit} MB) and was stopped")
+            time.sleep(0.2)
+    finally:
+        for pid in _profile_processes(profile):
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait()
 
 
 def to_docx(source: Path, outdir: Path) -> Path | None:
@@ -57,9 +104,9 @@ def to_docx(source: Path, outdir: Path) -> Path | None:
     if not soffice:
         return None
     profile = outdir / "lo-profile"  # a profile of its own: no lock on the user's, and it works without a home directory
-    subprocess.run(
+    _run_soffice(
         [soffice, f"-env:UserInstallation=file://{profile}", "--headless", "--convert-to", "docx", "--outdir", str(outdir), str(source)],
-        capture_output=True, timeout=TIMEOUT, check=False, cwd=outdir,
+        profile, outdir,
     )
     docx = outdir / (source.stem + ".docx")
     return docx if docx.exists() else None

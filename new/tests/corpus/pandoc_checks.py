@@ -4,6 +4,11 @@ See notes/pandoc_strategy.md, section 9. Used by `pandoc_run.py` (the corpus) an
 """
 
 import re
+import unicodedata
+
+from langsci.conversion.markup import _REFERENCE_HEADING, LATEST_REFERENCE_START
+from langsci.conversion.w2l import GREEK_MATH
+from langsci.latex.accents import latex_to_unicode
 
 # one entry per kind of defect: a pattern that must not occur in the converted text
 NEVER = {
@@ -44,15 +49,26 @@ def problems(tex: str) -> list[str]:
     return found
 
 
+
 def words(tex: str) -> list[str]:
     """The words of the text of a converted document: no comments, no commands, no environment names (w2l writes `\\begin{styleparagraph}`), no bibliography
-    (the verbatim block, or what follows a line `References`: one route moves the list, the other may not), lower case."""
+    (the verbatim block, or what follows a line `References`: one route moves the list, the other may not), lower case. Accent commands become characters
+    (`ba\\c{l}ay` is one word, as in the other route), keys of `\\label`/`\\ref`/`\\REF`/... are no words (`bkm:Ref445900201` is a LibreOffice bookmark name)."""
     text = tex.split("\\begin{verbatim}%%move bib entries")[0]
-    text = re.split(r"(?mi)^\s*(?:\\\w+\*?\{)*\s*(?:references|bibliography|references cited|literature cited)\s*\}*\s*$", text)[0]
+    text = re.split(r"(?mi)^\s*\{*(?:\\\w+\*?\{)*\s*(?:\\[a-z]+\s+)*(?:references|referencias|bibliography|references cited|literature cited)\s*\}*\s*$", text)[0]  # w2l: `{References}` in a style environment, `\section{\bfseries References}`, `\textsf{\textbf{Referencias}}`
+    headings = [m for m in _REFERENCE_HEADING.finditer(text) if m.start() >= LATEST_REFERENCE_START * len(text)]  # the rule of `markup.reference_list`: a list that one route left in the text
+    if headings:
+        text = text[: headings[-1].start()]
     text = re.sub(r"(?<!\\)%.*", "", text)
+    text = re.sub(r"\\(?:begin\{(?:tabular|tabularx|longtable)\*?\}(?:\{[^{}]*\}){1,2}|multicolumn\{[^}]*\}\{[^}]*\}|cmidrule(?:\([^)]*\))?\{[^}]*\})", " ", text)  # column specs and spans are no words
     text = re.sub(r"\\(?:begin|end)\{[^}]*\}", " ", text)
-    text = re.sub(r"\\[A-Za-z]+\*?", " ", text)
-    return re.findall(r"\w+", text.lower())
+    text = re.sub(r"\\(?:label|[A-Za-z]*(?:ref|REF))(?![A-Za-z])\{[^}]*\}", " ", text)  # a command whose name ends in ref: \ref, \REF, \tabref; not \textstylereferencetext{...}
+    text = unicodedata.normalize("NFC", latex_to_unicode(text))
+    text = re.sub(r"\\(?:textit|textbf|textsc|textsf|textrm|textmd|textup|textsl|texttt|emph|uline|underline|textnormal|text|textstyle[A-Za-z]*)(?![A-Za-z])", "", text)  # `t\uline{e}nnis` is one word; `\textstyleX` is w2l's character style
+    text = re.sub(r"[{}]", "", text)
+    text = re.sub(r"\\([A-Za-z]+)(?![A-Za-z])", lambda m: GREEK_MATH.get(m.group(1), " "), text)  # `$\mu$` of the old route is the letter, as in the new one
+    text = re.sub(r"[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff]", "", text.lower())  # what has no precomposed form (ʊ́) is compared without its mark: w2l loses such diacritics on IPA letters (its own warning), the new route keeps them
+    return re.findall(r"\w+", text)
 
 
 def ngrams(sequence: list[str], n: int = 5) -> set[tuple[str, ...]]:

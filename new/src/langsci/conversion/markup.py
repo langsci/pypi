@@ -217,14 +217,44 @@ def example_hints_and_references_heading(modtext):
     return modtext
 
 
+_REFERENCE_WORDS = (
+    "references|reference list|references cited|bibliography|works cited|literature cited|literature|"
+    "referencias|bibliograf[ií]a|refer[eê]ncias|r[eé]f[eé]rences|bibliographie|literatur|literaturverzeichnis"
+)
+# A line that is only the heading of the reference list, in the forms the converters give it (all optional parts are in the order in which they occur):
+# a numbered heading that became a list item (`\begin{enumerate}\item References\end{enumerate}`), a section command, `\textbf{}`, a number, a colon or full stop; or the
+# heading glued to the first entry (`ReferencesAhonen, A. K.`: a capital follows at once), as an EndNote list gives it in docx.
+_REFERENCE_HEADING = re.compile(
+    r"(?mi)^[ \t]*(?:\\begin\{enumerate\}\s*)?(?:\\item[ \t]+)?"
+    r"(?:\\phantomsection\s*)?(?:\\label\{[^}]*\}\s*)?(?:\{\}\s*)?"
+    r"(?:\\(?:(?:sub)*section|paragraph|chapter)\*?\{)?(?:\\text(?:bf|it|sc)\{)*"
+    r"(?:[0-9.]+[ \t]+)?"
+    r"(?:" + _REFERENCE_WORDS + r")"
+    r"[ \t]*[:.]?\}*(?:\\label\{[^}]*\})?[ \t]*(?:\s*\\end\{enumerate\})?"
+    r"(?:[ \t]*$|(?-i:(?=[A-ZÀ-ÖØ-Þ])))"
+)
+_EMPTY_HEADING = re.compile(r"\\(?:sub)*section\*?\{\}\s*$")
+LATEST_REFERENCE_START = 0.6  # the list is in the last 40% of the text
+
+
 def reference_list(modtext):
-    """The reference list after the heading References as bibtex entries in a verbatim block."""
+    """The reference list after the heading References as bibtex entries in a verbatim block.
+
+    A line `References` splits the text as before (once). Otherwise the heading is looked for liberally (`_REFERENCE_HEADING`: section commands, list items, other
+    languages, glued to the first entry) and the last one in the last 40% of the text is taken: a heading further up is an ordinary section or an appendix."""
     bibliography = ""
     a = re.compile("\n\\s*References\\s*\n").split(modtext)
     if len(a) == 2:
         modtext = a[0]
         refs = a[1].split("\n")
         bibliography = "\n".join([bibtools.Record(r).bibstring for r in refs])
+    else:
+        headings = [m for m in _REFERENCE_HEADING.finditer(modtext) if m.start() >= LATEST_REFERENCE_START * len(modtext)]
+        if headings:
+            heading = headings[-1]
+            refs = modtext[heading.end():].split("\n")
+            modtext = _EMPTY_HEADING.sub("", modtext[: heading.start()])
+            bibliography = "\n".join([bibtools.Record(r).bibstring for r in refs])
 
     return (
         modtext
