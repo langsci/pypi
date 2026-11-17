@@ -244,6 +244,19 @@ local function float(env, prefix, body, number, text)   -- every float has a cap
   return table.concat(lines, "\n")
 end
 
+local function loose_caption(b)    -- a caption with no table or picture next to it (the picture is a drawing or a text box): a numbered one becomes a float with a note, so that its label exists and its text is kept; any other is the paragraph itself (it was a comment, and its text was lost)
+  local kind = keyword_caption(pandoc.utils.stringify(b.content))
+  if kind then
+    local number, caption = caption_of(b, kind)
+    if caption then
+      local figure = kind == "figure"
+      local note = figure and "%% drawing missing: there is no picture next to this caption" or "%% table missing: there is no table next to this caption"
+      return pandoc.RawBlock("latex", float(figure and "figure" or "table", figure and "fig" or "tab", note, number, caption))
+    end
+  end
+  return pandoc.Para(pandoc.utils.blocks_to_inlines(b.content))
+end
+
 -- lists -----------------------------------------------------------------------------------------------------------------------------
 local function list_items(items)
   local out = {}
@@ -680,12 +693,12 @@ function top_level(doc)
     elseif b.t == "Div" and action_of(b) == "caption" and nxt and (nxt.t == "Table" or images_of(nxt)) and not (pending or (blocks[i - 1] and (blocks[i - 1].t == "Table" or images_of(blocks[i - 1])))) then
       pending, just_set = b, true                         -- the caption of the table or picture that follows (a caption below the previous one is that one's)
     elseif b.t == "Div" and action_of(b) == "caption" then
-      out[#out + 1] = pandoc.RawBlock("latex", "%% NOTE: caption without a table or figure: " .. pandoc.utils.stringify(b.content))
+      out[#out + 1] = loose_caption(b)
     else
       out[#out + 1] = b
     end
     if pending and not just_set then                       -- a caption before a table or picture of another kind
-      out[#out + 1] = pandoc.RawBlock("latex", "%% NOTE: caption without a table or figure: " .. pandoc.utils.stringify(pending.content))
+      out[#out + 1] = loose_caption(pending)
       pending = nil
     end
     just_set = false

@@ -196,6 +196,24 @@ def test_a_table_without_a_caption_is_a_bare_tabular_not_a_float(tmp_path):
     assert r"\begin{table}" not in doc.text and r"\caption" not in doc.text and r"\label{tab:" not in doc.text
 
 
+def test_a_numbered_figure_caption_without_a_picture_is_a_figure_with_a_note_and_a_label(tmp_path):
+    # the picture is a drawing of the word processor that no reader converts: the caption and its label must survive
+    doc = tex_of(tmp_path, "Some text.\n\n" + style("caption", "Abbildung 4: A *drawn* map") + "More text.\n", key="abc")
+    assert r"\caption{A \textit{drawn} map}" in doc.text and r"\label{fig:abc:4}" in doc.text
+    assert "%% drawing missing: there is no picture next to this caption" in doc.text and "NOTE" not in doc.text
+    assert any("1 picture could not be converted" in line for line in doc.report)
+
+
+def test_a_numbered_table_caption_without_a_table_is_a_table_with_a_note_and_a_label(tmp_path):
+    doc = tex_of(tmp_path, "Some text.\n\n" + style("caption", "Tabelle 1: Strategien") + "More text.\n", key="abc")
+    assert r"\caption{Strategien}" in doc.text and r"\label{tab:abc:1}" in doc.text and "%% table missing" in doc.text
+
+
+def test_a_paragraph_in_the_caption_style_that_is_no_caption_keeps_its_text(tmp_path):
+    doc = tex_of(tmp_path, "Some text.\n\n" + style("caption", "3.1 Before the 16th century") + "More text.\n", key="abc")
+    assert "\n3.1 Before the 16th century\n" in doc.text and "%%" not in doc.text and r"\caption" not in doc.text
+
+
 def test_the_number_of_a_float_without_a_caption_is_not_one_that_a_caption_has(tmp_path):
     doc = tex_of(tmp_path, "![](pic.png)\n\nSome text.\n\n![](pic.png)\n\n" + style("caption", "Figure 1: A map"), key="abc")
     assert r"\caption{A map}" in doc.text and r"\label{fig:abc:1}" in doc.text
