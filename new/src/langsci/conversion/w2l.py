@@ -12,6 +12,7 @@ from pathlib import Path
 
 from langsci.conversion.converter import RawConversion
 from langsci.conversion.converter_helpers import bogus_styles, explicitreplacements, yanks
+from langsci.latex.accents import latex_to_unicode
 
 SURROGATE_MARKER = "UNICODESURROGATE"
 
@@ -154,8 +155,25 @@ class W2lConverter:
         return run(fn, wd, tmpdir)
 
 
+# Greek letters as w2l writes them in math mode (`$\beta $`): the inverse of the Greek part of w2l's own table, writer2latex/latex/i18n/symbols.xml (in writer2latex.jar).
+# w2l has no command for the capital letters that look like Latin ones (they stay characters), so every capital the input had is a capital here and every small letter a small one.
+# Two characters share a command in w2l: `\varphi` is U+03C6 or U+03D5 and `\varsigma` U+03C2 or U+03DB; the first is taken.
+# Epsilon is the letter shaped like a reversed 3 (U+03B5, maintainer): w2l writes it `\varepsilon`, and `\epsilon` (U+03F5, the lunate form) becomes the same letter.
+GREEK_MATH = {
+    "alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "ε", "varepsilon": "ε", "zeta": "ζ", "eta": "η", "theta": "θ", "vartheta": "ϑ", "iota": "ι",
+    "kappa": "κ", "lambda": "λ", "mu": "μ", "nu": "ν", "xi": "ξ", "pi": "π", "varpi": "ϖ", "rho": "ρ", "varrho": "ϱ", "sigma": "σ", "varsigma": "ς", "tau": "τ",
+    "upsilon": "υ", "varphi": "φ", "chi": "χ", "psi": "ψ", "omega": "ω",
+    "Gamma": "Γ", "Delta": "Δ", "Theta": "Θ", "Lambda": "Λ", "Xi": "Ξ", "Pi": "Π", "Sigma": "Σ", "Phi": "Φ", "Psi": "Ψ", "Omega": "Ω",
+}
+_GREEK_MATH = re.compile(r"\$\s*((?:\\(?:" + "|".join(GREEK_MATH) + r")(?![A-Za-z])\s*)+)\$")  # `$\mu \mu $` is two letters
+
+
 def replace_w2l_macros(modtext):
-    """The accent macros and Greek letters that w2l writes (`explicitreplacements`)."""
+    """The accent commands w2l writes (`\\c{l}`, `\\^c`, `\\'{a}`, ...) as characters (`langsci.latex.accents.latex_to_unicode`: Unicode is what the other backend writes
+    and what LangSci books use), then the Greek letters in math mode (`GREEK_MATH`), then the other macros of `explicitreplacements`."""
+    modtext = re.sub(r"(\\['`^\"~=.])\\([ij])(?=[A-Za-z])", r"{\1\\\2}", modtext)  # w2l writes `form\=\ica` for formīca: not TeX, but a name `\ica` would not be read as `\i` + ca
+    modtext = latex_to_unicode(modtext)
+    modtext = _GREEK_MATH.sub(lambda m: "".join(GREEK_MATH[name] for name in re.findall(r"\\([A-Za-z]+)", m.group(1))), modtext)
     for old, new in explicitreplacements:
         modtext = modtext.replace(old, new)
     return modtext

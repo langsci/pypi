@@ -11,7 +11,7 @@ Suppressing 0 error codes:
      570715618 1: …(see \citet{Smith2001})… 	In order to avoid double parentheses, it can be a good idea to use \citealt instead of \citet or \citep
      231199711 1: …12-14… 	Please use -- for ranges instead of -
      126435714 1: …12ff… 	Do not use ff. Give full page ranges
-     193055928 2: …\section{Methods And Data}… 	Only capitalize this if it is a proper noun
+     193055928 2: …\section{Methods And Da… 	Only capitalize this if it is a proper noun
      576965416 2: …\section{… 	All sections should have a \label. This is not necessary for subexamples.
      118869837 3: …{figure}[h]… 	All figure positioning will be done during final typesetting. [h] and [H] will be removed then. There is no way to make sure that this figure will be positioned exactly here.
      379602504 4: …\centering… 	Floats are automatically centered in LangSci books, so this command is probably redundant

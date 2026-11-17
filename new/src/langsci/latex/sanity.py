@@ -19,6 +19,23 @@ import hashlib
 from PIL import Image
 
 
+def _char_class(predicate) -> str:
+    """The inside of a regular expression character class with every character of the Basic Multilingual Plane for which `predicate` is true, as ranges."""
+    ranges: list[list[int]] = []
+    for code in range(0x10000):
+        if predicate(chr(code)):
+            if ranges and code == ranges[-1][1] + 1:
+                ranges[-1][1] = code
+            else:
+                ranges.append([code, code])
+    return "".join(re.escape(chr(a)) if a == b else f"{re.escape(chr(a))}-{re.escape(chr(b))}" for a, b in ranges)
+
+
+UPPER = _char_class(str.isupper)  # [A-Z] does not know Á, Ä, Ø, Σ, Ж
+LOWER = _char_class(str.islower)
+MARKS = _char_class(lambda c: unicodedata.category(c) == "Mn")  # a capital with a combining mark (A + U+0308)
+
+
 class SanityError:
     """A record of a potentially problematic passage
 
@@ -220,11 +237,8 @@ class TexFile(SanityFile):
             "Complete sentences should be capitalized in examples",
         ),
         (r"\\glt * ``", "Use single quotes for translations."),
-        (r"\\section.*[A-Z].*[A-Z].*", "Only capitalize this if it is a proper noun"),
-        (
-            r"\\s[ubs]+ection.*[A-Z].*[A-Z].*",
-            "Only capitalize this if it is a proper noun",
-        ),
+        # title case after the first word of a section title: a capital, a lower case letter (Á, Ä, Σ, Ж count as capitals, not only A-Z), acronyms like DP are not title case
+        (r"\\(?:sub)*section\*?\{[^}]+\s[" + UPPER + "][" + MARKS + "]*[" + LOWER + "]", "Only capitalize this if it is a proper noun"),
         (
             r"[ (][12][8901][0-9][0-9][^0-9]",
             "Please check whether this should be part of a bibliographic reference",

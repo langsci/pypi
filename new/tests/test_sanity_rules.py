@@ -24,8 +24,7 @@ TEX_ANTI = {
     r"\\hline": (r"\hline", r"\midrule"),
     r"\\gl[lt] *[a-z].*[\.?!] *\\\\ *$": (r"\gll this is it. \\", r"\gll This is it. \\"),
     r"\\glt * ``": (r"\glt ``Good''", r"\glt `Good'"),
-    r"\\section.*[A-Z].*[A-Z].*": (r"\section{Methods And Data}", r"\section{Methods and data}"),
-    r"\\s[ubs]+ection.*[A-Z].*[A-Z].*": (r"\subsection{Methods And Data}", r"\subsection{Methods and data}"),
+    "SECTION": (r"\section{Methods And Data}", r"\section{Methods and data}"),
     r"[ (][12][8901][0-9][0-9][^0-9]": ("in 2001 we", "in 3001 we"),
     r"(?<!\\)[A-Z]{3,}.*\\\\": (r"ABC gloss \\", r"\textsc{abc} gloss \\"),
     r"(?<![0-9])[?!;\.,][A-Z]": ("end.Next", "end. Next"),
@@ -101,6 +100,9 @@ BIB_ANTI = {
 # the quote rule has a long character class; take its key from the class instead of copying it
 _QUOTE = next(p for p, _ in TexFile.antipatterns if p.startswith("quote}"))
 TEX_ANTI[_QUOTE] = TEX_ANTI.pop("QUOTE")
+# so has the section rule (the capital and lower case letters of all scripts)
+_SECTION = next(p for p, _ in TexFile.antipatterns if p.startswith(r"\\(?:sub)*section"))
+TEX_ANTI[_SECTION] = TEX_ANTI.pop("SECTION")
 
 
 def reported(cls, tmp_path, line: str) -> set[str]:
@@ -116,6 +118,44 @@ def test_every_rule_has_examples():
     assert set(TEX_POSNEG) == {(p, n) for p, n, _ in TexFile.posnegpatterns}
     assert set(BIB_ANTI) == {p for p, _ in BibFile.antipatterns}
     assert list(BibFile.posnegpatterns) == []
+
+
+SECTION_MSG = "Only capitalize this if it is a proper noun"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        r"\section{Upper case first letter}",
+        r"\section{Upper case first letter}\label{sec:UpperCase}",
+        r"\subsection{Upper case first letter}\label{s:Intro}",
+        r"\section{Introduction}",
+        r"\section*{DNA}",
+        r"\section{The DP}",
+        r"\section{Verbs in the DP and VP}",
+        r"\section{Über die wörter}",
+        r"\section{Wörter und ÄRGER}",
+    ],
+)
+def test_the_first_letter_of_a_section_title_labels_and_short_titles_are_not_reported(tmp_path, line):
+    assert SECTION_MSG not in reported(TexFile, tmp_path, line)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        r"\section{Upper Case first letter}",
+        r"\section{Notes on Kagayanen}",
+        r"\subsubsection{Notes on the DP and Kagayanen}",
+        r"\subsection*{A theory of Time}",
+        r"\section{Über die Wörter und Ärger}",  # Ä is a capital
+        "\\section{Wörter und A\u0308rger}",  # A + combining diaeresis
+        r"\section{Mots et Éléments}",
+        r"\section{Слова и Звуки}",
+    ],
+)
+def test_a_capital_in_a_later_word_of_a_section_title_is_reported(tmp_path, line):
+    assert SECTION_MSG in reported(TexFile, tmp_path, line)
 
 
 def _cases(table, rules, cls):

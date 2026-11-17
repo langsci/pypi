@@ -209,3 +209,20 @@ def test_the_report_names_a_missing_libreoffice_for_odt(tmp_path, monkeypatch):
 def test_quotes_in_table_cells_stay_unicode(tmp_path):
     doc = tex_of(tmp_path, "| a | b |\n|---|---|\n| “Intro” | ‘x’ |\n")
     assert "“Intro”" in doc.text and "``" not in doc.text and "''" not in doc.text
+
+
+def test_body_text_in_the_styles_of_page_headers_footers_margins_and_comments_is_kept(tmp_path):
+    """Authors use these Word styles for body text (corpus: 23,000 words of one book in `Footer`); the page headers and footers themselves are not part of the document body."""
+    names = ["Footer", "Header", "Marginalia", "annotation text"]
+    doc = tex_of(tmp_path, style("Contents 1", "toc entry") + "".join(style(name, f"text in {name.split()[0]}") for name in names))
+    for name in names:
+        assert f"text in {name.split()[0]}" in doc.text
+    assert "toc entry" not in doc.text
+
+
+def test_polytonic_greek_stays_unicode_as_typed(tmp_path):
+    """Greek and Cyrillic need no math mode or \\textgreek; polytonic letters (Greek Extended) and a base letter with a combining mark are kept as in the input."""
+    text = "Μέγα λεξικόν ὅλης τῆς ἑλληνικῆς γλώσσης, ἄνθρωπος, ὲ, ι\u0301 и Ж."
+    doc = tex_of(tmp_path, text + "\n")
+    assert text in doc.text
+    assert "textgreek" not in doc.text and "$" not in doc.text
