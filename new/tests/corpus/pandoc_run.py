@@ -1,15 +1,19 @@
 """Run the pandoc backend over the odt corpus: robustness (T6), what must never appear (T2), agreement with w2l (T3). One JSON line per file.
 
-usage: python pandoc_run.py CORPUS_DIR OUT.jsonl [--jobs N] [--limit N] [--no-w2l] [--store DIR]
+usage: python pandoc_run.py CORPUS_DIR OUT.jsonl [--jobs N] [--limit N] [--batch N] [--no-w2l] [--store DIR]
 
-Needs pandoc and soffice on the PATH (and w2l for the comparison). With the user-space `~/.local/bin/soffice` shim (one fixed profile) parallel jobs disturb each other and the
-results vary: run with `SOFFICE=~/.local/bin/soffice-raw`. A file is converted in a fresh process with a timeout; the outputs are not stored
+OUT.jsonl is appended to and files already in it are skipped, so a run can be repeated in batches (`--batch N`: convert at most N new files per call) and survives a dead container.
+
+Needs pandoc and soffice on the PATH (and w2l for the comparison). Use the system `/usr/bin/soffice` (Debian `libreoffice-writer`), not the user-space `~/.local/bin/soffice` shim: the shim
+forces one fixed profile, so parallel jobs disturb each other and the results vary (`SOFFICE=~/.local/bin/soffice-raw` is the workaround). `to_docx` gives every call a profile of its own,
+so no `UserInstallation` is needed here. In a container whose user has no passwd entry only a bare `soffice` call needs it (see notes/handover.md). A file is converted in a fresh process with a timeout; the outputs are not stored
 (the corpus is private), only counts. Summary at the end: files, errors, files with defects, median agreement, time.
 """
 
 import json
 import multiprocessing as mp
 import os
+import resource
 import shutil
 import signal
 import statistics
@@ -32,6 +36,7 @@ def _alarm(signum, frame):
 def work(args):
     path, with_w2l, store = args
     warnings.simplefilter("ignore")
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # a crashing soffice/java must not leave multi-GB core files
     signal.signal(signal.SIGALRM, _alarm)
     signal.alarm(TIMEOUT)
     row = {"odt": Path(path).name}
@@ -73,18 +78,23 @@ def main() -> None:
     if "--limit" in sys.argv:
         limit = int(sys.argv[sys.argv.index("--limit") + 1])
         files = [files[i * len(files) // limit] for i in range(limit)] if limit < len(files) else files
+    done = {json.loads(line)["odt"] for line in out.read_text(encoding="utf-8").splitlines() if line.strip()} if out.exists() else set()
+    files = [p for p in files if Path(p).name not in done]
+    if "--batch" in sys.argv:
+        files = files[: int(sys.argv[sys.argv.index("--batch") + 1])]
     with_w2l = "--no-w2l" not in sys.argv
     store = Path(sys.argv[sys.argv.index("--store") + 1]) if "--store" in sys.argv else None  # keep the converted texts (to look at them or to change the metric without converting again)
     if store:
         store.mkdir(parents=True, exist_ok=True)
     sys.stdout = open(os.devnull, "w")  # w2l and the library print
-    with mp.Pool(jobs, maxtasksperchild=1) as pool, open(out, "w", encoding="utf-8") as f:
+    with mp.Pool(jobs, maxtasksperchild=1) as pool, open(out, "a", encoding="utf-8") as f:
         rows = []
         for row in pool.imap_unordered(work, [(p, with_w2l, store) for p in files]):
             rows.append(row)
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
             f.flush()
     sys.stdout = sys.__stdout__
+    rows = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines() if line.strip()]  # all batches so far
     ok = [r for r in rows if "error" not in r]
     print(f"{len(rows)} files, {len(rows) - len(ok)} errors, {sum(1 for r in ok if r['problems'])} with defects, "
           f"{sum(1 for r in ok if r['unknown_styles'])} with unknown styles")

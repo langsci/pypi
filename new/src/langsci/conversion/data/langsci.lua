@@ -224,10 +224,6 @@ local function styled(div)
   if action == "abstract" then return pandoc.RawBlock("latex", "\\begin{abstract}\n" .. text .. "\n\\end{abstract}") end
   if action == "quote" then return pandoc.RawBlock("latex", "\\begin{quote}\n\n" .. text .. "\n\\end{quote}") end
   if action == "verbatim" then return pandoc.RawBlock("latex", "\\begin{verbatim}\n" .. pandoc.utils.stringify(div.content) .. "\n\\end{verbatim}") end
-  if action == "example-langinfo" then return pandoc.RawBlock("latex", "\\ea\\label{ex:" .. KEY .. ":}\n\\langinfo{}{}{" .. text .. "}\\\\") end
-  if action == "example-source" then return pandoc.RawBlock("latex", "\\gll " .. text .. "\\\\") end
-  if action == "example-gloss" then return pandoc.RawBlock("latex", "     " .. text .. "\\\\") end
-  if action == "example-translation" or action == "example-subtranslation" then return pandoc.RawBlock("latex", "\\glt " .. text .. "\n\\z") end
   if action == "caption" then return div end   -- paired with its table or figure in Blocks, below
   return div.content
 end
@@ -324,6 +320,23 @@ local function mark_captions(blocks)
   return blocks
 end
 
+-- up to three words of a caption, as a file name part ("Map of Norway." -> map-of-norway); nil if the caption is longer or has no letters
+local FOLD = {}
+for from, to in pairs({a = "àáâãäåāăą", c = "çćč", d = "ďđ", e = "èéêëēėęě", g = "ğ", i = "ìíîïīį", l = "łľ", n = "ñńň", o = "òóôõöøōő", r = "řŕ", s = "śšşß", t = "ťţ", u = "ùúûüūůű", y = "ýÿ", z = "źżž"}) do
+  for _, ch in utf8.codes(to) do FOLD[utf8.char(ch)] = from end
+end
+function slug_of(text)
+  local words, word = {}, ""
+  for _, cp in utf8.codes(pandoc.text.lower(text)) do
+    local ch = utf8.char(cp)
+    ch = FOLD[ch] or ch
+    if ch:match("^[a-z0-9]$") then word = word .. ch
+    elseif word ~= "" then words[#words + 1] = word; word = "" end
+  end
+  if word ~= "" then words[#words + 1] = word end
+  if #words >= 1 and #words <= 3 then return table.concat(words, "-") end
+end
+
 function register(doc)                     -- filter pass 0
   doc.blocks = mark_captions(split_picture_captions(flatten_wrappers(doc.blocks)))
   doc = doc:walk{Table = function(tbl)       -- examples typed inside table cells are not allowed and not converted: their paragraphs stay plain text
@@ -332,11 +345,24 @@ function register(doc)                     -- filter pass 0
       if action and action:sub(1, 8) == "example-" then return div.content end
     end}
   end}
+  local slugs, used = {}, {}              -- a picture with a short caption is named after it (figures/gregersen-map.png), any other by its number
+  for i, b in ipairs(doc.blocks) do
+    local images = images_of(b)
+    if images and #images == 1 then
+      local _, text = caption_of(doc.blocks[i + 1], "figure")
+      if not text then _, text = caption_of(doc.blocks[i - 1], "figure") end
+      local slug = text and slug_of(text)
+      if slug then
+        used[slug] = (used[slug] or 0) + 1
+        slugs[images[1].src] = used[slug] == 1 and slug or (slug .. "-" .. used[slug])
+      end
+    end
+  end
   doc:walk{Image = function(img)
     if not pictures[img.src] then
       figure_count = figure_count + 1
       local ext = (img.src:match("%.([%w]+)$") or ""):lower()
-      local name = string.format("figures/%s-%d.%s", KEY, figure_count, ext)
+      local name = string.format("figures/%s-%s.%s", KEY, slugs[img.src] or figure_count, ext)
       pictures[img.src] = {name = name, ext = ext}
       if INCLUDABLE[ext] then save_media(img.src, name) end
     end
@@ -352,6 +378,199 @@ function Image(img)                        -- a picture in a cell, a list or a l
   if figure_srcs[img.src] or not p then return nil end
   if INCLUDABLE[p.ext] then return pandoc.RawInline("latex", "\\includegraphics[width=\\linewidth]{" .. p.name .. "}") end
   return pandoc.RawInline("latex", "\n%% drawing missing: " .. img.src .. "\n")   -- emf, wmf, ...: not converted (see notes/pandoc_strategy.md, section 12)
+end
+
+-- examples ------------------------------------------------------------------------------------------------------------------------
+-- An example is a numbered list item (Word numbering) with the press's example styles, or a run of paragraphs of those styles (see notes/pandoc_strategy.md, section 6b):
+--   ls_Langinfo (language info line, or the whole text of a one-line example), ls_Sourceline (\gll), ls_IMT (the gloss line), ls_Translation (\glt).
+-- The Word numbering supplies the number (the label ex:KEY:N) and the sub-examples (an inner list: \ea ... \ex ... \z). The paragraphs that follow an empty numbered item
+-- (Word puts the number on an empty ls_Langinfo paragraph) belong to that example. Examples inside tables are not converted (register() strips their styles).
+local EXAMPLE = {["example-langinfo"] = "langinfo", ["example-source"] = "source", ["example-gloss"] = "gloss", ["example-translation"] = "translation",
+  ["example-subtranslation"] = "translation", ["example-line"] = "text"}
+local function ex_kind(b)
+  if b and b.t == "Div" then
+    local a = action_of(b)
+    return a and EXAMPLE[a]
+  end
+end
+
+local function has_example(blocks)
+  local found = false
+  pandoc.Pandoc({blocks}):walk{Div = function(d) if ex_kind(d) then found = true end end}
+  return found
+end
+
+local function blank(x) return pandoc.utils.stringify(x):match("^%s*$") ~= nil end
+
+-- gb4e aligns a \gll line and its gloss line word by word: a formatting command around several words (\textbf{a b}) breaks the columns, so every formatting
+-- container of those two lines is split at the spaces (\textbf{a} \textbf{b}); italics are dropped from them (the old rule: no \textit in \gll lines).
+local CONTAINERS = {Strong = true, SmallCaps = true, Underline = true, Subscript = true, Superscript = true, Strikeout = true, Span = true}
+local split_inlines
+local function split_container(el)
+  local out, chunk = {}, {}
+  local function flush()
+    if #chunk > 0 then
+      local c = el:clone()
+      c.content = chunk
+      out[#out + 1] = c
+      chunk = {}
+    end
+  end
+  for _, x in ipairs(split_inlines(el.content)) do
+    if x.t == "Space" or x.t == "SoftBreak" then flush(); out[#out + 1] = pandoc.Space() else chunk[#chunk + 1] = x end
+  end
+  flush()
+  return out
+end
+function split_inlines(inlines)
+  local out = {}
+  for _, x in ipairs(inlines) do
+    if x.t == "Emph" or (x.t == "Span" and action_of(x, "character") == "italic") then
+      for _, y in ipairs(split_inlines(x.content)) do out[#out + 1] = y end
+    elseif CONTAINERS[x.t] then
+      for _, y in ipairs(split_container(x)) do out[#out + 1] = y end
+    else
+      out[#out + 1] = x
+    end
+  end
+  return out
+end
+function words_per_cell(doc)               -- filter pass 1, before the inline formatting is turned into LaTeX
+  return doc:walk{Div = function(div)
+    local kind = ex_kind(div)
+    if kind == "source" or kind == "gloss" then
+      return div:walk{Inlines = function(inlines) return split_inlines(inlines) end}
+    end
+  end}
+end
+
+local function analyze(blocks, parts, subs, depth)       -- the lines of an example (parts) and its sub-examples (subs: one list of parts each)
+  for _, b in ipairs(blocks) do
+    local kind = ex_kind(b)
+    if kind then
+      parts[#parts + 1] = {kind = kind, block = b}
+    elseif b.t == "OrderedList" or b.t == "BulletList" then
+      for _, item in ipairs(b.content) do
+        if depth == 0 then
+          local sub = {}
+          analyze(item, sub, nil, 1)
+          subs[#subs + 1] = sub
+        else
+          analyze(item, parts, nil, 1)
+        end
+      end
+    elseif b.t == "Div" and (action_of(b) == "drop" or action_of(b) == "unknown") then
+      analyze(b.content, parts, subs, depth)
+    elseif not blank(b) then
+      parts[#parts + 1] = {kind = "text", block = pandoc.Div({b})}
+    end
+  end
+end
+
+local function part_text(p) return latex(p.block.content) end
+
+local function langinfo_line(text)             -- "Language (Family; source)" -> \langinfo{Language}{Family}{source}
+  local lang, family, source = text:match("^([^%(%)]+)%s+%(([^;%(%)]*);%s*(.+)%)$")
+  if lang then return "\\langinfo{" .. lang .. "}{" .. family .. "}{" .. source .. "}\\\\" end
+  lang, source = text:match("^([^%(%)]+)%s+%((.+)%)$")
+  if lang then return "\\langinfo{" .. lang .. "}{}{" .. source .. "}\\\\" end
+  return "{" .. text .. "}\\\\"
+end
+
+local function render_parts(parts, more)       -- the lines of an example; `more`: sub-examples follow
+  local lines, n = {}, #parts
+  local i = 1
+  while i <= n do
+    local p = parts[i]
+    local last = i == n and not more
+    local text = part_text(p)
+    if p.kind == "source" and parts[i + 1] and parts[i + 1].kind == "gloss" then
+      lines[#lines + 1] = "\\gll " .. text .. "\\\\"
+      lines[#lines + 1] = "     " .. part_text(parts[i + 1]) .. "\\\\"
+      i = i + 1
+    elseif p.kind == "source" then
+      lines[#lines + 1] = text .. "\\\\"
+    elseif p.kind == "gloss" then
+      lines[#lines + 1] = "     " .. text .. "\\\\"
+    elseif p.kind == "translation" then
+      lines[#lines + 1] = "\\glt " .. text .. (last and "" or "\\\\")
+    elseif text ~= "" then                     -- ls_Langinfo, or an unstyled paragraph in the example
+      lines[#lines + 1] = last and ("{" .. text .. "}") or langinfo_line(text)
+    end
+    i = i + 1
+  end
+  return lines
+end
+
+local ex_count = 0
+local SUBLIST = {LowerAlpha = true, UpperAlpha = true, LowerRoman = true, UpperRoman = true}
+local function build(number, parts, subs)
+  ex_count = number
+  local out = {"\\ea\\label{ex:" .. KEY .. ":" .. number .. "}"}
+  local more = #subs > 0
+  for _, l in ipairs(render_parts(parts, more)) do out[#out + 1] = l end
+  for k, sub in ipairs(subs) do
+    local lines = render_parts(sub, false)
+    lines[1] = (k == 1 and "\\ea " or "\\ex ") .. (lines[1] or "")
+    for _, l in ipairs(lines) do out[#out + 1] = l end
+  end
+  if more then out[#out + 1] = "\\z" end
+  out[#out + 1] = "\\z"
+  return pandoc.RawBlock("latex", table.concat(out, "\n"))
+end
+
+local function all_empty(l)
+  for _, item in ipairs(l.content) do if not blank(item) then return false end end
+  return #l.content > 0
+end
+
+function build_examples(doc)               -- filter pass 3: examples from numbered lists and runs of example paragraphs (top level of the document)
+  local blocks, out, i = doc.blocks, {}, 1
+  local function following(parts, stop_at_langinfo)   -- the example paragraphs that follow at the top level
+    while ex_kind(blocks[i + 1]) do
+      if stop_at_langinfo and #parts > 0 and ex_kind(blocks[i + 1]) == "langinfo" then break end
+      parts[#parts + 1] = {kind = ex_kind(blocks[i + 1]), block = blocks[i + 1]}
+      i = i + 1
+    end
+  end
+  local function is_example_list(j)
+    local b = blocks[j]
+    return b and b.t == "OrderedList" and (has_example(b) or (all_empty(b) and ex_kind(blocks[j + 1]) ~= nil))
+  end
+  while i <= #blocks do
+    local b = blocks[i]
+    if is_example_list(i) then
+      local number = b.start or ex_count + 1
+      for k, item in ipairs(b.content) do
+        local parts, subs = {}, {}
+        analyze(item, parts, subs, 0)
+        if k == #b.content and #subs == 0 then
+          following(parts, false)
+          -- Word may give the sub-examples (a., b.) as lists of their own that follow the numbered item
+          while not SUBLIST[b.style] and is_example_list(i + 1) and SUBLIST[blocks[i + 1].style] do
+            i = i + 1
+            local sb = blocks[i]
+            for k2, item2 in ipairs(sb.content) do
+              local sub = {}
+              analyze(item2, sub, nil, 1)
+              if k2 == #sb.content then following(sub, false) end
+              subs[#subs + 1] = sub
+            end
+          end
+        end
+        out[#out + 1] = build(number + k - 1, parts, subs)
+      end
+    elseif ex_kind(b) then
+      local parts = {{kind = ex_kind(b), block = b}}
+      following(parts, true)
+      out[#out + 1] = build(ex_count + 1, parts, {})
+    else
+      out[#out + 1] = b
+    end
+    i = i + 1
+  end
+  doc.blocks = out
+  return doc
 end
 
 -- the top level: captions into floats, tables, pictures ----------------------------------------------------------------------------------
@@ -420,7 +639,9 @@ end
 
 return {
   {Pandoc = register},
+  {Pandoc = words_per_cell},
   {Emph = Emph, Underline = Underline, SmallCaps = SmallCaps, Superscript = Superscript, Quoted = Quoted, Span = Span, Note = Note, Image = Image},
+  {Pandoc = build_examples},
   {Div = Div, Header = Header, BlockQuote = BlockQuote, BulletList = BulletList, OrderedList = OrderedList},
   {Pandoc = top_level},
   {Table = function(t) return pandoc.RawBlock("latex", table_body(t)) end},   -- the tables that are not at the top level (what is left after the floats)

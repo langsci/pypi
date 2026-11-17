@@ -111,12 +111,56 @@ def test_lists(tmp_path):
     assert "tightlist" not in doc.text
 
 
-def test_figure_with_caption_inside_the_float(tmp_path):
+def test_figure_with_a_short_caption_is_named_after_it(tmp_path):
     doc = tex_of(tmp_path, "![Figure 1. A map](pic.png)\n", key="gregersen")
     assert r"\begin{figure}" in doc.text and r"\caption{A map}" in doc.text and r"\label{fig:gregersen:1}" in doc.text
+    assert r"\includegraphics[width=\textwidth]{figures/gregersen-a-map.png}" in doc.text
+    assert (tmp_path / "figures" / "gregersen-a-map.png").read_bytes() == PNG
+    assert doc.media == tmp_path / "figures"
+
+
+def test_figure_with_a_long_caption_is_numbered(tmp_path):
+    doc = tex_of(tmp_path, "![Figure 1. A map of the whole region](pic.png)\n", key="gregersen")
     assert r"\includegraphics[width=\textwidth]{figures/gregersen-1.png}" in doc.text
     assert (tmp_path / "figures" / "gregersen-1.png").read_bytes() == PNG
-    assert doc.media == tmp_path / "figures"
+
+
+def style(name, text):
+    return f'::: {{custom-style="{name}"}}\n{text}\n:::\n\n'
+
+
+def test_example_paragraphs_make_a_gb4e_example_with_formatting_per_word(tmp_path):
+    doc = tex_of(
+        tmp_path,
+        style("ls_Sourceline", "**one two** *three* four") + style("ls_IMT", "[a-b c-d]{.smallcaps} e f") + style("ls_Translation", "‘Some *text*’") + "After.\n",
+        key="abc",
+    )
+    assert doc.text.count(r"\ea") == 1 and doc.text.count(r"\z") == 1
+    assert "\\ea\\label{ex:abc:1}\n" in doc.text
+    assert "\\gll \\textbf{one} \\textbf{two} three four\\\\\n     \\textsc{a-b} \\textsc{c-d} e f\\\\\n\\glt ‘Some \\textit{text}’\n\\z" in doc.text
+    assert doc.text.index(r"\z") < doc.text.index("After.")
+
+
+def test_a_numbered_example_takes_its_number_and_the_paragraphs_after_its_empty_item(tmp_path):
+    doc = tex_of(
+        tmp_path,
+        "3. " + '::: {custom-style="ls_Langinfo"}\n   Quechua (Quechuan; Smith 2000: 5)\n   :::\n\n' + style("ls_Sourceline", "wasi") + style("ls_IMT", "house") + style("ls_Translation", "‘house’")
+        + "Next.\n",
+        key="abc",
+    )
+    assert "\\ea\\label{ex:abc:3}\n\\langinfo{Quechua}{Quechuan}{Smith 2000: 5}\\\\\n\\gll wasi\\\\\n     house\\\\\n\\glt ‘house’\n\\z" in doc.text
+    assert "enumerate" not in doc.text
+
+
+def test_an_inner_numbered_list_gives_sub_examples(tmp_path):
+    items = '1.  First sentence.\n\n    a.  ' + '::: {custom-style="ls_Langinfo"}\n        One\n        :::\n\n    b.  ' + '::: {custom-style="ls_Langinfo"}\n        Two\n        :::\n'
+    doc = tex_of(tmp_path, items, key="abc")
+    assert "\\ea\\label{ex:abc:1}\n{First sentence.}\\\\\n\\ea {One}\n\\ex {Two}\n\\z\n\\z" in doc.text
+
+
+def test_a_numbered_list_without_example_styles_stays_a_list(tmp_path):
+    doc = tex_of(tmp_path, "1. first\n2. second\n")
+    assert r"\begin{enumerate}" in doc.text and r"\ea" not in doc.text
 
 
 def test_a_picture_anchored_in_its_caption_paragraph_is_split(tmp_path):
