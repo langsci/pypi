@@ -5,10 +5,12 @@
 The data are in the chart's own table (`table:table`, the "local table"), the chart type in `chart:class`, titles and axis titles as `chart:title`. The replacement picture that
 LibreOffice stores (`ObjectReplacements/Object N`) is a VCL metafile ("VCLMTF"): neither pandoc nor LaTeX can use it, so the data are the only way (and the better one: the figure
 becomes vector graphics in the book's fonts). Not compiled here (no TeX Live in the container).
-The code uses `langsci-plot.sty` (`new/src/langsci/conversion/skeleton/`, later part of the langsci bundle): the axis styles `langsci bar`, `langsci hbar`, `langsci line` and `\\lspPie` for pie charts (`chart:circle`; there is none in the corpus, tested on a hand-made chart only). `\\usepackage{langsci-plot}` goes into localpackages.tex, only for documents that have a chart.
+The code only refers to the default style `langsci plot` (`DEFAULT_STYLE`) and, for pie charts, to the macro `\\lspPie{30/A, 70/B}`; both are defined in a separate document (the press's plot style), not here. A document that has a chart loads that style.
 """
 import re, sys, zipfile
 from lxml import etree
+
+DEFAULT_STYLE = "langsci plot"      # defined elsewhere (the press's plot style)
 
 NS = {"chart": "urn:oasis:names:tc:opendocument:xmlns:chart:1.0", "table": "urn:oasis:names:tc:opendocument:xmlns:table:1.0", "office": "urn:oasis:names:tc:opendocument:xmlns:office:1.0",
       "text": "urn:oasis:names:tc:opendocument:xmlns:text:1.0"}
@@ -60,7 +62,7 @@ def chart_to_pgfplots(chart) -> str:
     series_names = [header[i][0] if i < len(header) else f"series {i}" for i in range(1, ncols)]
     categories = [r[0][0] for r in body]
     horizontal = kind == "bar" and bool(chart.xpath("//*[@chart:vertical='true']", namespaces=NS))
-    options = ["langsci line" if kind in ("line", "scatter") else "langsci bar"] + (["legend pos=outer north east"] if len(series_names) > 1 else [])
+    options = [DEFAULT_STYLE, "ybar" if kind == "bar" else ""] + (["legend pos=outer north east"] if len(series_names) > 1 else [])
     title = title_of(chart)
     if title:
         options.append(f"title={{{tex(title)}}}")
@@ -70,14 +72,14 @@ def chart_to_pgfplots(chart) -> str:
             options.append(f"{axis.get(Q('chart', 'dimension'))}label={{{tex(label)}}}")
     numeric_x = kind == "scatter" or all(r[0][1] is not None for r in body)
     if horizontal:                  # the category axis of ODF is the y axis of a horizontal bar chart
-        options[0] = "langsci hbar"
+        options[1] = "xbar"
         options = [re.sub(r"^([xy])label=", lambda m: ("y" if m.group(1) == "x" else "x") + "label=", o) for o in options]
     if not numeric_x or kind == "bar":
         axis_name = "y" if horizontal else "x"
         options += [f"symbolic {axis_name} coords={{" + ",".join(tex(c).replace(",", "{,}") for c in categories) + "}", f"{axis_name}tick=data"]
         if not horizontal and max(map(len, categories), default=0) > 6:
             options.append("x tick label style={rotate=45,anchor=east}")
-    lines = ["\\begin{tikzpicture}", "\\begin{axis}[" + ",\n  ".join(options) + "]"]
+    lines = ["\\begin{tikzpicture}", "\\begin{axis}[" + ",\n  ".join(o for o in options if o) + "]"]
     for i, name in enumerate(series_names, start=1):
         points = []
         for r in body:
