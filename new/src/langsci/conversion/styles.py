@@ -40,7 +40,7 @@ def _table() -> tuple[dict[tuple[str, str], Style], list[tuple[re.Pattern, str, 
     for row in csv.DictReader(lines):
         name, kind, action, note = row["name"], row["kind"], row["action"], row["note"]
         if name.startswith("re:"):
-            patterns.append((re.compile(name[3:]), kind, action, note))
+            patterns.append((re.compile(name[3:].casefold()), kind, action, note))  # names are compared casefolded (ß -> ss), so the patterns are too
         else:
             exact[(normalize(name), kind)] = Style(name, kind, action, 0, note)
     return exact, patterns

@@ -182,7 +182,7 @@ Assets: the pair table, the feature table, the old route (`.venv-old`, `tests/co
 | M0 (done) | mapping, features, option comparison, prototype, this note | `tests/corpus/*.csv`, `notes/pandoc_experiments/` |
 | M1 (done 2026-11-17) | the converter-independent text post-processing is in `langsci/conversion/markup.py`, the w2l repairs and the w2l backend in `w2l.py`, the interface in `converter.py`; `convertertools.STEPS` runs them in the former order (each step tagged "w2l" or "shared"); `convert(..., converter="w2l")` | no behaviour change: the output of the old `getModtext` and the new `postprocess` is identical on the 1804 tex files of the corpus and on two synthetic w2l-like texts; every step but two changes some of them. Two steps never do (findings below) |
 | M2 (done 2026-11-17) | pandoc backend: routing (docx/doc/odt), `langsci.lua` v1: text, notes, lists, headings, lean tables, `\textit`; T2 and T3 harnesses; `--converter` option | the corpus runs end to end |
-| M3 | examples from styles and lists (gb4e rules), captions, labels, graphics names, style table + report | T4 on the pairs with examples |
+| M3 (done 2026-11-17) | examples from styles and lists (gb4e rules), captions, labels, graphics names, style table + report | T4 on the pairs with examples: 192 of 210 pairs within 0.02 of the old route (section 14, "M3 closed") |
 | M4 | colour and underline pre-pass, fields -> references, OLE/WMF/EMF conversion, shapes, tracked changes | T7, T5 |
 | M5 | web: converter choice and key option, report on the result page, installer (`pandoc`, `soffice` stay, Java and `writer2latex` become optional), docs | |
 | M6 | parity gate (T8), default switch, delete w2l code and the Java dependency | |
@@ -309,4 +309,24 @@ Cause of the first three rows: the shared `markup.reference_list` converts the l
 
 **Decided earlier today and no longer open:** the reference-list heading is looked for liberally (section commands, list items, EndNote glue, other languages), the last one in the last 40% of the text (RESUME.md, 20:30 (a)).
 
-**Next:** M3: style table + report, T4 on the pairs with examples.
+### M3 closed: T4 against the edited tex and the style table (2026-11-17, evening)
+
+**T4** (`test_input/pandoc_t4.py`, output `test_input/pandoc_t4.txt`): 210 pairs (the `strong` rows of `odt_tex_mapping.csv` with a post-processed tex, the best candidate per odt, stored texts of both routes). Recall = share of the word 5-grams of the edited tex that the converted text has (same `words()` as T3).
+
+| | new (pandoc) | old (w2l) |
+|---|---|---|
+| recall against the edited tex, median | 0.927 | 0.930 |
+| recall, mean | 0.902 | 0.908 |
+| footnote count equal to the edited tex | 142 pairs | 147 |
+| tables within +-1 | 179 | 178 |
+| examples (`\ea`) closer to the edited tex | in 38 pairs | in 33 |
+| figures closer to the edited tex | in 44 pairs | in 18 |
+| sections (any level) fewer than in the edited tex | 92 pairs | 93 |
+
+**Criterion "new >= old - 0.02": 192 of 210 pass (91%), 18 fail.** The new route is slightly worse on average (mean -0.006), not worse in the median by more than 0.003. The gate T8 asks "T4 recall not worse": this is *almost*, not yet met. The 18 failures, read from the longest lost spans only (edited text that the old route has and the new one lacks; **causes not verified per file**): the order of text and figures (`Heiszenberger`, two files: 220 and 137 words are in the new text but in other 5-grams; the edited tex has 10 figures, neither route writes a `figure` there); spans of 15-30 words inside glossed examples and language tables (`06Anderson`, `Doleschal`, `Ravnanger`, `Bhattacharya`, `Corbett`, `HernandezGreen`); probably text boxes or shapes (M4) in `Pakendorf` (annotation of a figure), perhaps `Hartmann-Nichols` and `Kaislaniemi` (76 and 61 words of what looks like figure text and body text: not checked). The section counts of both routes are lower than the edited tex in the same number of pairs (the editors add levels), so they say nothing about the route.
+
+**Two metric bugs found by T4** (both in `pandoc_checks.words()`, they cost the new route recall): `{\textasciigrave}speak` and `\textquotesingle{}hab` lost the word, because the braces went first and `\textasciigravespeak` was read as one unknown command. Fixed; T3 then gives recall median 0.990 mean 0.985, precision median 0.992 mean 0.987 (2 files below 0.9 in recall, 1 in precision).
+
+**Style table** (`data/styles.csv`, 70 -> 74 rows) and report: the corpus run reported 176 distinct unknown styles in 99 files, most of them in one or two files (they stay in the report: that is what the report is for). Some of the frequent ones were *bugs of the table*, not unknown styles: patterns with `ß` (`fußnote`, `fußnotemaster1`, `fußnotentextzchn`) never matched because the compared form is case-folded (`ß` -> `ss`): the patterns are now case-folded too (`styles.py`); `fotnotetekstteg` was a typo of `fotnoteteksttegn`; `Italiques Caractère Article` and `PetitesMaj Article` (French Word: italic, small caps) and Word's `X + Italic` / `html-italic` are character styles that mean italic / small caps; `footnote text1`, `Body Text Indent1`, `Footnote Characters1` are numbered duplicates of known styles. Test `test_style_names_of_the_corpus_that_were_reported_as_unknown`. Left unknown on purpose: `annotation text` (10 files; user decision of today: no rule), `footer` (5 files, 946 paragraphs; what these paragraphs are was not looked at), the one-off character styles of web pages (`ng-binding`, `whitespace-normal`, ...). The CLI prints the report (`doc2tex`, `doc.report`); the web page is M5. The stored corpus run still has the old report lines (it was made before the table fix).
+
+**M3 is closed** as far as measured: gb4e examples from styles and numbered lists, captions, figure names, style table and report, T4 measured (91% within tolerance, see above). **Next: M4** (colour and underline pre-pass, fields -> references, OLE/WMF/EMF, shapes and text boxes, tracked changes; T7 languages, T5 compile).

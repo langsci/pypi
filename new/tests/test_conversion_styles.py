@@ -26,6 +26,25 @@ def test_known_useless_styles_are_dropped_and_not_reported(name):
     assert classify(name).action == "drop"
 
 
+@pytest.mark.parametrize(
+    ("name", "kind", "action"),
+    [
+        ("Fußnote", "paragraph", "drop"),  # casefold turns ß into ss: the pattern has to as well
+        ("Fußnote Master1", "paragraph", "drop"),
+        ("footnote text1", "paragraph", "drop"),
+        ("Body Text Indent1", "paragraph", "drop"),
+        ("Fotnotetekst Tegn", "character", "drop"),
+        ("Footnote Characters1", "character", "drop"),
+        ("Italiques Caractère Article", "character", "italic"),  # accents are kept in the compared form
+        ("PetitesMaj Article", "character", "smallcaps"),
+        ("Body text (2) + Italic", "character", "italic"),
+        ("html-italic", "character", "italic"),
+    ],
+)
+def test_style_names_of_the_corpus_that_were_reported_as_unknown(name, kind, action):
+    assert classify(name, kind).action == action
+
+
 def test_a_style_has_one_meaning_per_kind():
     assert classify("Standard", "character") is None
     assert classify("Strong", "character").action == "bold" and classify("Strong") is None

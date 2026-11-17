@@ -65,6 +65,7 @@ def words(tex: str) -> list[str]:
     text = re.sub(r"\\(?:label|[A-Za-z]*(?:ref|REF))(?![A-Za-z])\{[^}]*\}", " ", text)  # a command whose name ends in ref: \ref, \REF, \tabref; not \textstylereferencetext{...}
     text = unicodedata.normalize("NFC", latex_to_unicode(text))
     text = re.sub(r"\\(?:textit|textbf|textsc|textsf|textrm|textmd|textup|textsl|texttt|emph|uline|underline|textnormal|text|textstyle[A-Za-z]*)(?![A-Za-z])", "", text)  # `t\uline{e}nnis` is one word; `\textstyleX` is w2l's character style
+    text = re.sub(r"\\([A-Za-z]+)(?=\}|\{\})", lambda m: GREEK_MATH.get(m.group(1), " "), text)  # `{\textasciigrave}speak`, `\textquotesingle{}hab`: without this the braces go and `\textasciigravespeak` is one unknown command
     text = re.sub(r"[{}]", "", text)
     text = re.sub(r"\\([A-Za-z]+)(?![A-Za-z])", lambda m: GREEK_MATH.get(m.group(1), " "), text)  # `$\mu$` of the old route is the letter, as in the new one
     text = re.sub(r"[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff]", "", text.lower())  # what has no precomposed form (ʊ́) is compared without its mark: w2l loses such diacritics on IPA letters (its own warning), the new route keeps them
