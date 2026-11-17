@@ -3,6 +3,7 @@
 import base64
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -167,6 +168,54 @@ def test_a_picture_anchored_in_its_caption_paragraph_is_split(tmp_path):
     doc = tex_of(tmp_path, "![](pic.png)Figure 5: A map\n", key="abc")
     assert r"\caption{A map}" in doc.text and r"\label{fig:abc:5}" in doc.text and doc.text.count(r"\begin{figure}") == 1
     assert doc.modtext.count(r"\begin{figure}") == doc.modtext.count(r"\end{figure}") == 1
+
+
+def test_an_indented_caption_keeps_its_footnote_and_italics(tmp_path):
+    # Word's caption style is indented: pandoc reads that as a block quote, and the caption (with its footnote) was lost
+    doc = tex_of(tmp_path, "![](pic.png)\n\n" + style("caption", "> Figure 2: A *map* of the region.[^1]") + "[^1]: Source: the author.\n", key="abc")
+    assert r"\caption{A \textit{map} of the region.\footnote{Source: the author.}}" in doc.text
+    assert r"\label{fig:abc:2}" in doc.text and doc.text.count(r"\begin{figure}") == 1
+
+
+def test_a_figure_without_a_caption_gets_the_placeholder_and_a_numeric_label(tmp_path):
+    doc = tex_of(tmp_path, "![](pic.png)\n", key="abc")
+    assert r"\caption{please provide a caption}" in doc.text and r"\label{fig:abc:1}" in doc.text
+
+
+def test_a_table_without_a_caption_is_a_bare_tabular_not_a_float(tmp_path):
+    doc = tex_of(tmp_path, "| a | b |\n|---|---|\n| 1 | 2 |\n", key="abc")
+    assert r"\begin{tabularx}" in doc.text
+    assert r"\begin{table}" not in doc.text and r"\caption" not in doc.text and r"\label{tab:" not in doc.text
+
+
+def test_the_number_of_a_float_without_a_caption_is_not_one_that_a_caption_has(tmp_path):
+    doc = tex_of(tmp_path, "![](pic.png)\n\nSome text.\n\n![](pic.png)\n\n" + style("caption", "Figure 1: A map"), key="abc")
+    assert r"\caption{A map}" in doc.text and r"\label{fig:abc:1}" in doc.text
+    assert r"\caption{please provide a caption}" in doc.text and r"\label{fig:abc:2}" in doc.text
+    assert doc.text.count(r"\label{fig:abc:") == 2
+
+
+def test_a_caption_with_a_number_and_no_text_gets_the_placeholder(tmp_path):
+    doc = tex_of(tmp_path, "![](pic.png)\n\n" + style("caption", "Figure 3:"), key="abc")
+    assert r"\caption{please provide a caption}" in doc.text and r"\label{fig:abc:3}" in doc.text
+
+
+@pytest.mark.parametrize(
+    "caption",
+    ["Figure 2: *A map*", "*Figure 2: A map*", "**Figure 2: A map**", "**Figure 2.** *A map*", "***Figure 2: A map***"],
+)
+def test_a_caption_in_all_italics_or_all_bold_is_plain(tmp_path, caption):
+    doc = tex_of(tmp_path, "![](pic.png)\n\n" + style("caption", caption), key="abc")
+    assert r"\caption{A map}" in doc.text and r"\label{fig:abc:2}" in doc.text
+
+
+@pytest.mark.parametrize("content", [b"PK\x03\x04garbage", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1 an encrypted package"])
+def test_a_damaged_or_protected_file_ends_with_one_message_and_no_traceback(tmp_path, content):
+    (tmp_path / "bad.docx").write_bytes(content)
+    code = "import sys; from langsci.cli.doc2tex import main; sys.argv = ['doc2tex', 'bad.docx', '--converter', 'pandoc']; main()"
+    result = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr and "cannot convert bad.docx" in result.stderr and "not supported" in result.stderr
 
 
 def test_a_picture_that_latex_cannot_include_is_a_missing_drawing(tmp_path):

@@ -173,23 +173,72 @@ local function keyword_caption(text)       -- kind, number, text without "Table 
   end
 end
 
-local function caption_of(b, kind)         -- the caption (number, text) of a block, if it is one of that kind
-  if not b then return nil end
-  if b.t == "Div" and action_of(b) == "caption" then
-    local text = pandoc.utils.stringify(b.content)
-    local k, number, rest = keyword_caption(text)
-    if k == nil or k == kind then return number or "", rest or text end
-    return nil
-  end
+local PLACEHOLDER = "please provide a caption"   -- the caption of a float whose document has none (or an empty one): the editor writes it
+
+local function is_opener(x) return x.t == "RawInline" and x.format == "latex" and x.text:sub(-1) == "{" end
+local function is_closer(x) return x.t == "RawInline" and x.format == "latex" and x.text == "}" end
+
+local function trim_spaces(inlines)           -- the same list without Space and SoftBreak at both ends
+  local first, last = 1, #inlines
+  while first <= last and (inlines[first].t == "Space" or inlines[first].t == "SoftBreak") do first = first + 1 end
+  while last >= first and (inlines[last].t == "Space" or inlines[last].t == "SoftBreak") do last = last - 1 end
+  local out = pandoc.List()
+  for j = first, last do out:insert(inlines[j]) end
+  return out
 end
 
-local function float(env, prefix, body, number, text)
+local function unwrap_emphasis(inlines)       -- a caption that is all italic or all bold is plain: the \textit{ / \textbf{ around all of it goes
+  inlines = trim_spaces(inlines)
+  while #inlines >= 2 and is_opener(inlines[1]) and (inlines[1].text == "\\textit{" or inlines[1].text == "\\textbf{") and is_closer(inlines[#inlines]) do
+    local depth, whole = 0, true             -- the first brace has to be closed by the last one, not earlier
+    for j = 1, #inlines do
+      if is_opener(inlines[j]) then depth = depth + 1 elseif is_closer(inlines[j]) then depth = depth - 1 end
+      if depth == 0 and j < #inlines then whole = false; break end
+    end
+    if not whole then break end
+    local inner = pandoc.List()
+    for j = 2, #inlines - 1 do inner:insert(inlines[j]) end
+    inlines = trim_spaces(inner)
+  end
+  return inlines
+end
+
+local function caption_of(b, kind)         -- (number, caption as LaTeX, caption as plain text) of a block, if it is a caption of that kind; "Figure 3:" alone has the placeholder
+  if not (b and b.t == "Div" and action_of(b) == "caption") then return nil end
+  local inlines = unwrap_emphasis(pandoc.utils.blocks_to_inlines(b.content))
+  local text = pandoc.utils.stringify(inlines)
+  local k, number, rest = keyword_caption(text)
+  if k ~= nil and k ~= kind then return nil end
+  local body = inlines                       -- the caption keeps its italics and its footnotes: the label "Table 3." is cut off at the inline level
+  if k ~= nil then
+    local consumed, seen, i, depth = #text - #rest, 0, 0, 0
+    while i < #inlines and seen < consumed do
+      i = i + 1
+      seen = seen + #pandoc.utils.stringify(inlines[i])
+      if is_opener(inlines[i]) then depth = depth + 1 elseif is_closer(inlines[i]) then depth = depth - 1 end
+    end
+    while seen == consumed and depth > 0 and inlines[i + 1] and is_closer(inlines[i + 1]) do i = i + 1; depth = depth - 1 end   -- "**Figure 2.** text"
+    if seen == consumed and depth == 0 then
+      body = pandoc.List()
+      for j = i + 1, #inlines do body:insert(inlines[j]) end
+      body = unwrap_emphasis(body)           -- "Figure 2: *A map*"
+    else
+      body = nil                             -- the label ends inside a word or a format: plain text
+    end
+  end
+  local plain = rest or text
+  if not plain:match("%S") then
+    if k == nil then return nil end
+    return number, PLACEHOLDER, PLACEHOLDER
+  end
+  return number or "", body and latex(body) or plain, plain
+end
+
+local function float(env, prefix, body, number, text)   -- every float has a caption (the placeholder if the document has none) and a label; a caption without a number has no label
   local lines = {"\\begin{" .. env .. "}"}
   if env == "figure" then lines[#lines + 1] = body end
-  if text then
-    lines[#lines + 1] = "\\caption{" .. text .. "}"
-    lines[#lines + 1] = "\\label{" .. prefix .. ":" .. KEY .. ":" .. (number or "") .. "}"
-  end
+  lines[#lines + 1] = "\\caption{" .. (text or PLACEHOLDER) .. "}"
+  if number and number ~= "" then lines[#lines + 1] = "\\label{" .. prefix .. ":" .. KEY .. ":" .. number .. "}" end
   if env == "table" then lines[#lines + 1] = body end
   lines[#lines + 1] = "\\end{" .. env .. "}"
   return table.concat(lines, "\n")
@@ -337,8 +386,20 @@ function slug_of(text)
   if #words >= 1 and #words <= 3 then return table.concat(words, "-") end
 end
 
+local function flatten_captions(blocks)   -- a caption is one paragraph of inlines: Word indents it, pandoc reads that as a block quote, which the writer makes raw text (its words were lost); an empty one is no caption
+  local out = {}
+  for _, b in ipairs(blocks) do
+    if b.t == "Div" and action_of(b) == "caption" then
+      local inlines = pandoc.utils.blocks_to_inlines(b.content)
+      if pandoc.utils.stringify(inlines):match("%S") then out[#out + 1] = pandoc.Div({pandoc.Plain(inlines)}, b.attr) end
+    else
+      out[#out + 1] = b
+    end
+  end
+  return out
+end
 function register(doc)                     -- filter pass 0
-  doc.blocks = mark_captions(split_picture_captions(flatten_wrappers(doc.blocks)))
+  doc.blocks = flatten_captions(mark_captions(split_picture_captions(flatten_wrappers(doc.blocks))))
   doc = doc:walk{Table = function(tbl)       -- examples typed inside table cells are not allowed and not converted: their paragraphs stay plain text
     return tbl:walk{Div = function(div)
       local action = action_of(div)
@@ -349,8 +410,8 @@ function register(doc)                     -- filter pass 0
   for i, b in ipairs(doc.blocks) do
     local images = images_of(b)
     if images and #images == 1 then
-      local _, text = caption_of(doc.blocks[i + 1], "figure")
-      if not text then _, text = caption_of(doc.blocks[i - 1], "figure") end
+      local _, _, text = caption_of(doc.blocks[i + 1], "figure")
+      if not text then _, _, text = caption_of(doc.blocks[i - 1], "figure") end
       local slug = text and slug_of(text)
       if slug then
         used[slug] = (used[slug] or 0) + 1
@@ -576,6 +637,17 @@ end
 -- the top level: captions into floats, tables, pictures ----------------------------------------------------------------------------------
 function top_level(doc)
   local blocks = doc.blocks
+  local used, counter = {table = {}, figure = {}}, {table = 0, figure = 0}   -- the numbers of the captions of the document; a float without a caption gets the next free one
+  for _, blk in ipairs(blocks) do
+    if blk.t == "Div" and action_of(blk) == "caption" then
+      local k, number = keyword_caption(pandoc.utils.stringify(blk.content))
+      if k and number then used[k][number] = true end
+    end
+  end
+  local function captionless(kind)
+    repeat counter[kind] = counter[kind] + 1 until not used[kind][tostring(counter[kind])]
+    return tostring(counter[kind]), PLACEHOLDER
+  end
   local out, i, pending, just_set = {}, 1, nil, false
   while i <= #blocks do
     local b = blocks[i]
@@ -583,8 +655,12 @@ function top_level(doc)
     if b.t == "Table" then
       local number, text = caption_of(pending, "table")
       if text then pending = nil else number, text = caption_of(nxt, "table"); if text then i = i + 1 end end
-      if not text and b.caption.long and #b.caption.long > 0 then number, text = "", pandoc.utils.stringify(b.caption.long) end
-      out[#out + 1] = pandoc.RawBlock("latex", float("table", "tab", table_body(b), number, text))
+      if not text and b.caption.long and #b.caption.long > 0 and pandoc.utils.stringify(b.caption.long):match("%S") then number, text = "", pandoc.utils.stringify(b.caption.long) end
+      if text then      -- a table without a caption is no float: a bare tabularx, as the old route and the editors have it (32% of the tables of the edited chapters)
+        out[#out + 1] = pandoc.RawBlock("latex", float("table", "tab", table_body(b), number, text))
+      else
+        out[#out + 1] = pandoc.RawBlock("latex", table_body(b))
+      end
     elseif images_of(b) then
       local images = images_of(b)
       local includes = {}
@@ -599,6 +675,7 @@ function top_level(doc)
       end
       local number, text = caption_of(pending, "figure")
       if text then pending = nil else number, text = caption_of(nxt, "figure"); if text then i = i + 1 end end
+      if not text then number, text = captionless("figure") end
       out[#out + 1] = pandoc.RawBlock("latex", float("figure", "fig", table.concat(includes, "\n"), number, text))
     elseif b.t == "Div" and action_of(b) == "caption" and nxt and (nxt.t == "Table" or images_of(nxt)) and not (pending or (blocks[i - 1] and (blocks[i - 1].t == "Table" or images_of(blocks[i - 1])))) then
       pending, just_set = b, true                         -- the caption of the table or picture that follows (a caption below the previous one is that one's)

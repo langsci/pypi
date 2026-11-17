@@ -16,9 +16,11 @@ surrogate half cannot be stored as UTF-8; it is replaced by UNICODESURROGATE plu
 import argparse
 import codecs
 import os
+import subprocess
 import sys
 
 from langsci.conversion.convertertools import CONVERTERS, convert
+from langsci.conversion.pandoc import ProgramMissing
 
 
 def main() -> None:
@@ -28,7 +30,12 @@ def main() -> None:
     parser.add_argument("--key", help="author key of labels and picture names (pandoc converter; default: derived from the document)")
     arguments = parser.parse_args()
     currentworkingdirectory = os.getcwd()
-    doc = convert(arguments.filename, tmpdir=currentworkingdirectory, wd=currentworkingdirectory, converter=arguments.converter, key=arguments.key)
+    try:
+        doc = convert(arguments.filename, tmpdir=currentworkingdirectory, wd=currentworkingdirectory, converter=arguments.converter, key=arguments.key)
+    except ProgramMissing as error:
+        sys.exit(f"doc2tex: cannot convert {arguments.filename}: {error}")
+    except (RuntimeError, ValueError, subprocess.TimeoutExpired) as error:  # a damaged or password-protected file: not supported, by choice
+        sys.exit(f"doc2tex: cannot convert {arguments.filename}: {error}\n(damaged and password-protected files are not supported)")
     for line in doc.report:
         print(line, file=sys.stderr)
 
