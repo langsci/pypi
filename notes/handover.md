@@ -180,7 +180,7 @@ Not done, and why:
 - **At the start of every session read `old/further_instructions`** (the user adds instructions there; check for updates).
 - `langsci.web` is done and committed: Flask, no JS, worker subprocesses, event log + `report`, repository checkouts cached in `DATA_DIR/repos`, packaged
   skeleton without fonts (`langsci/conversion/skeleton`, moved there from `langsci/web`: it belongs to `ziptex`), deployment templates in `langsci/web/deploy/*.in` (written by `python -m langsci.web.deploy`), `new/deploy/install.sh` (first deployment from the
-  checkout, updates from PyPI), manual `new/docs/install.md`. Docs: `new/docs/webapp.md`, `new/docs/logging.md`; review of the old app and the canonical/stale verdict: `notes/webapp_review.md`; findings F52-F56.
+  checkout, updates from a checkout: the web application is not on PyPI, F57), manual `new/docs/install.md`. Docs: `new/docs/webapp.md`, `new/docs/logging.md`; review of the old app and the canonical/stale verdict: `notes/webapp_review.md`; findings F52-F56.
 - Verified with a private Apache 2.4.69 + mod_wsgi 5.0.2 (`apt-get download libapache2-mod-wsgi-py3`, `dpkg -x`, no root needed). The system-wide install (a2enmod, user, cron, logrotate) is untested.
 - `/eaf2cldf` and `/flex2cldf` convert since 2026-11-06 (`langsci.elan`, `langsci.flex`, task functions in `worker.py`; see 5.10). Pandoc may replace soffice/w2l (task function `doc2tex` in `worker.py` is the only place).
 - Decided: logging/monitoring (`logging.md`): mails to info@langsci-press.org, no uptime monitor, retention as proposed; **no rate limiting** (open service, not a target). Since 2026-11-06 optional HTTP basic authentication in Apache at the user's request (`install.sh --auth-user`, `install.md` "Login", F75). F55 is fixed (the new class), the sandbox is in use on the test server (5.9a).
@@ -202,7 +202,8 @@ Not done, and why:
 
 - Changed: the LaTeX skeleton moved from `langsci/web` to `langsci/conversion/skeleton` (it belongs to `ziptex`; `lspskeletond` now points to it instead of a server path); the extra `web` is now `online` (it was confused with `webapp`); `new/README.md` (overview, index, project metadata for PyPI), `new/docs/architecture.md` (subpackages, dependency graph, data files, four ways to run things, rules), `tests/test_docs.py` (links and paths in the Markdown files exist); stale facts fixed (`books.toml`, test counts).
 - Left as it is, on purpose: scripts in two styles (old plain scripts, new thin ones: moving 30 scripts gains nothing); `downloads/data/zenodo_shared_records.csv` (one row; becomes a `books.csv` column if more of them appear); `catalog` (crawler, records, exports, per-book data) in one subpackage: they share the book record and nothing outside depends on the parts.
-- Open: **no license** in `pyproject.toml` (not invented: needed before publishing on PyPI). Done on 2026-11-05 by the user's decision: the root `langsci_tests.py` is deleted, `catalogmetadata.ROMANCE` is deleted (F44), book 77 is no longer in `books.csv` (it has the default metalanguage), book 401 is "French schwa: Phonological analysis in light of quantitative data" (added to `titles.csv`).
+- License: MIT since 2026-11-17 (`new/LICENSE`, `eldpy/LICENSE`; chosen as the default, to be confirmed by the user before the first upload). PyPI release of `langsci` and `eldpy`: `new/packaging/build_release.py`, `new/docs/install.md` ("Publishing the packages"); `LaTexAccents.py` (no license) replaced by `langsci.latex.accents` (F38); txt2bib (`Record` of a one-line reference) converts LaTeX escapes to Unicode.
+- (Older note, closed:) no license in `pyproject.toml`. Done on 2026-11-05 by the user's decision: the root `langsci_tests.py` is deleted, `catalogmetadata.ROMANCE` is deleted (F44), book 77 is no longer in `books.csv` (it has the default metalanguage), book 401 is "French schwa: Phonological analysis in light of quantitative data" (added to `titles.csv`).
 
 ### 5.9 Next session (state after 2026-11-06)
 
@@ -233,6 +234,15 @@ Not done, and why:
 - Sample files from the user: `inbox/testeafs/` (155 eaf) and `inbox/testflex/` (9 Navajo flextext), copied to the git-ignored `test_input/eaf/` and `test_input/flextext/`.
 - `cldflex` was downloaded **with the user's permission** (only that package) to `/shared/ref/cldflex/` (GitHub tarball, not installed, not run); `langsci.flex` is the rewrite of its corpus part (F65), `/flex2cldf` works. LIFT, lexicon links and the CLDF dataset writer are still not done.
 - Credentials found in the dev directory (`.env-prod`, `pseudorun.py`, a TLA cookie in `get_tla_sizes.py`) are the user's to remove and rotate; never copy them.
+
+### 5.11 State after 2026-11-17
+
+- **Projects:** `new/` (`langsci`, PyPI), `eldpy/` (thin distribution over `langsci.elan/flex/igt`, PyPI), `web/` (`langsci-web`: the Flask application and its installer; **never on PyPI**). All three use hatchling; release with hatch (`new/docs/publishing.md`, `new/packaging/build_release.py`; MIT, confirmed by the user).
+- **Installer** (`web/deploy/install.sh`): one script for Apache, Flask, cron, user, TeX; then selects the source of `langsci`: `--langsci-pypi [--langsci-version X]` or `--langsci-path DIR`; the web application is copied to `PREFIX/web-src`, so the copy of the script runs again without a checkout. `--server-name langsci.press --tls [--tls-dry-run] [--hsts]`: virtual hosts, certbot (webroot), redirect, renewal hook (`web/docs/install.md`, "HTTPS"). Tried without root with `--skip-system` and a private Apache; **not run against Let's Encrypt** (waiting for server access: first `--tls-dry-run`). PyPI still has the old langsci 0.0.x: until the release is published use `--langsci-path`.
+- **Done in the library:** `langsci.latex.accents` (replaces the unlicensed `LaTexAccents.py`, F38); txt2bib converts LaTeX escapes to Unicode (`Record` of a one-line reference).
+- **Binaries:** 740 -> 606 MB by excluding numpy/cryptography/pycurl where unused; options for a shared onedir (167 MB tar.gz) in `binaries_strategy.md`.
+- **Pandoc instead of w2l:** strategy, classification of the old post-processing, test plan and milestones in `notes/pandoc_strategy.md`; corpus assets `new/tests/corpus/odt_tex_mapping.csv` and `odt_features.csv` (scripts beside them); prototypes in `notes/pandoc_experiments/`. Questions to the maintainer are at the end of the note. No production code changed.
+- **Tests:** `new/` 545 passed, 10 skipped; `web/` 163 passed, 8 skipped (with the system `PATH`; with `~/.local/bin` first, w2l/java/soffice/bwrap are found and the known 1 + 4 tests fail).
 
 ## 6. Working style that the user expects
 
