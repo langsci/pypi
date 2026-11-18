@@ -185,7 +185,7 @@ Assets: the pair table, the feature table, the old route (`.venv-old`, `tests/co
 | M3 (done 2026-11-17) | examples from styles and lists (gb4e rules), captions, labels, graphics names, style table + report | T4 on the pairs with examples: 195 of 210 pairs within 0.02 of the old route (section 14, "M3 closed", numbers after the caption fix) |
 | M4 (mostly done 2026-11-18) | done: captions (also loose ones, footnotes out of captions), charts as pgfplots with a review note, shapes and text boxes (provisional), underline (reported), T7 (58 non-English files: met), T5 (292 of 306 compile). Open, by decision: colour, fields -> references (low value), OLE/WMF/EMF (Inkscape postponed) | T7, T5 |
 | M5 (done 2026-11-18) | web: converter radio buttons (pandoc default, w2l for odt only), key option, report on the result page, installer (pandoc, soffice; Java and writer2latex optional; exim4 for the cron mails), manual and developer docs; **installed on langsci.press** (https, no login) | `notes/RESUME.md`, "the server langsci.press" |
-| M6 | parity gate (T8), default switch, delete w2l code and the Java dependency | |
+| M6 (default switched 2026-11-18) | parity gate (T8), **default switch: done at the maintainer's request** (library, `doc2tex`, web; pandoc is the default, `--converter w2l` and the w2l code stay as an alternative, odt only), delete w2l code and the Java dependency: **not done, by decision** | |
 
 ## 11. Decisions of the maintainer (2026-11-17; answers to the earlier questions)
 

@@ -4,7 +4,7 @@ usage: doc2tex [--converter {w2l,pandoc}] [--key KEY] filename.odt
 
 Writes temporig.tex (raw conversion), temp.tex (postprocessed) and chapter.tex
 (wrapped in a chapter skeleton) to the current directory; with the pandoc converter also the pictures
-in figures/. The converter is w2l (Writer2LaTeX) unless given. KEY is the author key of labels and picture
+in figures/. The converter is pandoc unless given (--converter w2l: Writer2LaTeX, odt only, Java). KEY is the author key of labels and picture
 names (pandoc; derived from the document if not given). Styles that the converter does not know and similar
 notes are printed to standard error.
 
@@ -26,7 +26,7 @@ from langsci.conversion.pandoc import ProgramMissing
 def main() -> None:
     parser = argparse.ArgumentParser(prog="doc2tex", description="Convert a docx, doc or odt file to tex.")
     parser.add_argument("filename")
-    parser.add_argument("--converter", choices=sorted(CONVERTERS), default="w2l", help="the program that reads the file (default: %(default)s)")
+    parser.add_argument("--converter", choices=sorted(CONVERTERS), default="pandoc", help="the program that reads the file (default: %(default)s)")
     parser.add_argument("--key", help="author key of labels and picture names (pandoc converter; default: derived from the document)")
     arguments = parser.parse_args()
     currentworkingdirectory = os.getcwd()

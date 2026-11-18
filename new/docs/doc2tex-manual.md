@@ -1,6 +1,6 @@
 # doc2tex manual: from a Word or LibreOffice file to LaTeX
 
-For authors and for the office. It describes the **pandoc converter** of `doc2tex` (the new one). The converter used so far, Writer2LaTeX (`w2l`), is
+For authors and for the office. It describes the **pandoc converter** of `doc2tex`, the default since 2026-11-18. The former converter, Writer2LaTeX (`w2l`, `--converter w2l`, odt only, kept as an alternative), is
 described in the [user guide](user-guide.md#doc2tex-file); where the two differ this manual says so. For the code behind it see
 [the pandoc route](doc2tex-pandoc-route.md).
 
@@ -25,7 +25,7 @@ Results are kept for a day. Your file itself is not kept.
 ### On the command line
 
 ```sh
-doc2tex --converter pandoc [--key smith] manuscript.docx
+doc2tex [--key smith] manuscript.docx
 ```
 
 writes into the current directory `temporig.tex` (raw conversion), `temp.tex` (the text to edit), `chapter.tex` (`temp.tex` in a chapter skeleton) and

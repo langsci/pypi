@@ -20,7 +20,7 @@ def test_odt_with_awkward_path_is_converted_without_changing_the_working_directo
     make_odt(odt, "Swahili is spoken in Africa.")
     before = os.getcwd()
 
-    doc = convert(str(odt), wd=str(tmp_path), tmpdir=str(directory))
+    doc = convert(str(odt), wd=str(tmp_path), tmpdir=str(directory), converter="w2l")
 
     assert "Swahili is spoken in Africa." in doc.modtext
     assert os.getcwd() == before
@@ -42,7 +42,7 @@ def test_docx_and_doc_are_converted_via_soffice(tmp_path, make_odt, extension):
     (directory / "in.odt").unlink()
     before = os.getcwd()
 
-    doc = convert(str(directory / f"in.{extension}"), wd=str(tmp_path))
+    doc = convert(str(directory / f"in.{extension}"), wd=str(tmp_path), converter="w2l")
 
     assert "Quechua has verb agreement." in doc.modtext
     assert os.getcwd() == before
@@ -60,7 +60,7 @@ def test_ipa_warning_does_not_depend_on_the_hash_seed(tmp_path, make_odt):
     make_odt(tmp_path / "ipa.odt", "Vowels \u0251 \u025b \u026a \u0254 \u028a \u0259 \u0268 \u0289 end.")
     code = (
         "import sys; from langsci.conversion.convertertools import convert; "
-        "d = convert('ipa.odt', wd='.', tmpdir='.'); print(d.modtext.splitlines()[0])"
+        "d = convert('ipa.odt', wd='.', tmpdir='.', converter='w2l'); print(d.modtext.splitlines()[0])"
     )
 
     def first_line(seed: str) -> str:

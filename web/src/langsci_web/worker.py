@@ -73,7 +73,7 @@ def doc2tex(job: Path, params: dict, config: dict) -> dict:
     upload = job / "input" / f"upload{params.get('suffix', '.odt')}"
     work = job / "work"
     try:
-        document = convert(str(upload), wd=str(work), tmpdir=str(work), converter=params.get("converter", "w2l"), key=params.get("key"))
+        document = convert(str(upload), wd=str(work), tmpdir=str(work), converter=params.get("converter", "pandoc"), key=params.get("key"))
     except ProgramMissing:
         traceback.print_exc()
         raise TaskError("This converter is not available on this server.", 503) from None
@@ -98,7 +98,7 @@ def doc2tex(job: Path, params: dict, config: dict) -> dict:
     return {
         "texts": {"book": document.modtext, "chapter": document.papertext, "preamble": preamble, "expert": document.text},
         "report": list(document.report),
-        "converter": params.get("converter", "w2l"),
+        "converter": params.get("converter", "pandoc"),
         "zip": zipped,
     }
 

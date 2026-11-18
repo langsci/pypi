@@ -6,8 +6,8 @@ LangSci guidelines, and the press's own code (catalog and distributor exports, e
 ```sh
 python -m venv .venv
 .venv/bin/pip install -e ".[sanity,git]"     # from this directory; extras: see below
-.venv/bin/doc2tex manuscript.docx             # needs w2l (Writer2LaTeX, Java); soffice for docx/doc
-.venv/bin/doc2tex --converter pandoc manuscript.docx   # needs pandoc (no Java); soffice only for odt/doc
+.venv/bin/doc2tex manuscript.docx             # pandoc (no Java); soffice only for odt/doc
+.venv/bin/doc2tex --converter w2l manuscript.odt   # the former converter: w2l (Writer2LaTeX, Java), odt only
 .venv/bin/normalizebib localbibliography.bib
 ```
 

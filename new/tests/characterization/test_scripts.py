@@ -114,7 +114,7 @@ def test_dezoterorize_real(run_script, workdir, golden):
 @pytest.mark.skipif(shutil.which("w2l") is None, reason="w2l not installed")
 def test_doc2tex_real_odt(run_script, workdir, golden):
     """odt input skips soffice; only w2l is needed."""
-    proc = run_script("doc2tex", "test.odt", cwd=workdir / "real")
+    proc = run_script("doc2tex", "--converter", "w2l", "test.odt", cwd=workdir / "real")
     # w2l echoes the input path; the new code gives it an absolute path
     golden("real_doc2tex.out", _report(proc, workdir).replace("<WORK>/real/", ""))
     for name in ("temporig.tex", "temp.tex", "chapter.tex"):

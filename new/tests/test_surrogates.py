@@ -49,7 +49,7 @@ def test_doc2tex_writes_files_with_several_surrogates(tmp_path, make_odt, paragr
     make_odt(tmp_path / "in.odt", paragraph)
 
     proc = subprocess.run(
-        [str(Path(sys.executable).parent / "doc2tex"), "in.odt"], cwd=tmp_path, capture_output=True, text=True
+        [str(Path(sys.executable).parent / "doc2tex"), "--converter", "w2l", "in.odt"], cwd=tmp_path, capture_output=True, text=True
     )
 
     assert proc.returncode == 0

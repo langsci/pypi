@@ -38,7 +38,7 @@ Without extras only the commands and the bib tools are available. After the inst
 `import langsci` and the commands `doc2tex` and `normalizebib` work from any directory; there are
 no symlinks and no `PYTHONPATH` to set.
 
-External programs: **`w2l`** (Writer2LaTeX, Java; required by `doc2tex` with the default converter), **`pandoc`** (`--converter pandoc`, no Java) and **`soffice`**
+External programs: **`pandoc`** (the default converter of `doc2tex`, no Java), **`w2l`** (Writer2LaTeX, Java; only with `--converter w2l`) and **`soffice`**
 (LibreOffice, for `.docx`/`.doc` input with w2l; for `.odt` and `.doc` with pandoc; not needed for `.docx` with pandoc).
 
 ## Commands
@@ -61,9 +61,9 @@ doc2tex manuscript.docx
 | `figures/` | the pictures (`KEY-N.png`, ...), with the pandoc converter |
 | `manuscript.tex`, `manuscript.odt` | intermediate files next to the input (with w2l; the `.odt` only for docx/doc) |
 
-Two converters: `doc2tex --converter w2l FILE` (the default; Writer2LaTeX) and `doc2tex --converter pandoc [--key KEY] FILE` (new: pandoc with the press's filter; the
+Two converters: `doc2tex [--key KEY] FILE` (the default, `--converter pandoc`: pandoc with the press's filter; the
 styles of the document drive the markup, tables are lean `tabularx`, no Java; a docx is read directly, odt and doc files
-go through LibreOffice first, because pandoc's own odt reader drops styles, underline and small caps). `--key` is the author key of labels and
+go through LibreOffice first, because pandoc's own odt reader drops styles, underline and small caps) and `doc2tex --converter w2l FILE` (Writer2LaTeX, odt only, kept as an alternative). `--key` is the author key of labels and
 picture names (`ex:KEY:1`, `figures/KEY-1.png`); without it the key is the surname in the author paragraph, else the first word of the file name.
 The pandoc converter prints **notes** to standard error: the styles it did not know (a paragraph in such a style is a plain paragraph), figures without a caption
 (they get the caption `please provide a caption`), pictures it could not convert (`%% drawing missing`). Unknown styles are added to `langsci/conversion/data/styles.csv`.

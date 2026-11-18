@@ -20,7 +20,7 @@ W2L_LAYERS = w2l.W2lConverter.layers
 CONVERTERS = {converter.name: converter for converter in (w2l.W2lConverter(), pandoc.PandocConverter())}
 
 
-def convert(fn, wd=WD, tmpdir=False, converter="w2l", key=None):
+def convert(fn, wd=WD, tmpdir=False, converter="pandoc", key=None):
     """
     Convert a file in docx, doc or odt format to tex with the backend `converter` (a key of `CONVERTERS`)
 

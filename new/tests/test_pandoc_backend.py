@@ -30,6 +30,11 @@ def tex_of(tmp_path, markdown, **kwargs):
     return convert(make_docx(tmp_path, markdown), tmpdir=tmp_path, converter="pandoc", **kwargs)
 
 
+def test_pandoc_is_the_default_converter(tmp_path):
+    docx = make_docx(tmp_path, "Some *italic* text.\n")
+    assert convert(docx, tmpdir=tmp_path).text == convert(docx, tmpdir=tmp_path, converter="pandoc").text
+
+
 def test_character_formatting_and_notes(tmp_path):
     doc = tex_of(tmp_path, "Some *italic*, [underlined]{.underline}, ~~struck~~ and [small]{.smallcaps} text.[^1]\n\n[^1]: A note.\n")
     assert r"\textit{italic}" in doc.text
