@@ -37,6 +37,7 @@ person who converts, `media` the directory of the pictures, `key` the author key
 | File | What |
 |---|---|
 | `src/langsci/conversion/pandoc.py` | the backend: routing, LibreOffice and pandoc runs with their fences, `styles_of`, `derive_key`, `run`, the report notes |
+| `src/langsci/conversion/charts.py` | charts of a docx (DrawingML) or odt (ODF) as pgfplots code; `extract` puts a marker word in the place of every chart drawing before pandoc reads the docx |
 | `src/langsci/conversion/data/langsci.lua` | the filter: formatting, tables, captions and floats, pictures, examples, lists, sections |
 | `src/langsci/conversion/data/styles.csv`, `styles.py` | the table of known word-processor styles and its reader |
 | `src/langsci/conversion/markup.py` | the shared LangSci layer (text patterns), also used by w2l |
@@ -83,6 +84,7 @@ the tests do not cover, the corpus (section 6).
 | `LSP_KEY` | the filter | the author key (labels, picture names) |
 | `LSP_FIGURES` | the filter | the directory the pictures are written to |
 | `LSP_PLACEHOLDER` | the filter | the caption of a figure without one (`pandoc.PLACEHOLDER_CAPTION`; the report counts it) |
+| `LSP_CHARTS` | the filter | the directory with the code of the charts (`chart-N.tex`) that `charts.extract` wrote; the filter turns a paragraph `LSPCHART<N>` into a picture that carries the code |
 | `LSP_LONG_TABLE` | the filter | rows above which a table gets a "split by hand" comment (default 40) |
 | `PANDOC`, `SOFFICE` | `pandoc.py` | full paths of the programs (default: `PATH`; the system `soffice`, not a wrapper script) |
 | `SOFFICE_MAX_MB`, `PANDOC_MAX_MB` | `pandoc.py` | the memory fences (section 5) |
@@ -128,8 +130,24 @@ machine with little memory a conversion that is not fenced can kill the whole pr
 - **A new note for the report.** `pandoc._text_notes` (counts in the finished text) or `UnknownStyles` (styles).
 - **A new limit.** `pandoc.py` constants (`TIMEOUT`, `SOFFICE_MAX_MB`, `PANDOC_MAX_MB`) and, for the web application, `web/src/langsci_web/config.py`.
 
-## 8. Not done yet (milestone M4 of the plan)
+## 8. Charts
 
-Cross-reference *fields* as links (references are found by their text), OLE charts as pgfplots (a prototype exists in `notes/pandoc_experiments/chart2pgfplots.py`),
-EMF/WMF conversion, colour, the compile tests of a sample (T5) and the language tests (T7). The default converter of the package is still `w2l`; the switch and the
+pandoc's docx reader drops charts. `charts.extract(docx, directory, odt)` replaces every `w:drawing` that points to a chart part by the text `LSPCHART<n>` and writes the pgfplots
+code of the chart to `directory/chart-<n>.tex`; the filter (`chart_markers`, `register`, `top_level`) turns the paragraph into a picture, so that the caption next to it is found and the chart
+becomes a `figure` with its caption and label. The code only refers to the style `langsci plot` and the macro `\lspPie` of the package `langsci-plot` (`new/tex/langsci-plot.sty`, in the
+skeleton); `RawConversion.packages` adds `\usepackage{langsci-plot}` to a document that has charts.
+
+- **Data.** A docx made by Word has the data in the chart part (`c:numCache`, `c:strCache`). LibreOffice, when it makes a docx of an odt, writes the chart parts **without the data** of charts without a
+  header row; the odt has them (`Object N/content.xml`, the local table). So for an odt `extract` takes the charts from the odt and pairs them with the drawings in the order of the document; if the numbers
+  differ the data of the docx are used. LibreOffice also writes a bare `&` into an attribute of an odt chart (`Client & Prospection`): `charts.py` repairs that before it parses.
+- **Only plain charts.** Bar and column (clustered, stacked), line, scatter and pie charts, 3D variants included, are converted: data, title, axis titles. Colours, scales, number formats, error bars,
+  secondary axes and combined charts are not. A chart of another kind (area, radar, bubble ...) stays out, and the report says so.
+- **Every chart carries a comment** (`charts.REVIEW_NOTE`, `%% NOTE: this chart was extracted ... It can be faulty: a person has to check it against the original.`) and the report counts them: the extraction is
+  a convenience, not a conversion that can be trusted blindly. (Decision of the maintainer: it is fine if only plain charts work, as long as the note is there.)
+- **Tests.** `tests/test_charts.py` (synthetic chart parts and docx) and `test_a_chart_of_a_docx_is_a_figure_with_pgfplots_code_and_its_caption` in `tests/test_pandoc_backend.py`. The generated code was compiled
+  with lualatex and `langsci-plot.sty` on two real charts of the corpus (2026-11-18).
+
+## 9. Not done yet (milestone M4 of the plan)
+
+Cross-reference *fields* as links (references are found by their text), EMF/WMF conversion, colour, the compile tests of a sample (T5) and the language tests (T7). The default converter of the package is still `w2l`; the switch and the
 removal of the w2l code are milestone M6.

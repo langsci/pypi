@@ -146,13 +146,14 @@ After converting, search the text for these markers:
 | `%% drawing missing: media/image3.emf` | a picture LaTeX cannot include: an EMF/WMF, a drawing, a formula picture | redraw it, or convert the picture and include it; the file is in `figures/` where it could be saved |
 | `%% drawing missing: there is no picture next to this caption`, `%% table missing: …` | a numbered caption whose picture or table the converter could not find (a drawing or text box) | put the figure or table there; the label already exists |
 | `%% NOTE: this table has N rows …` | a long table | split it |
+| `%% NOTE: this chart was extracted from the word-processor file by a program …` | a chart (plain bar, line, scatter or pie chart) that the converter rebuilt as pgfplots code from the data of the document, with title and axis labels, no colours or scales | **check every chart against the original**: the extraction can be faulty. The code uses the style `langsci plot` of the package `langsci-plot`, which the converter adds to the preamble |
 | `%% NOTE: row spans were not converted: please check.` | merged rows | rebuild them |
 | `%%please move \begin{table} …` | a caption was found without its table | move the float |
 | `%% author:`, `%% title:`, `%% subtitle:`, `%% affiliation:` | front matter | use it in the skeleton |
 | the `verbatim` block at the end | the reference list | move it into `localbibliography.bib` and check the entries (`\biberror{…}` marks a missing title, volume or pages) |
 | `UNICODESURROGATE…` | a character that cannot be stored (w2l only) | fix by hand |
 
-**Not converted.** Drawings, shapes, text boxes as *drawings* (the *text* of a text box is kept, as a paragraph), charts and other embedded objects,
+**Not converted.** Drawings, shapes, text boxes as *drawings* (the *text* of a text box is kept, as a paragraph), charts of other kinds than plain bar, line, scatter and pie charts (area, radar, bubble and combined charts are left out; the notes name each of them), other embedded objects,
 formulas that are pictures, index entries, headers and footers, comments. A table of contents is left out.
 
 ## 5. The notes of the converter
@@ -165,6 +166,7 @@ The notes appear on the result page and, on the command line, on standard error:
 | `unknown character style 'X': N times, ignored` | the formatting of that style was dropped. Often harmless (a web page's `span` class); check if the style meant italics or small caps |
 | `N figures without a caption: the caption is 'please provide a caption' …` | write the captions |
 | `N pictures could not be converted (drawings and formulas of the word processor) …` | see section 4 |
+| `N charts were extracted from the document by a program … it can be faulty` | check each chart against the original (section 4) |
 | `LibreOffice is not available …` | only pandoc's own odt reader was used: underline, small caps and styles are lost; install LibreOffice |
 
 ## 6. Limits and messages
