@@ -48,7 +48,7 @@ DEFAULTS = {
     # All checked repositories together may not exceed this (anybody on the internet can ask for any langsci/<number>): when a new one
     # is fetched, the least recently used are deleted first.
     "REPO_CACHE_MAX_BYTES": 20 * 1024**3,  # a cache is about twice its files (git keeps the blobs as well)
-    "TIMEOUTS": {"doc2tex": 300, "eaf2cldf": 120, "flex2cldf": 120, "sanity": 120, "txt2bib": 60, "normalizebib": 60, "repo": 900},  # seconds, wall clock
+    "TIMEOUTS": {"doc2tex": 180, "eaf2cldf": 120, "flex2cldf": 120, "sanity": 120, "txt2bib": 60, "normalizebib": 60, "repo": 900},  # seconds, wall clock (doc2tex: authors do not wait longer; a file that needs more is converted by the support)
     # The examples of eaf2cldf and flex2cldf are also compiled to a PDF on the server: this LaTeX (xelatex, one run: no cross references,
     # no bibliography; shell escape off; a name on the PATH or a full path; "" means no PDF), at most LATEX_TIMEOUT seconds (inside the
     # timeout of the task).
