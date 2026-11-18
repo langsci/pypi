@@ -18,6 +18,8 @@ import hashlib
 
 from PIL import Image
 
+from langsci.latex.texpatterns import CAPITALISED_BEFORE_YEAR
+
 
 def _char_class(predicate) -> str:
     """The inside of a regular expression character class with every character of the Basic Multilingual Plane for which `predicate` is true, as ranges."""
@@ -90,6 +92,33 @@ class SanityError:
         return "{linenr}: …{offendingstring}… \t{msg}".format(**self.__dict__)
 
 
+# A rule about prose (a dash between numbers) has no business inside tikz code (`\draw (0,0) -- (1-2,3)`), in the columns of `\cline{2-3}` and `\cmidrule(lr){2-3}`, in labels and references
+# (`\label{ex:1-2}`), in citation keys or in file names. Code environments are tracked over lines; the arguments of those commands are blanked (with spaces of the same length, so
+# that the offsets stay) before a prose rule looks at the line.
+CODE_ENVIRONMENTS = "tikzpicture|axis|semilogxaxis|semilogyaxis|loglogaxis|polaraxis|groupplot|tikzcd|pgfpicture"
+CODE_BEGIN = re.compile(r"\\begin\{(?:%s)\*?\}" % CODE_ENVIRONMENTS)
+CODE_END = re.compile(r"\\end\{(?:%s)\*?\}" % CODE_ENVIRONMENTS)
+NONPROSE_ARGUMENTS = re.compile(
+    r"\\(?:cline|cmidrule|label|[A-Za-z]*(?:ref|REF)|includegraphics|input|include|includepaper|url|href|hypertarget|hyperlink)\*?(?:\[[^\]]*\]|\([^)]*\))*\{[^}]*\}"
+)
+CITATION_KEYS = re.compile(r"\\cite[A-Za-z]*\*?(?:\[[^\]]*\])*(?P<keys>\{[^}]*\})")  # only the keys: `\citet[12-14]{a}` has a page range that is prose
+
+
+def mask_nonprose(line: str) -> str:
+    """`line` with the arguments of `\\label`, `\\cline`, `\\cmidrule`, `\\ref` and its relatives, `\\includegraphics`, `\\url` ... and the keys of citations replaced by spaces."""
+    line = NONPROSE_ARGUMENTS.sub(lambda m: " " * len(m.group(0)), line)
+    return CITATION_KEYS.sub(lambda m: m.group(0)[: m.start("keys") - m.start()] + " " * len(m.group("keys")), line)
+
+
+YEAR_PATTERN = r"[ (][12][8901][0-9][0-9][^0-9]"
+
+
+def year_after_a_word_that_is_no_author(line: str, match) -> bool:
+    """True if the year of `match` (a space or parenthesis, then four digits) stands after a capitalised word that is no author: "In 1999", "November 2000"."""
+    word = re.search(r"(\w+)$", line[: match.start(1)])
+    return word is not None and word.group(1) in CAPITALISED_BEFORE_YEAR
+
+
 class SanityFile:
     """A file with information about potentially problematic passages
 
@@ -103,6 +132,8 @@ class SanityFile:
 
     antipatterns = ()
     posnegpatterns = ()
+    prose_patterns = frozenset()  # antipatterns that are about prose: they are not applied inside code environments and not to the arguments of \label, \cline, \ref ...
+    exemptions = {}  # antipattern -> function(line, match) that is true when the match is no problem
 
     def __init__(self, filename):
         def get_name(key):
@@ -150,16 +181,29 @@ class SanityFile:
         check the file for errors
         """
 
+        depth = 0  # how many code environments (tikzpicture, axis ...) are open
         for i, line in enumerate(self.lines):
+            depth += len(CODE_BEGIN.findall(line))
+            in_code = depth > 0
+            depth = max(0, depth - len(CODE_END.findall(line)))
             if "\\chk" in line:  # the line is explicitely marked as being correct
                 continue
+            masked = None
             for antipattern, msg in self.antipatterns:
-                # print(antipattern)
-                m = re.search(f"({antipattern})", line)
-                if m is not None:
+                subject = line
+                if antipattern in self.prose_patterns:  # not for code, and not for the arguments of \label, \cline ...
+                    if in_code:
+                        continue
+                    masked = mask_nonprose(line) if masked is None else masked
+                    subject = masked
+                exempt = self.exemptions.get(antipattern)
+                for m in re.finditer(f"({antipattern})", subject):
+                    if exempt is not None and exempt(subject, m):
+                        continue
                     g = m.group(1)
                     if g != "":
                         self.errors.append(SanityError(self.filename, i, line, g, msg))
+                    break  # one report per rule and line
             for positivepattern, negativepattern, msg in self.posnegpatterns:
                 posmatch = re.search(f"({positivepattern})", line)
                 if posmatch is None:
@@ -240,7 +284,7 @@ class TexFile(SanityFile):
         # title case after the first word of a section title: a capital, a lower case letter (Á, Ä, Σ, Ж count as capitals, not only A-Z), acronyms like DP are not title case
         (r"\\(?:sub)*section\*?\{[^}]+\s[" + UPPER + "][" + MARKS + "]*[" + LOWER + "]", "Only capitalize this if it is a proper noun"),
         (
-            r"[ (][12][8901][0-9][0-9][^0-9]",
+            YEAR_PATTERN,
             "Please check whether this should be part of a bibliographic reference",
         ),
         (
@@ -320,6 +364,9 @@ class TexFile(SanityFile):
             "Floats are automatically centered in LangSci books, so this command is probably redundant"
         ),
     )
+
+    prose_patterns = frozenset({"([0-9]+-[0-9]+)", r"[^-]---[^-]"})  # the dash rules: not in tikz code, not in \cline{2-3}, \label{ex:1-2}, citation keys ...
+    exemptions = {YEAR_PATTERN: year_after_a_word_that_is_no_author}  # "In 1999", "November 2000": a capitalised word that is no author
 
     posnegpatterns = (
         (

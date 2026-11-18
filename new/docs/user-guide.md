@@ -173,6 +173,12 @@ a file is line 0), the offending text and the message:
   code). Pass codes after the directory to suppress a message: `sanitylocal.py . 818734398 126435714`.
 - A line containing `\chk` is treated as checked and skipped.
 - Comments (`%` not preceded by a backslash) are ignored.
+- The dash rules (`-` instead of `--` in ranges, `---`) leave alone what is not prose: the arguments of `\cline`, `\cmidrule`, `\label`, `\ref` and its relatives (`\tabref`,
+  `\REF` ...), `\includegraphics`, `\url`, `\href`, the keys of citations (`\citet{Smith1999-2000}`; a page range in `\citet[12-14]{...}` is still reported), and every line in
+  a `tikzpicture`, `axis` or other pgfplots/tikz environment.
+- A year is not questioned ("Please check whether this should be part of a bibliographic reference") when it follows a capitalised word that is no author: `In 1999`, `November 2000`,
+  `Seit 2000`, `Windows 2000`. The list is `CAPITALISED_BEFORE_YEAR` in `langsci/latex/texpatterns.py`; it deliberately leaves out words that are also surnames
+  (`May`, `March`, `Winter`, `Spring` ...), because `Winter 1999` can be a citation. The conversion of a manuscript (`doc2tex`) uses the same list: `In 1999` does not become `\citealt{In1999}`.
 - Characters outside the usual range are listed once per file as "uncommon character".
 - The rules are regular expressions applied **line by line** (38 for tex, 17 for bib files), for example:
   `et al.` instead of `\citet`; `-` instead of `--` in ranges; `\hline` instead of `\midrule`; manual

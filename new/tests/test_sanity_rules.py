@@ -158,6 +158,83 @@ def test_a_capital_in_a_later_word_of_a_section_title_is_reported(tmp_path, line
     assert SECTION_MSG in reported(TexFile, tmp_path, line)
 
 
+DASH_MSG = "Please use -- for ranges instead of -"
+TRIPLE_MSG = "Use -- with spaces rather than ---"
+YEAR_MSG = "Please check whether this should be part of a bibliographic reference"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        r"\cline{2-3}",
+        r"\cline{1-2} \cline{4-5}",
+        r"\cmidrule(lr){2-3}",
+        r"\cmidrule{2-3}",
+        r"\label{ex:1-2}",
+        r"\section{Methods}\label{sec:2-1}",
+        r"\ref{tab:2-3} and \tabref{tab:2-3} and \REF{ex:1-2}",
+        r"\includegraphics[width=5cm]{figures/map-2-3.png}",
+        r"\citet{Smith1999-2000}",
+        "\\begin{tikzpicture}\n\\draw (0,0) -- (1-2,3);\n\\end{tikzpicture}",
+        "\\begin{tikzpicture}\n\\begin{axis}[xlabel=x]\n\\addplot coordinates {(1-2,3)};\n\\end{axis}\n\\draw (1-2,0) --- (3,4);\n\\end{tikzpicture}",
+        "\\begin{axis}\n\\addplot coordinates {(1-2,3)};\n\\end{axis}",
+    ],
+)
+def test_the_dash_rule_is_not_applied_to_labels_clines_file_names_and_tikz_code(tmp_path, text):
+    assert reported(TexFile, tmp_path, text) & {DASH_MSG, TRIPLE_MSG} == set()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        r"pages 12-14",
+        r"pages 12-14 \label{ex:1-2}",  # the label is spared, the prose is not
+        r"\cline{2-3} on pages 12-14",
+        r"\citet[12-14]{Smith1999}",  # the page range in the optional argument is prose
+        "\\begin{tikzpicture}\n\\draw (0,0) -- (1,1);\n\\end{tikzpicture}\nsee pages 12-14",  # after the environment
+        "\\begin{tikzpicture}\n\\end{tikzpicture}\n\\begin{tabular}{ll}\n12-14\n\\end{tabular}",
+    ],
+)
+def test_the_dash_rule_still_applies_to_prose_next_to_those(tmp_path, text):
+    assert DASH_MSG in reported(TexFile, tmp_path, text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "In 1999 he moved.",
+        "He moved in November 2000 to Berlin.",
+        "(In 1999) he moved.",
+        "(November 2000) was cold.",
+        "Seit 2000 wohnt er hier.",
+        "Im Dezember 2000 zog er um.",
+        "Depuis 1999 il habite ici.",
+        "En 1999 se mud\u00f3.",
+        "Windows 2000 and Office 2003",
+        "From 1999 until 2001",
+        "Since 1999 he lived there; January 2001 was cold.",
+    ],
+)
+def test_a_year_after_a_capitalised_word_that_is_no_author_is_not_questioned(tmp_path, text):
+    assert YEAR_MSG not in reported(TexFile, tmp_path, text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "As Smith 1999 says",
+        "Inge 1999 says",  # In is a whole word only
+        "As Winter 1999 says",  # a surname that is also a word: not on the list
+        "As May 2000 says",
+        "in 2001 we",
+        "In 1999 and Smith 2001 agree",  # the second year is still reported
+        "Smith (1999)",
+    ],
+)
+def test_other_years_are_still_questioned(tmp_path, text):
+    assert YEAR_MSG in reported(TexFile, tmp_path, text)
+
+
 def _cases(table, rules, cls):
     msgs = {r[0] if len(r) == 2 else (r[0], r[1]): r[-1] for r in rules}
     for key, (flagged, clean) in table.items():

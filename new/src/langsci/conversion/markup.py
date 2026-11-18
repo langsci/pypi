@@ -9,7 +9,12 @@ with the repairs of the converter (`langsci.conversion.w2l`). Code moved unchang
 import re
 
 from langsci.bib import bibtools
-from langsci.conversion.converter_helpers import authorchars, yearchars
+from langsci.conversion.converter_helpers import authorchars as _authorchars
+from langsci.conversion.converter_helpers import yearchars
+from langsci.latex.texpatterns import not_an_author_lookahead
+
+# "In 1999", "November 2000": a capitalised word before a year that is no author's name is not a citation (`langsci.latex.texpatterns.CAPITALISED_BEFORE_YEAR`)
+authorchars = not_an_author_lookahead() + _authorchars
 
 
 def citations_and_examples(modtext):
