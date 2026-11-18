@@ -30,7 +30,7 @@ REVIEW_NOTE = (
     "%% NOTE: this chart was extracted from the word-processor file by a program (data, titles and axis labels only: no colours, scales or other formatting; "
     "only plain bar, line, scatter and pie charts). It can be faulty: a person has to check it against the original."
 )
-MARKER = "LSPCHART"
+MARKER, MARKER_END = "LSPCHART", "ENDLSP"  # `LSPCHART3ENDLSP`: the end marks where the number stops (a number of a caption can follow at once)
 MAX_PART_BYTES = 8 * 1024 * 1024  # a chart part is a few KB; a limit keeps a hostile file from filling the memory
 
 C = "{http://schemas.openxmlformats.org/drawingml/2006/chart}"
@@ -42,7 +42,6 @@ TEXT = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
 DRAW = "{urn:oasis:names:tc:opendocument:xmlns:drawing:1.0}"
 XLINK = "{http://www.w3.org/1999/xlink}"
 BAR, LINE, SCATTER, PIE = "bar", "line", "scatter", "pie"
-_DRAWING = re.compile(r"<w:drawing\b.*?</w:drawing>", re.S)
 _CHART_ID = re.compile(r"<c:chart\b[^>]*?\br:id=\"([^\"]+)\"")
 _RELATIONSHIP = re.compile(r"<Relationship\b[^>]*>")
 _ESCAPES = {"#": r"\#", "$": r"\$", "%": r"\%", "&": r"\&", "_": r"\_", "{": r"\{", "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}", "\\": r"\textbackslash{}"}
@@ -310,6 +309,27 @@ def odf_charts(odt: Path) -> list[bytes]:
 # --- the docx for pandoc ----------------------------------------------------------------------------------------------------
 
 
+_DRAWING_TAG = re.compile(r"<w:drawing\b[^>]*?(?<!/)>|</w:drawing>")
+
+
+def _chart_drawings(document: str, targets: dict[str, str], names: set[str]) -> list[tuple[int, int, str]]:
+    """`(start, end, part)` of the drawings of charts in the text of `document.xml`, in document order. Drawings nest (a text box is a drawing and can hold a drawing), so
+    the tags are matched with a stack and the drawing that holds the chart itself is taken, not one around it."""
+    stack, spans = [], []
+    for match in _DRAWING_TAG.finditer(document):
+        if match.group(0).startswith("</"):
+            if stack:
+                spans.append((stack.pop(), match.end()))
+        else:
+            stack.append(match.start())
+    candidates = []
+    for start, end in sorted(spans):
+        found = _CHART_ID.search(document, start, end)
+        if found and targets.get(found.group(1)) in names:
+            candidates.append((start, end, targets[found.group(1)]))
+    return [c for c in candidates if not any(o is not c and c[0] <= o[0] and o[1] <= c[1] for o in candidates)]
+
+
 def extract(docx: Path, directory: Path, odt: Path | None = None) -> tuple[Path, int, list[str]]:
     """See `_extract`. A docx that is not a zip is returned as it is: pandoc says what is wrong with it."""
     try:
@@ -336,7 +356,7 @@ def _extract(docx: Path, directory: Path, odt: Path | None = None) -> tuple[Path
             ident, target = re.search(r'\bId="([^"]+)"', relationship), re.search(r'\bTarget="([^"]+)"', relationship)
             if ident and target:
                 targets[ident.group(1)] = "word/" + target.group(1).lstrip("/").removeprefix("word/")
-        chart_drawings = [m for m in _DRAWING.finditer(document) if (found := _CHART_ID.search(m.group(0))) and targets.get(found.group(1)) in names]
+        chart_drawings = _chart_drawings(document, targets, set(names))
         from_odt: list[bytes] = []
         if odt is not None:
             try:
@@ -345,25 +365,19 @@ def _extract(docx: Path, directory: Path, odt: Path | None = None) -> tuple[Path
                 from_odt = []
         pair = len(from_odt) == len(chart_drawings)  # the charts of the odt belong to the drawings of the docx, in the order of the document
         count, problems = 0, []
-
-        def replace(match: re.Match) -> str:
-            nonlocal count
-            found = _CHART_ID.search(match.group(0))
-            if not found or targets.get(found.group(1)) not in names:
-                return match.group(0)
-            part = targets[found.group(1)]
-            position = next(i for i, m in enumerate(chart_drawings) if m.start() == match.start())
+        pieces, position = [], 0
+        for index, (start, end, part) in enumerate(chart_drawings):
             try:
-                code = render(parse_odf(from_odt[position])) if pair and from_odt else chart_to_pgfplots(archive.read(part))
+                code = render(parse_odf(from_odt[index])) if pair and from_odt else chart_to_pgfplots(archive.read(part))
             except ChartError as error:
                 problems.append(f"a chart ({part}) was not converted: {error}")
-                return match.group(0)
+                continue
             count += 1
             directory.mkdir(parents=True, exist_ok=True)
             (directory / f"chart-{count}.tex").write_text(code + "\n", encoding="utf-8")
-            return f"<w:t>{MARKER}{count}</w:t>"  # the drawing is inside a run (`w:r`): a text in its place
-
-        replaced = _DRAWING.sub(replace, document)
+            pieces += [document[position:start], f"<w:t>{MARKER}{count}{MARKER_END}</w:t>"]  # the drawing is inside a run (`w:r`): a text in its place
+            position = end
+        replaced = "".join(pieces) + document[position:]
         if not count:
             return docx, 0, problems
         target = directory / "with-markers.docx"

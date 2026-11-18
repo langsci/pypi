@@ -84,7 +84,7 @@ the tests do not cover, the corpus (section 6).
 | `LSP_KEY` | the filter | the author key (labels, picture names) |
 | `LSP_FIGURES` | the filter | the directory the pictures are written to |
 | `LSP_PLACEHOLDER` | the filter | the caption of a figure without one (`pandoc.PLACEHOLDER_CAPTION`; the report counts it) |
-| `LSP_CHARTS` | the filter | the directory with the code of the charts (`chart-N.tex`) that `charts.extract` wrote; the filter turns a paragraph `LSPCHART<N>` into a picture that carries the code |
+| `LSP_CHARTS` | the filter | the directory with the code of the charts (`chart-N.tex`) that `charts.extract` wrote; the filter turns the marker word `LSPCHART<N>ENDLSP` (anywhere in the text) into a picture that carries the code |
 | `LSP_LONG_TABLE` | the filter | rows above which a table gets a "split by hand" comment (default 40) |
 | `PANDOC`, `SOFFICE` | `pandoc.py` | full paths of the programs (default: `PATH`; the system `soffice`, not a wrapper script) |
 | `SOFFICE_MAX_MB`, `PANDOC_MAX_MB` | `pandoc.py` | the memory fences (section 5) |
@@ -132,11 +132,12 @@ machine with little memory a conversion that is not fenced can kill the whole pr
 
 ## 8. Charts
 
-pandoc's docx reader drops charts. `charts.extract(docx, directory, odt)` replaces every `w:drawing` that points to a chart part by the text `LSPCHART<n>` and writes the pgfplots
-code of the chart to `directory/chart-<n>.tex`; the filter (`chart_markers`, `register`, `top_level`) turns the paragraph into a picture, so that the caption next to it is found and the chart
+pandoc's docx reader drops charts. `charts.extract(docx, directory, odt)` replaces every `w:drawing` that points to a chart part by the text `LSPCHART<n>ENDLSP` and writes the pgfplots
+code of the chart to `directory/chart-<n>.tex`; the filter (`marker_inlines` in `register`, `top_level`) turns the marker, wherever it stands, into a picture, so that the caption next to it is found and the chart
 becomes a `figure` with its caption and label. The code only refers to the style `langsci plot` and the macro `\lspPie` of the package `langsci-plot` (`new/tex/langsci-plot.sty`, in the
 skeleton); `RawConversion.packages` adds `\usepackage{langsci-plot}` to a document that has charts.
 
+- **Nesting.** A text box is a drawing and can hold a chart: `charts._chart_drawings` matches the `w:drawing` tags with a stack and replaces the innermost drawing that holds the chart (a regex up to the first `</w:drawing>` cut the XML and pandoc refused the file). A chart anchored inside its caption paragraph (`Fig. <chart> 25: text`) is lifted out by `split_picture_captions` (`lift_pictures`) into a picture and its caption. The number of the marker ends with `ENDLSP` because a caption number can follow at once.
 - **Data.** A docx made by Word has the data in the chart part (`c:numCache`, `c:strCache`). LibreOffice, when it makes a docx of an odt, writes the chart parts **without the data** of charts without a
   header row; the odt has them (`Object N/content.xml`, the local table). So for an odt `extract` takes the charts from the odt and pairs them with the drawings in the order of the document; if the numbers
   differ the data of the docx are used. LibreOffice also writes a bare `&` into an attribute of an odt chart (`Client & Prospection`): `charts.py` repairs that before it parses.

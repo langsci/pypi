@@ -78,3 +78,9 @@ Files (all in `test_input/`, git-ignored, private corpus):
 - Committed `c1cd4dca02` (examples, figure names, resumable runner), `be0c356d8a`, `53354b65a3`. `tests/test_pandoc_backend.py` and `test_convert.py`, `test_conversion_styles.py`: 71 passed (`UserInstallation=file:///tmp/lo_profile` for the soffice tests).
 - M3 is closed (see the 20:50 entry of the status log). Next: M4 (strategy section 10).
 - Uncommitted: the T4 work (`pandoc_checks.py`, `styles.py`, `styles.csv`, `test_conversion_styles.py`, the two notes); the mode flips of other files are noise, ignore them.
+
+## 2026-11-18 morning
+
+- Committed `09a03fb7f4` (charts, ISO/year boundary), `bcdfb167fe` (docs). Charts: every chart carries `%% NOTE: this chart was extracted ... a person has to check it`.
+- Corpus rerun with charts: found a nesting bug (chart in a text box broke the docx XML) and the caption-anchored chart case; both fixed, uncommitted until the suite run ends (see git log). Numbers in `pandoc_strategy.md` ("Corpus run with charts"). T7 done (`test_input/pandoc_t7.py`, private).
+- Left: T5 (needs xelatex: tlmgr with the shims in `/home/agent/tl-shims`), cross-reference fields (low value), EMF/WMF (Inkscape postponed by the user), colour, then M6 with the maintainer.

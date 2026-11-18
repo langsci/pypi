@@ -344,22 +344,32 @@ local function numbered_caption(b, kind)
   return k == kind and separator
 end
 
-local function split_picture_captions(blocks)   -- a paragraph "<picture> Figure 3: text" (the picture is anchored in its caption paragraph) is a picture and its caption
+local function lift_pictures(inlines)           -- the images of a paragraph, and the other inlines (no space at their start)
+  local pictures_part, rest = pandoc.List(), pandoc.List()
+  for _, x in ipairs(inlines) do
+    if x.t == "Image" then pictures_part:insert(x)
+    elseif not (#rest == 0 and (x.t == "Space" or x.t == "SoftBreak" or x.t == "LineBreak")) then rest:insert(x) end
+  end
+  return pictures_part, rest
+end
+
+local function split_picture_captions(blocks)   -- a paragraph "<picture> Figure 3: text" or "Fig. <picture> 3: text" (the picture is anchored in its caption paragraph) is a picture and its caption
   local out = {}
   for _, b in ipairs(blocks) do
     local done = false
-    if (b.t == "Para" or b.t == "Plain") and b.content[1] and b.content[1].t == "Image" then
-      local n = 1
-      while b.content[n] and (b.content[n].t == "Image" or b.content[n].t == "Space" or b.content[n].t == "SoftBreak" or b.content[n].t == "LineBreak") do n = n + 1 end
-      if b.content[n] then
-        local pictures_part, rest = pandoc.List(), pandoc.List()
-        for k = 1, n - 1 do pictures_part:insert(b.content[k]) end
-        for k = n, #b.content do rest:insert(b.content[k]) end
-        if numbered_caption(pandoc.Para(rest), "figure") then
-          out[#out + 1] = pandoc.Para(pictures_part)
-          out[#out + 1] = pandoc.Div({pandoc.Plain(rest)}, pandoc.Attr("", {}, {["custom-style"] = "lsp-caption"}))
-          done = true
-        end
+    if b.t == "Para" or b.t == "Plain" then
+      local pictures_part, rest = lift_pictures(b.content)
+      if #pictures_part > 0 and #rest > 0 and numbered_caption(pandoc.Para(rest), "figure") then
+        out[#out + 1] = pandoc.Para(pictures_part)
+        out[#out + 1] = pandoc.Div({pandoc.Plain(rest)}, pandoc.Attr("", {}, {["custom-style"] = "lsp-caption"}))
+        done = true
+      end
+    elseif b.t == "Div" and action_of(b) == "caption" and #b.content == 1 and (b.content[1].t == "Para" or b.content[1].t == "Plain") then
+      local pictures_part, rest = lift_pictures(b.content[1].content)   -- a paragraph of the caption style: no number needed
+      if #pictures_part > 0 and #rest > 0 then
+        out[#out + 1] = pandoc.Para(pictures_part)
+        out[#out + 1] = pandoc.Div({pandoc.Plain(rest)}, b.attr)
+        done = true
       end
     end
     if not done then out[#out + 1] = b end
@@ -413,19 +423,23 @@ local function flatten_captions(blocks)   -- a caption is one paragraph of inlin
   return out
 end
 
-local function chart_markers(blocks)    -- a paragraph that is only a marker of a chart (`LSPCHART3`, see langsci.conversion.charts) is a picture, so that the caption next to it is found
-  if not CHARTS then return blocks end
-  for i, b in ipairs(blocks) do
-    if b.t == "Para" or b.t == "Plain" then
-      local n = pandoc.utils.stringify(b):match("^%s*LSPCHART(%d+)%s*$")
-      if n then blocks[i] = pandoc.Para({pandoc.Image({}, "lspchart:" .. n)}) end
-    end
+local function marker_inlines(s)          -- a marker of a chart (`LSPCHART3ENDLSP`, see langsci.conversion.charts), anywhere in the text, is a picture (src "lspchart:3")
+  if not CHARTS or not s.text:find("LSPCHART%d+ENDLSP") then return nil end
+  local out, rest = pandoc.List(), s.text
+  while true do
+    local before, n, after = rest:match("^(.-)LSPCHART(%d+)ENDLSP(.*)$")
+    if not n then break end
+    if before ~= "" then out:insert(pandoc.Str(before)) end
+    out:insert(pandoc.Image({}, "lspchart:" .. n))
+    rest = after
   end
-  return blocks
+  if rest ~= "" then out:insert(pandoc.Str(rest)) end
+  return out
 end
 
 function register(doc)                     -- filter pass 0
-  doc.blocks = flatten_captions(mark_captions(split_picture_captions(chart_markers(flatten_wrappers(doc.blocks)))))
+  doc = doc:walk{Str = marker_inlines}      -- before the pictures are looked at: a paragraph that is only a chart is a picture of its own, the caption next to it is found
+  doc.blocks = flatten_captions(mark_captions(split_picture_captions(flatten_wrappers(doc.blocks))))
   doc = doc:walk{Table = function(tbl)       -- examples typed inside table cells are not allowed and not converted: their paragraphs stay plain text
     return tbl:walk{Div = function(div)
       local action = action_of(div)

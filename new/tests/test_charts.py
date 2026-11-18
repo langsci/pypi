@@ -116,7 +116,7 @@ def test_extract_replaces_the_chart_drawings_by_markers_and_writes_the_code(tmp_
     result, count, problems = extract(docx, tmp_path / "out")
     assert count == 2 and result == tmp_path / "out" / "with-markers.docx"
     text = zipfile.ZipFile(result).read("word/document.xml").decode()
-    assert "<w:t>LSPCHART1</w:t>" in text and "<w:t>LSPCHART2</w:t>" in text and text.count("<w:drawing>") == 1  # the unsupported one stays
+    assert "<w:t>LSPCHART1ENDLSP</w:t>" in text and "<w:t>LSPCHART2ENDLSP</w:t>" in text and text.count("<w:drawing>") == 1  # the unsupported one stays
     assert (tmp_path / "out" / "chart-1.tex").read_text().startswith(REVIEW_NOTE + "\n\\begin{tikzpicture}") and (tmp_path / "out" / "chart-2.tex").is_file()
     assert len(problems) == 1 and "chart2.xml" in problems[0] and "not supported" in problems[0]
     assert "word/charts/chart1.xml" in zipfile.ZipFile(result).namelist()  # the rest of the file is as it was
@@ -126,6 +126,21 @@ def test_a_docx_without_charts_is_not_touched(tmp_path):
     docx = make_docx(tmp_path / "in.docx", {}, "<w:p><w:r><w:t>Text</w:t></w:r></w:p>")
     assert extract(docx, tmp_path / "out") == (docx, 0, [])
     assert not (tmp_path / "out").exists()
+
+
+def test_a_chart_inside_a_text_box_is_replaced_without_breaking_the_xml(tmp_path):
+    # a text box is a drawing and can hold a drawing: the first </w:drawing> is the end of the chart's drawing, not of the text box (this made pandoc fail on a real dissertation)
+    import xml.dom.minidom
+
+    good = chart("<c:barChart>" + series("a", ["x", "y"], [1, 2]) + "</c:barChart>")
+    inner = drawing(1)[len("<w:p><w:r>"): -len("</w:r></w:p>")]
+    box = f'<w:p><w:r><w:drawing><wp:anchor><a:graphic><a:graphicData uri="wps"><wps:wsp><wps:txbx><w:txbxContent><w:p><w:r>{inner}</w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>'
+    docx = make_docx(tmp_path / "in.docx", {"chart1.xml": good}, "<w:p><w:r><w:t>Text</w:t></w:r></w:p>" + box)
+    result, count, problems = extract(docx, tmp_path / "out")
+    text = zipfile.ZipFile(result).read("word/document.xml").decode()
+    assert count == 1 and problems == [] and "LSPCHART1ENDLSP" in text
+    assert "<wps:txbx>" in text and text.count("<w:drawing>") == 1  # the text box stays, the chart is replaced
+    xml.dom.minidom.parseString(text.replace("<w:document ", '<w:document xmlns:wp="wp" xmlns:a="a" xmlns:wps="wps" ', 1))  # still well-formed
 
 
 def test_every_chart_carries_a_comment_that_a_person_has_to_check_it():

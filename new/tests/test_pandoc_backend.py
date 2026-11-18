@@ -322,11 +322,11 @@ def with_chart(docx: Path, placeholder: str) -> Path:
             data = source.read(info.filename)
             if info.filename == "word/document.xml":
                 drawing = (
-                    '<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+                    '</w:t></w:r><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
                     '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rIdChart1"/>'
-                    "</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"
+                    '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r><w:r><w:t xml:space="preserve">'
                 )
-                data = re.sub(r"<w:r>(?:(?!</w:r>).)*" + placeholder + r".*?</w:r>", lambda _: drawing, data.decode("utf-8"), flags=re.S).encode("utf-8")
+                data = data.decode("utf-8").replace(placeholder, drawing).encode("utf-8")   # the chart stands where the word was, in the same paragraph
             if info.filename == "word/_rels/document.xml.rels":
                 data = data.decode("utf-8").replace("</Relationships>", '<Relationship Id="rIdChart1" Type="chart" Target="charts/chart1.xml"/></Relationships>').encode("utf-8")
             out.writestr(info.filename, data)
@@ -347,3 +347,11 @@ def test_a_chart_of_a_docx_is_a_figure_with_pgfplots_code_and_its_caption(tmp_pa
 
 def test_a_document_without_charts_needs_no_plot_package(tmp_path):
     assert tex_of(tmp_path, "Just text.\n").packages == ""
+
+
+def test_a_chart_anchored_inside_its_caption_paragraph_is_lifted_out_of_it(tmp_path):
+    # Word anchors a picture in a paragraph: "Fig. <chart> 2: text" (found in a dissertation); no marker word may stay in the text, no words may be lost
+    docx = with_chart(make_docx(tmp_path, "Intro.\n\n" + style("caption", "Fig. CHARTHERE 2: Speakers per region") + "After.\n"), "CHARTHERE")
+    doc = convert(docx, tmpdir=tmp_path, converter="pandoc", key="abc")
+    assert "LSPCHART" not in doc.text and "ENDLSP" not in doc.text and "drawing missing" not in doc.text
+    assert doc.text.index(r"\begin{tikzpicture}") < doc.text.index(r"\caption{Speakers per region}") and r"\label{fig:abc:2}" in doc.text
