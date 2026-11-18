@@ -44,7 +44,7 @@ def _limits(limits: dict) -> None:
 
 MEMORY_MESSAGE = (
     "The document is too large or too complicated for the converter: it needed more memory than a job may use. "
-    "Split the document into chapters, shrink or remove large graphics, and try again."
+    "Split the document into chapters, shrink or remove large graphics, and try again. If that does not help, write to support@langsci-press.org: the support converts the file for you."
 )
 UNREADABLE_MESSAGE = (
     "The file could not be read. Damaged and password-protected files are not supported: open the file in Word or LibreOffice, "
@@ -55,7 +55,7 @@ UNREADABLE_MESSAGE = (
 def _converter_failure(error: Exception) -> TaskError:
     """The message for a failure of the pandoc converter (its programs run with time and memory limits, see `langsci.conversion.pandoc`)"""
     if isinstance(error, subprocess.TimeoutExpired):
-        return TaskError("The conversion took too long and was stopped. Split the document into chapters and try again.", 504)
+        return TaskError("The conversion took too long and was stopped. Split the document into chapters and try again, or write to support@langsci-press.org: the support converts the file for you.", 504)
     text = str(error)
     if "soffice used" in text or "Heap exhausted" in text:
         return TaskError(MEMORY_MESSAGE)
