@@ -55,7 +55,7 @@ pandoc runs the filter in **passes**, the list at the end of the file:
 |---|---|---|
 | 0 | `register` | flattens wrappers and caption paragraphs, finds numbered captions next to tables and pictures, names the pictures (`figures/KEY-N.ext`, or after a caption of up to three words) and saves them |
 | 1 | `words_per_cell` | splits formatting containers in example lines at spaces (gb4e aligns word by word) |
-| 2 | inline functions | `Emph` → `\textit`, `Underline` → `\uline`, `SmallCaps` → `\textsc`, quotes (Unicode kept), spans by character style, notes, pictures in text |
+| 2 | inline functions | `Emph` → `\textit`, `Underline` → `\uline` (not around a sub- or superscript or a note: ulem stops there; the report counts it), `Strikeout` → `\sout`, a heading that Word numbers like a list item is lifted out of its list (`lift_headings`), `SmallCaps` → `\textsc`, quotes (Unicode kept), spans by character style, notes, pictures in text |
 | 3 | `build_examples` | numbered list items and runs of example paragraphs → `\ea … \gll … \glt … \z`, sub-examples, labels `ex:KEY:N` |
 | 4 | block functions | styled paragraphs (`styled`: sections, abstract, quote, verbatim, comments), lists, block quotes |
 | 5 | `top_level` | tables and figures into floats with their captions; loose captions |
@@ -66,7 +66,7 @@ pandoc runs the filter in **passes**, the list at the end of the file:
 - A caption is a paragraph of the caption style, or any paragraph "Table N: text" / "Figure N. text" (`WORDS`: English, German, Spanish, French, Portuguese, Italian,
   Dutch) next to a table or a picture. The number and a separator are required, so that "Table 3 above shows …" stays text.
 - A caption is a paragraph of inlines (`flatten_captions`: Word indents caption paragraphs, which pandoc reads as a block quote that the writer would
-  make raw text), keeps italics and footnotes, and loses a wrapper `\textit{}`/`\textbf{}` that covers all of it (`unwrap_emphasis`).
+  make raw text), keeps italics, takes the footnotes out of the caption and of section titles (`without_notes`, `caption_latex`, `titled`: the guidelines do not allow them and TeX stops at one or hangs; the text follows as `%% footnote left out …`, `pandoc.FOOTNOTE_NOTE`); a footnote in a `\gll` line or its gloss line becomes `\footnotemark` with the `\footnotetext` after the example (`part_text`, `build`), and loses a wrapper `\textit{}`/`\textbf{}` that covers all of it (`unwrap_emphasis`).
 - Every figure has a caption and a label: without a caption it gets `PLACEHOLDER` ("please provide a caption") and the next number that no caption uses.
   A table without a caption is **not** a float: it is a bare `tabularx` (the old route and the editors do the same; a float around a tabular in an example breaks it).
   A caption without a number has no label.

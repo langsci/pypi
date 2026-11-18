@@ -33,6 +33,7 @@ TEX_ANTI = {
     r"\\textsuperscript\{h\}": (r"\textsuperscript{h}", r"\textsuperscript{2}"),
     r"\\textipa": (r"\textipa{a}", r"\textbf{a}"),
     r"\\(underline|uline|ul)\{": (r"\underline{x}", r"\emph{x}"),
+    r"\\(caption|chapter|(sub)*section|(sub)?paragraph)\*?(\[[^\]\n]*\])?\{(?:[^{}\n]|\{[^{}\n]*\})*\\footnote": (r"\caption{A map\footnote{Source.}}", r"\caption{A map}\footnote{Source.}"),
     "QUOTE": ("\\begin{quote} 'Hello'", "\\begin{quote}Hello"),
     r"\\begin\{tabular\}\[c\]\{l\}": (r"\begin{tabular}[c]{l}", r"\begin{tabular}{l}"),
     r"\\begin\{minipage\}": (r"\begin{minipage}{5cm}", r"\begin{center}"),

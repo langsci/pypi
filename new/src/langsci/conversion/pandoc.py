@@ -32,6 +32,7 @@ SOFFICE_MAX_MB = 1500  # resident memory of one LibreOffice conversion (all its 
 PANDOC_MAX_MB = 4000  # heap of one pandoc run; `$PANDOC_MAX_MB` overrides
 WRITER = ["-t", "latex-smart", "--wrap=none"]  # Unicode quotes (as in the edited chapters), one paragraph per line
 PLACEHOLDER_CAPTION = "please provide a caption"  # the caption of a figure that has none; the editor searches for it
+FOOTNOTE_NOTE = "%% footnote left out (the guidelines do not allow footnotes in captions or section titles):"  # a comment after the float or the title, with the text of the note
 
 
 class ProgramMissing(FileNotFoundError):
@@ -71,6 +72,12 @@ def _text_notes(tex: str) -> list[str]:
     extracted = tex.count(charts.REVIEW_NOTE)
     if extracted:
         notes.append(f"{extracted} chart{'s were' if extracted > 1 else ' was'} extracted from the document by a program (plain bar, line, scatter and pie charts; data, titles and axis labels only): it can be faulty, check {'each against its' if extracted > 1 else 'it against the'} original; search for '%% NOTE: this chart'")
+    footnotes = tex.count(FOOTNOTE_NOTE)
+    if footnotes:
+        notes.append(f"{footnotes} footnote{'s' if footnotes > 1 else ''} in captions or section titles left out (the guidelines do not allow them): the text is in a comment after the figure, table or title; search for '{FOOTNOTE_NOTE[:24]}'")
+    underlined = tex.count("\\uline{")
+    if underlined:
+        notes.append(f"{underlined} underlined passage{'s' if underlined > 1 else ''}: the guidelines allow underlining only in very exceptional cases; search for '\\uline{{' and ask the author whether it is needed")
     return notes
 
 
@@ -221,7 +228,7 @@ def run(fn, wd=None, tmpdir=False, key=None) -> RawConversion:
         made_figures = not figures.exists()
         figures.mkdir(exist_ok=True)
         author_key = key or derive_key(blocks, source)
-        env = {**os.environ, "LSP_STYLE_TSV": str(styles_file), "LSP_KEY": author_key, "LSP_FIGURES": str(figures), "LSP_PLACEHOLDER": PLACEHOLDER_CAPTION}
+        env = {**os.environ, "LSP_STYLE_TSV": str(styles_file), "LSP_KEY": author_key, "LSP_FIGURES": str(figures), "LSP_PLACEHOLDER": PLACEHOLDER_CAPTION, "LSP_FOOTNOTE_NOTE": FOOTNOTE_NOTE}
         if chart_count:
             env["LSP_CHARTS"] = str(scratch_dir / "charts")
         with as_file(files("langsci.conversion").joinpath("data", "langsci.lua")) as lua:

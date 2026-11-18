@@ -100,6 +100,7 @@ ENTRIES = "Smith, John. 2001. A title. London: Pub.\nJones, Ann. 2005. Another t
         "\n\\begin{enumerate}\n\\item References\n\\end{enumerate}\n\n",
         "\n\\section{}\n\nReferences",  # EndNote: the heading is glued to the first entry
         "\n\\section{}\n\n\\phantomsection\\label{_Toc213932966}{}References",
+        "\n\\begin{quote}\nReferences\n\\end{quote}\n\n",  # Word indents the list: pandoc reads block quotes, the heading is inside one
     ],
 )
 def test_the_reference_list_is_found_after_the_usual_forms_of_its_heading(heading):
@@ -108,7 +109,7 @@ def test_the_reference_list_is_found_after_the_usual_forms_of_its_heading(headin
     text = reference_list(BODY + heading + ENTRIES)
     body, bib = text.split("%%move bib entries to  localbibliography.bib")
     assert bib.count("@") == 2 and "Smith2001" in bib and "Jones2005" in bib
-    assert "Smith, John" not in body and "enumerate" not in body and "section{}" not in body and "References" not in body
+    assert "Smith, John" not in body and "enumerate" not in body and "section{}" not in body and "References" not in body and "quote" not in body
     assert body.count("Some text of the chapter.") == 40
 
 

@@ -317,6 +317,10 @@ class TexFile(SanityFile):
             "Please do not use underlining. Consult with support if you really need it",
         ),
         (
+            r"\\(caption|chapter|(sub)*section|(sub)?paragraph)\*?(\[[^\]\n]*\])?\{(?:[^{}\n]|\{[^{}\n]*\})*\\footnote",
+            "The guidelines do not allow footnotes in section titles or captions. Move the note into the text",
+        ),
+        (
             r"""quote}[\s]*['’’'‘’'‘'′ʼ´ʹʻˈʹ՚＇‛"“”]""",
             "Please do not use quotation marks for indented quotes",
         ),

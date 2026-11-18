@@ -242,6 +242,13 @@ _REFERENCE_HEADING = re.compile(
 )
 _EMPTY_HEADING = re.compile(r"\\(?:sub)*section\*?\{\}\s*$")
 LATEST_REFERENCE_START = 0.6  # the list is in the last 40% of the text
+_QUOTE_OPENER = re.compile(r"\\begin\{quote\}\s*$")
+_QUOTE_LINE = re.compile(r"\s*\\(?:begin|end)\{quote\}\s*")
+
+
+def _without_quote_lines(lines):
+    """Word indents reference lists: pandoc reads that as block quotes, and the heading is inside one. The lines `\\begin{quote}` and `\\end{quote}` are no part of a reference."""
+    return [line for line in lines if not _QUOTE_LINE.fullmatch(line)]
 
 
 def reference_list(modtext):
@@ -252,15 +259,15 @@ def reference_list(modtext):
     bibliography = ""
     a = re.compile("\n\\s*References\\s*\n").split(modtext)
     if len(a) == 2:
-        modtext = a[0]
-        refs = a[1].split("\n")
+        modtext = _QUOTE_OPENER.sub("", a[0])
+        refs = _without_quote_lines(a[1].split("\n"))
         bibliography = "\n".join([bibtools.Record(r).bibstring for r in refs])
     else:
         headings = [m for m in _REFERENCE_HEADING.finditer(modtext) if m.start() >= LATEST_REFERENCE_START * len(modtext)]
         if headings:
             heading = headings[-1]
-            refs = modtext[heading.end():].split("\n")
-            modtext = _EMPTY_HEADING.sub("", modtext[: heading.start()])
+            refs = _without_quote_lines(modtext[heading.end():].split("\n"))
+            modtext = _EMPTY_HEADING.sub("", _QUOTE_OPENER.sub("", modtext[: heading.start()]))
             bibliography = "\n".join([bibtools.Record(r).bibstring for r in refs])
 
     return (

@@ -56,7 +56,28 @@ end
 
 -- inline formatting ----------------------------------------------------------------------------------------------------------------
 function Emph(el) return wrap("\\textit{", el.content) end            -- \textit, as the edited chapters have it (\emph is for emphasis)
-function Underline(el) return wrap("\\uline{", el.content) end         -- ulem [normalem]; inside gb4e examples langsci-optional.sty has \ulp/\ule (per word)
+local function ulem(command)                                           -- ulem [normalem]; pandoc's own \st (strike-through) needs the package soul, which the skeleton does not load
+  return function(el)                                                   -- \uline and \sout stop at \textsubscript, \textsuperscript and \footnote (TeX errors): those are left out of them
+    local out, run = pandoc.List(), pandoc.List()
+    local function flush() if #run > 0 then out:extend(wrap(command, run)); run = pandoc.List() end end
+    for _, x in ipairs(el.content) do
+      if x.t == "Subscript" or x.t == "Superscript" then
+        flush()
+        x.content = pandoc.List(wrap(command, x.content))              -- the line goes inside the sub- or superscript
+        out:insert(x)
+      elseif x.t == "Note" then
+        flush()
+        out:insert(x)
+      else
+        run:insert(x)
+      end
+    end
+    flush()
+    return out
+  end
+end
+Underline = ulem("\\uline{")                                            -- inside gb4e examples langsci-optional.sty has \ulp/\ule (per word)
+Strikeout = ulem("\\sout{")
 function SmallCaps(el) return wrap("\\textsc{", el.content) end
 function Superscript(el)                                                -- a footnote anchor is not superscript text
   if #el.content == 1 and el.content[1].t == "Note" then return el.content end
@@ -174,6 +195,7 @@ local function keyword_caption(text)       -- kind, number, text without "Table 
 end
 
 local PLACEHOLDER = os.getenv("LSP_PLACEHOLDER") or "please provide a caption"   -- the caption of a float whose document has none (or an empty one): the editor writes it
+local FOOTNOTE_NOTE = os.getenv("LSP_FOOTNOTE_NOTE") or "%% footnote left out:"
 
 local function is_opener(x) return x.t == "RawInline" and x.format == "latex" and x.text:sub(-1) == "{" end
 local function is_closer(x) return x.t == "RawInline" and x.format == "latex" and x.text == "}" end
@@ -201,6 +223,24 @@ local function unwrap_emphasis(inlines)       -- a caption that is all italic or
     inlines = trim_spaces(inner)
   end
   return inlines
+end
+
+-- The guidelines do not allow footnotes in captions or section titles (and TeX stops at one: "Paragraph ended before \caption@ydblarg was complete", or runs for ever in a title with a
+-- \citet). The note is left out and its text follows the float or the title as a comment, so that nothing is lost; the report counts these comments (conversion/pandoc.py, FOOTNOTE_NOTE).
+local function without_notes(blocks)           -- (the blocks without footnotes, one comment line for each note)
+  local comments = {}
+  local without = pandoc.Pandoc(blocks):walk{Note = function(note)
+    comments[#comments + 1] = FOOTNOTE_NOTE .. " " .. (latex(note.content):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
+    return {}
+  end}
+  return without.blocks, comments
+end
+
+local function caption_latex(inlines)         -- the caption as LaTeX, or {text = , after = } if it had footnotes
+  local blocks, comments = without_notes({pandoc.Plain(inlines)})
+  local text = latex(blocks)
+  if #comments == 0 then return text end
+  return {text = text, after = table.concat(comments, "\n")}
 end
 
 local function caption_of(b, kind)         -- (number, caption as LaTeX, caption as plain text) of a block, if it is a caption of that kind; "Figure 3:" alone has the placeholder
@@ -231,16 +271,19 @@ local function caption_of(b, kind)         -- (number, caption as LaTeX, caption
     if k == nil then return nil end
     return number, PLACEHOLDER, PLACEHOLDER
   end
-  return number or "", body and latex(body) or plain, plain
+  return number or "", body and caption_latex(body) or latex({pandoc.Str(plain)}), plain   -- a label that ends inside a word or a format: the text as it is, but with the TeX characters escaped
 end
 
-local function float(env, prefix, body, number, text)   -- every float has a caption (the placeholder if the document has none) and a label; a caption without a number has no label
+local function float(env, prefix, body, number, caption)   -- every float has a caption (the placeholder if the document has none) and a label; a caption without a number has no label
+  local text, after = caption, nil
+  if type(caption) == "table" then text, after = caption.text, caption.after end
   local lines = {"\\begin{" .. env .. "}"}
   if env == "figure" then lines[#lines + 1] = body end
   lines[#lines + 1] = "\\caption{" .. (text or PLACEHOLDER) .. "}"
   if number and number ~= "" then lines[#lines + 1] = "\\label{" .. prefix .. ":" .. KEY .. ":" .. number .. "}" end
   if env == "table" then lines[#lines + 1] = body end
   lines[#lines + 1] = "\\end{" .. env .. "}"
+  if after then lines[#lines + 1] = after end
   return table.concat(lines, "\n")
 end
 
@@ -274,13 +317,18 @@ local function section(level, text)
   return "\\" .. (sections[level] or "paragraph") .. "{" .. (title or text) .. "}" .. label
 end
 
+local function titled(level, content)           -- a section title (blocks): the guidelines do not allow footnotes in it (it hangs TeX); they follow it as comments
+  local blocks, comments = without_notes(content)
+  return section(level, latex(blocks)) .. (#comments > 0 and "\n" .. table.concat(comments, "\n") or "")
+end
+
 local function styled(div)
   local action, level = action_of(div)
   if not action then return nil end
   local text = latex(div.content)
   if action == "drop" or action == "table-cell" or action == "table-head" or action == "reference" or action == "footnote" or action == "unknown" then return div.content end
   if action == "omit" or action == "comment" then return {} end
-  if action == "section" or action == "unnumbered-section" then return pandoc.RawBlock("latex", section(level > 0 and level or 1, text)) end
+  if action == "section" or action == "unnumbered-section" then return pandoc.RawBlock("latex", titled(level > 0 and level or 1, div.content)) end
   if action == "title" then return pandoc.RawBlock("latex", "%% title: " .. text) end
   if action == "author" or action == "affiliation" or action == "subtitle" then return pandoc.RawBlock("latex", "%% " .. action .. ": " .. text) end
   if action == "abstract" then return pandoc.RawBlock("latex", "\\begin{abstract}\n" .. text .. "\n\\end{abstract}") end
@@ -437,14 +485,64 @@ local function marker_inlines(s)          -- a marker of a chart (`LSPCHART3ENDL
   return out
 end
 
+local lift_headings
+function lift_headings(blocks)           -- a heading that Word numbers like a list item (the list level of the paragraph) is a list of one item; \item \section{} does not compile
+  local out = {}
+  for _, b in ipairs(blocks) do
+    if b.t == "OrderedList" or b.t == "BulletList" then
+      local keep = {}
+      local function flush()
+        if #keep > 0 then
+          out[#out + 1] = b.t == "OrderedList" and pandoc.OrderedList(keep, b.listAttributes) or pandoc.BulletList(keep)
+          keep = {}
+        end
+      end
+      for _, item in ipairs(b.content) do
+        item = lift_headings(item)                  -- a list inside the item: its headings are lifted first
+        local first = item[1]
+        local action = first and first.t == "Div" and action_of(first)
+        if first and (first.t == "Header" or action == "section" or action == "unnumbered-section") then
+          flush()
+          for _, inner in ipairs(item) do out[#out + 1] = inner end
+        else
+          keep[#keep + 1] = item
+        end
+      end
+      flush()
+    else
+      out[#out + 1] = b
+    end
+  end
+  return out
+end
+
+local function strip_leading_breaks(inlines)  -- a paragraph that starts with a line break (also inside its first italic or bold part) makes TeX stop: "There's no line here to end"; a caption is not found
+  while inlines[1] and (inlines[1].t == "LineBreak" or inlines[1].t == "SoftBreak" or inlines[1].t == "Space") do inlines:remove(1) end
+  local first = inlines[1]
+  if first and (first.t == "Emph" or first.t == "Strong" or first.t == "Span" or first.t == "Underline" or first.t == "SmallCaps") then strip_leading_breaks(first.content) end
+end
+
+local function without_leading_breaks(block) strip_leading_breaks(block.content); return block end
+
+local function without_direction(el)         -- pandoc writes right-to-left text as \RL{...} (the package bidi), which the class does not load: the text stays, without the command
+  if el.attributes["dir"] then
+    el.attributes["dir"] = nil
+    return el
+  end
+end
+
 function register(doc)                     -- filter pass 0
   doc = doc:walk{Str = marker_inlines}      -- before the pictures are looked at: a paragraph that is only a chart is a picture of its own, the caption next to it is found
-  doc.blocks = flatten_captions(mark_captions(split_picture_captions(flatten_wrappers(doc.blocks))))
-  doc = doc:walk{Table = function(tbl)       -- examples typed inside table cells are not allowed and not converted: their paragraphs stay plain text
-    return tbl:walk{Div = function(div)
-      local action = action_of(div)
-      if action and action:sub(1, 8) == "example-" then return div.content end
-    end}
+  doc = doc:walk{Span = without_direction, Div = without_direction, Para = without_leading_breaks, Plain = without_leading_breaks}
+  doc.blocks = flatten_captions(mark_captions(split_picture_captions(flatten_wrappers(lift_headings(doc.blocks)))))
+  doc = doc:walk{Table = function(tbl)       -- examples typed inside table cells are not allowed and not converted: their paragraphs stay plain text; an indented paragraph (a block quote for pandoc) is a paragraph
+    return tbl:walk{
+      Div = function(div)
+        local action = action_of(div)
+        if action and action:sub(1, 8) == "example-" then return div.content end
+      end,
+      BlockQuote = function(quote) return quote.content end,
+    }
   end}
   local slugs, used = {}, {}              -- a picture with a short caption is named after it (figures/gregersen-map.png), any other by its number
   for i, b in ipairs(doc.blocks) do
@@ -574,7 +672,20 @@ local function analyze(blocks, parts, subs, depth)       -- the lines of an exam
   end
 end
 
-local function part_text(p) return latex(p.block.content) end
+-- A footnote in a \gll line or its gloss line stops TeX (the alignment loops until the memory is full). The editors put \footnotemark there and the \footnotetext after the example (\z):
+-- the same here; with several notes the marks are numbered one after the other and the texts are numbered back from the counter.
+local pending_notes, note_total = {}, 0
+local function part_text(p)
+  local aligned = p.kind == "source" or p.kind == "gloss"
+  local unquoted = p.block:walk{BlockQuote = function(quote) return quote.content end}   -- an indented paragraph is a block quote for pandoc; \begin{quote} in a line of an example is "not allowed in LR mode"
+  local marked = unquoted:walk{Note = function(note)
+    note_total = note_total + 1
+    if not aligned then return nil end
+    pending_notes[#pending_notes + 1] = {text = (latex(note.content):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")), index = note_total}
+    return pandoc.RawInline("latex", "\\footnotemark{}")
+  end}
+  return latex(marked.content)
+end
 
 local function langinfo_line(text)             -- "Language (Family; source)" -> \langinfo{Language}{Family}{source}
   local lang, family, source = text:match("^([^%(%)]+)%s+%(([^;%(%)]*);%s*(.+)%)$")
@@ -591,7 +702,9 @@ local function render_parts(parts, more)       -- the lines of an example; `more
     local p = parts[i]
     local last = i == n and not more
     local text = part_text(p)
-    if p.kind == "source" and parts[i + 1] and parts[i + 1].kind == "gloss" then
+    if not text:match("%S") and not (p.kind == "source" and parts[i + 1] and parts[i + 1].kind == "gloss") then
+      -- an empty paragraph in the example makes no line (a line of its own with only \\ is "There's no line here to end")
+    elseif p.kind == "source" and parts[i + 1] and parts[i + 1].kind == "gloss" then
       lines[#lines + 1] = "\\gll " .. text .. "\\\\"
       lines[#lines + 1] = "     " .. part_text(parts[i + 1]) .. "\\\\"
       i = i + 1
@@ -613,6 +726,7 @@ local ex_count = 0
 local SUBLIST = {LowerAlpha = true, UpperAlpha = true, LowerRoman = true, UpperRoman = true}
 local function build(number, parts, subs)
   ex_count = number
+  pending_notes, note_total = {}, 0
   local out = {"\\ea\\label{ex:" .. KEY .. ":" .. number .. "}"}
   local more = #subs > 0
   for _, l in ipairs(render_parts(parts, more)) do out[#out + 1] = l end
@@ -623,6 +737,11 @@ local function build(number, parts, subs)
   end
   if more then out[#out + 1] = "\\z" end
   out[#out + 1] = "\\z"
+  for _, note in ipairs(pending_notes) do
+    local back = note_total - note.index        -- notes that come after this one in the example (a \footnote in the translation): the counter has passed them
+    local option = back > 0 and ("[\\numexpr\\value{footnote}-" .. back .. "\\relax]") or ""
+    out[#out + 1] = "\\footnotetext" .. option .. "{" .. note.text .. "}"
+  end
   return pandoc.RawBlock("latex", table.concat(out, "\n"))
 end
 
@@ -755,7 +874,7 @@ function Div(div)
 end
 
 function Header(h)
-  return pandoc.RawBlock("latex", section(h.level, latex({pandoc.Plain(h.content)})))
+  return pandoc.RawBlock("latex", titled(h.level, {pandoc.Plain(h.content)}))
 end
 
 function Span(span)
@@ -765,7 +884,7 @@ end
 return {
   {Pandoc = register},
   {Pandoc = words_per_cell},
-  {Emph = Emph, Underline = Underline, SmallCaps = SmallCaps, Superscript = Superscript, Quoted = Quoted, Span = Span, Note = Note, Image = Image},
+  {Emph = Emph, Underline = Underline, Strikeout = Strikeout, SmallCaps = SmallCaps, Superscript = Superscript, Quoted = Quoted, Span = Span, Note = Note, Image = Image},
   {Pandoc = build_examples},
   {Div = Div, Header = Header, BlockQuote = BlockQuote, BulletList = BulletList, OrderedList = OrderedList},
   {Pandoc = top_level},

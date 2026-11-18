@@ -31,9 +31,10 @@ def tex_of(tmp_path, markdown, **kwargs):
 
 
 def test_character_formatting_and_notes(tmp_path):
-    doc = tex_of(tmp_path, "Some *italic*, [underlined]{.underline} and [small]{.smallcaps} text.[^1]\n\n[^1]: A note.\n")
+    doc = tex_of(tmp_path, "Some *italic*, [underlined]{.underline}, ~~struck~~ and [small]{.smallcaps} text.[^1]\n\n[^1]: A note.\n")
     assert r"\textit{italic}" in doc.text
     assert r"\uline{underlined}" in doc.text
+    assert r"\sout{struck}" in doc.text and r"\st{" not in doc.text   # \st is soul's, the skeleton loads ulem
     assert r"\textsc{small}" in doc.text
     assert r"\footnote{A note.}" in doc.text
     assert "textsuperscript" not in doc.text
@@ -142,6 +143,28 @@ def test_example_paragraphs_make_a_gb4e_example_with_formatting_per_word(tmp_pat
     assert doc.text.index(r"\z") < doc.text.index("After.")
 
 
+def test_right_to_left_text_has_no_rl_command_and_a_paragraph_does_not_start_with_a_line_break(tmp_path):
+    doc = tex_of(tmp_path, "Arabic [مرحبا]{dir=rtl} here.\n\n\\\nStarts with a break.\n")
+    assert "مرحبا" in doc.text and "\\RL" not in doc.text
+    assert "\\\\" not in doc.text
+
+
+def test_strike_through_stops_at_a_subscript_like_underline(tmp_path):
+    doc = tex_of(tmp_path, "A ~~x~2~ y~~ z.\n")
+    assert r"\textsubscript{\sout{2}}" in doc.text and r"\sout{x\textsubscript" not in doc.text
+
+
+def test_footnotes_in_the_gloss_lines_become_marks_with_their_texts_after_the_example(tmp_path):
+    # a \footnote in a \gll line makes TeX run out of memory; the editors write \footnotemark there and \footnotetext after \z
+    doc = tex_of(
+        tmp_path,
+        style("ls_Sourceline", "one[^1] two[^2]") + style("ls_IMT", "a b") + style("ls_Translation", "‘Some text’[^3]") + "After.\n\n[^1]: First note.\n\n[^2]: Second note.\n\n[^3]: Third.\n",
+        key="abc",
+    )
+    assert "\\gll one\\footnotemark{} two\\footnotemark{}\\\\\n     a b\\\\\n\\glt ‘Some text’\\footnote{Third.}\n\\z\n" in doc.text
+    assert "\\z\n\\footnotetext[\\numexpr\\value{footnote}-2\\relax]{First note.}\n\\footnotetext[\\numexpr\\value{footnote}-1\\relax]{Second note.}\nAfter." in doc.text.replace("\n\n", "\n")   # the \footnote of the translation comes after both
+
+
 def test_a_numbered_example_takes_its_number_and_the_paragraphs_after_its_empty_item(tmp_path):
     doc = tex_of(
         tmp_path,
@@ -170,11 +193,34 @@ def test_a_picture_anchored_in_its_caption_paragraph_is_split(tmp_path):
     assert doc.modtext.count(r"\begin{figure}") == doc.modtext.count(r"\end{figure}") == 1
 
 
-def test_an_indented_caption_keeps_its_footnote_and_italics(tmp_path):
-    # Word's caption style is indented: pandoc reads that as a block quote, and the caption (with its footnote) was lost
+def test_an_indented_caption_keeps_its_italics_and_its_footnote_goes_into_a_comment(tmp_path):
+    # Word's caption style is indented: pandoc reads that as a block quote, and the caption was lost. The guidelines do not allow footnotes in captions (and TeX stops at one): the note
+    # is left out, its text follows the float as a comment, the report says so
     doc = tex_of(tmp_path, "![](pic.png)\n\n" + style("caption", "> Figure 2: A *map* of the region.[^1]") + "[^1]: Source: the author.\n", key="abc")
-    assert r"\caption{A \textit{map} of the region.\footnote{Source: the author.}}" in doc.text
+    assert r"\caption{A \textit{map} of the region.}" in doc.text and r"\footnote" not in doc.text
+    assert doc.text.index(r"\end{figure}") < doc.text.index("%% footnote left out") < doc.text.index("Source: the author.")
     assert r"\label{fig:abc:2}" in doc.text and doc.text.count(r"\begin{figure}") == 1
+    assert any("1 footnote in captions or section titles left out" in line for line in doc.report)
+
+
+def test_a_footnote_in_a_section_title_is_left_out_into_a_comment(tmp_path):
+    # the guidelines do not allow it, and TeX does not finish a title with a footnote that holds a \\citet
+    doc = tex_of(tmp_path, "# A title[^1]\n\nText.\n\n[^1]: The note.\n")
+    assert doc.text.startswith("\\section{A title}")
+    assert "%% footnote left out (the guidelines do not allow footnotes in captions or section titles): The note." in doc.text and r"\footnote" not in doc.text
+    assert any("1 footnote in captions or section titles left out" in line for line in doc.report)
+
+
+def test_underlined_text_is_reported_because_the_guidelines_allow_it_only_exceptionally(tmp_path):
+    doc = tex_of(tmp_path, "Some [underlined]{.underline} text.\n")
+    assert r"\uline{underlined}" in doc.text
+    assert any("1 underlined passage:" in line for line in doc.report)
+
+
+def test_underline_stops_at_a_subscript_because_ulem_cannot_hold_one(tmp_path):
+    doc = tex_of(tmp_path, "A [x~2~ y]{.underline} z.\n")
+    assert r"\textsubscript{\uline{2}}" in doc.text   # the underline goes inside the subscript
+    assert r"\uline{x\textsubscript" not in doc.text and r"\uline{\textsubscript" not in doc.text
 
 
 def test_a_figure_without_a_caption_gets_the_placeholder_and_a_numeric_label(tmp_path):

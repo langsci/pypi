@@ -66,7 +66,7 @@ A style that the converter does not know is **reported** and its paragraphs are 
 
 ### Character styles and direct formatting
 
-- *Italic* → `\textit{}`, **bold** → `\textbf{}`, <u>underline</u> → `\uline{}`, small caps → `\textsc{}`.
+- *Italic* → `\textit{}`, **bold** → `\textbf{}`, <u>underline</u> → `\uline{}`, small caps → `\textsc{}`, ~~strike-through~~ → `\sout{}`. The guidelines allow underlining only in very exceptional cases: the report counts the underlined passages, and the sanity check flags `\uline`.
 - Character styles are read by name: `ls_Category` (and grammatical glosses) → small caps; `Emphasis`, `Italic` → italic; `Strong` → bold.
   Technical styles that only carry fonts or links are ignored.
 - Font, size, colour, spacing, alignment and margins are **not** kept. (Colour is lowest priority; it is not converted yet.)
@@ -74,7 +74,7 @@ A style that the converter does not know is **reported** and its paragraphs are 
 
 ### Footnotes, quotation marks, hyphens
 
-Footnotes become `\footnote{}` in place. Typographic quotation marks stay as typed (`“yes”`, `‘no’`, `l’homme`); they are not turned into TeX ligatures.
+Footnotes become `\footnote{}` in place. **The guidelines do not allow footnotes in captions or in section titles.** A footnote in a caption or in a section title is left out (TeX would stop at it, or hang); its text follows the figure, table or title as a comment `%% footnote left out …`, and the report counts these. The sanity check flags footnotes in captions and titles that are typed by hand. A footnote in a line of a gloss example (`\gll`) becomes `\footnotemark` there and `\footnotetext{}` after the example, as the editors do it. Typographic quotation marks stay as typed (`“yes”`, `‘no’`, `l’homme`); they are not turned into TeX ligatures.
 Greek and Cyrillic letters stay Unicode (no `\textgreek`, no maths mode), polytonic Greek included.
 
 ### Numbered examples (glosses)

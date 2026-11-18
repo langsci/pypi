@@ -1,6 +1,6 @@
 """T5 of notes/pandoc_strategy.md section 9: does the LaTeX of the pandoc route compile?
 
-    python pandoc_t5.py CORPUS_DIR [--sample N] [--files a.odt,b.docx] [--out DIR] [--no-compile] [--timeout SECONDS]
+    python pandoc_t5.py CORPUS_DIR [--sample N] [--files a.odt,b.docx | --list FILE] [--out DIR] [--no-compile] [--timeout SECONDS]
 
 CORPUS_DIR holds the manuscripts in `odt/` (as for `pandoc_run.py`). A stratified sample is converted with the pandoc backend, put into the LangSci skeleton
 (`Document.ziptex`) and compiled with `xelatex` (one run, `-interaction=nonstopmode`, shell escape off). The criterion is **no LaTeX error** in the log (a line that
@@ -79,7 +79,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("corpus", type=Path)
     parser.add_argument("--sample", type=int, default=25)
-    parser.add_argument("--files", help="comma-separated names in CORPUS/odt instead of the sample")
+    parser.add_argument("--files", help="comma-separated names in CORPUS/odt instead of the sample (a name with a comma needs --list)")
+    parser.add_argument("--list", type=Path, help="a file with one name in CORPUS/odt on each line, instead of the sample")
     parser.add_argument("--out", type=Path, default=Path(tempfile.mkdtemp(prefix="langsci-t5-")))
     parser.add_argument("--no-compile", action="store_true")
     parser.add_argument("--timeout", type=int, default=120)
@@ -90,7 +91,10 @@ def main() -> int:
 
     with open(HERE / "odt_features.csv", encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
-    names = args.files.split(",") if args.files else sample(rows, args.sample)
+    if args.list:
+        names = [line for line in args.list.read_text(encoding="utf-8").splitlines() if line.strip()]
+    else:
+        names = args.files.split(",") if args.files else sample(rows, args.sample)
     skeleton = HERE.parents[1] / "src" / "langsci" / "conversion" / "skeleton"
     compile_it = not args.no_compile and shutil.which("xelatex") is not None
     if not args.no_compile and not compile_it:
@@ -103,9 +107,10 @@ def main() -> int:
         work = project.with_suffix(".work")
         shutil.rmtree(work, ignore_errors=True)
         work.mkdir(parents=True)
+        (work / "zip").mkdir()
         try:
             document = convert(str(source), wd=str(work), tmpdir=str(work), converter="pandoc")
-            document.ziptex(skeletondir=str(skeleton), outdir=str(work), workdir=str(work))
+            document.ziptex(skeletondir=str(skeleton), outdir=str(work / "zip"), workdir=str(work))
         except Exception as error:  # noqa: BLE001 - a conversion that fails is a result of this test
             report.append(f"{name}: CONVERSION FAILED: {type(error).__name__}: {str(error)[:200]}")
             failed += 1
