@@ -9,10 +9,9 @@
 <p><label for="docfile">Choose a file ({{ suffixes }}): a Word file (<code>.docx</code>) or a LibreOffice file (<code>.odt</code>). Password-protected and damaged files are not supported.</label><br>
 <input id="docfile" name="docfile" type="file" accept="{{ suffixes }}" required></p>
 {% if converters|length > 1 %}
-<p><label for="converter">Converter</label>
-<select id="converter" name="converter">
-{% for name in converters %}<option value="{{ name }}"{% if name == default_converter %} selected{% endif %}>{{ converter_names.get(name, name) }}</option>
-{% endfor %}</select></p>
+<fieldset class="converters"><legend>Converter</legend>
+{% for name in converters %}<label><input type="radio" name="converter" value="{{ name }}"{% if name == default_converter %} checked{% endif %}> {{ converter_names.get(name, name) }}</label><br>
+{% endfor %}</fieldset>
 {% endif %}
 <p><label for="key">Author key (optional)</label>
 <input id="key" name="key" type="text" size="14" maxlength="30" pattern="[a-z][a-z0-9]*" placeholder="smith" aria-describedby="keyhelp"><br>

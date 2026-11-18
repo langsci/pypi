@@ -37,6 +37,8 @@ AUTH_USER=""
 AUTH_PASSWORD=${LANGSCI_AUTH_PASSWORD:-}   # better than --auth-password: a command line is visible to every user of the machine
 AUTH_FILE=""    # remembered: the htpasswd file in use (empty: no login)
 NO_AUTH=0
+NO_MTA=""         # remembered: --no-mta
+MAIL_TEST=0       # not remembered: send a test mail and stop
 OTC_MOUNT=""      # remembered: the second mount point for the Open Text Collections pages (empty: none)
 OTC_SITE_URL=""   # remembered: scheme and host of the Open Text Collections site
 NO_OTC=0
@@ -79,6 +81,8 @@ Options (defaults in brackets):
   --tls-dry-run        with --tls: do the whole request on Let's Encrypt's test server (no certificate is stored, nothing is changed), to see that it works
   --hsts               with --tls: send Strict-Transport-Security (browsers then use https only, for a year: switch on when https works)
   --no-tls             back to http (the certificate and its renewal stay; certbot delete --cert-name NAME removes them)
+  --no-mta             do not install exim4 (cron mails the reports through the sendmail that is there; without one they are lost) [exim4 is installed if there is no sendmail]
+  --mail-test          send a test mail to --mail (the way cron does) and show the result; changes nothing else
 EOF
 }
 
@@ -123,11 +127,25 @@ while [ $# -gt 0 ]; do
         --no-tls) TLS=0; HSTS=0; shift ;;
         --hsts) HSTS=1; shift ;;
         --tls-email) TLS_EMAIL=${2:?--tls-email needs an address}; shift 2 ;;
+        --no-mta) NO_MTA=--no-mta; shift ;;
+        --mail-test) MAIL_TEST=1; shift ;;
         --tls-dry-run) TLS_DRY_RUN=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) usage >&2; die "unknown option: $1" ;;
     esac
 done
+if [ "$MAIL_TEST" = 1 ]; then
+    # the way cron sends the reports: through sendmail; -v shows the conversation with the receiving server (exim), so that a rejection is seen at once
+    command -v sendmail >/dev/null || die "there is no sendmail on this machine: cron cannot mail the reports (install without --no-mta)"
+    HOST=$(hostname -f)
+    {
+        printf 'From: LangSci web services <langsciweb@%s>\nTo: %s\nSubject: [langsci-web] test mail from %s\n\n' "${SERVER_NAME:-$HOST}" "$MAIL" "$HOST"
+        echo "This is a test of the mails that the LangSci web services send (the daily problem report and the weekly summary, see web/docs/logging.md)."
+        echo "Sent $(date -u +%FT%TZ) from $HOST with sendmail. If you read this, the reports arrive."
+    } | sendmail -t -oi -odf -v
+    echo "test mail handed over to $MAIL; the log of exim4 is /var/log/exim4/mainlog"
+    exit 0
+fi
 if [ "$NO_OTC" = 1 ]; then OTC_MOUNT=""; OTC_SITE_URL=""; fi
 if [ "$TLS" = 1 ] || [ "$HSTS" = 1 ]; then
     [ -n "$SERVER_NAME" ] || die "--tls and --hsts need --server-name (e.g. --server-name langsci.press)"
@@ -186,6 +204,27 @@ if [ "$SKIP_SYSTEM" = 0 ]; then
     apt-get install -y --no-install-recommends texlive-xetex texlive-latex-extra texlive-fonts-recommended texlive-fonts-extra texlive-science \
         texlive-pstricks texlive-publishers texlive-bibtex-extra texlive-lang-european texlive-plain-generic biber latexmk make ghostscript \
         libreoffice-writer-nogui fonts-croscore fonts-dejavu-mono
+    if [ -z "$NO_MTA" ] && ! command -v sendmail >/dev/null; then
+        # The cron reports are mailed by cron through /usr/sbin/sendmail; a Debian server has none, and cron then discards the output. exim4 as an
+        # "internet site" delivers straight to the MX of the recipient (port 25 outbound; no relay account needed). It is not open to the world: it
+        # listens on 127.0.0.1 and ::1 only (dc_local_interfaces), takes mail from this machine only, and relays for nobody (dc_relay_nets and
+        # dc_relay_domains are empty); docs/logging.md shows how to check that from outside.
+        step "mail: exim4 (sends the reports; listens on localhost only)"
+        MAILNAME=${SERVER_NAME:-$(hostname -f)}
+        debconf-set-selections <<EOF
+exim4-config exim4/dc_eximconfig_configtype select internet site; mail is sent and received directly using SMTP
+exim4-config exim4/dc_local_interfaces string 127.0.0.1 ; ::1
+exim4-config exim4/mailname string $MAILNAME
+exim4-config exim4/dc_other_hostnames string
+exim4-config exim4/dc_relay_nets string
+exim4-config exim4/dc_relay_domains string
+exim4-config exim4/dc_minimaldns boolean false
+exim4-config exim4/dc_postmaster string $MAIL
+exim4-config exim4/hide_mailname boolean false
+exim4-config exim4/use_split_config boolean false
+EOF
+        DEBIAN_FRONTEND=noninteractive apt-get install -y exim4-daemon-light
+    fi
     if [ "$TLS" = 1 ]; then
         step "certbot"
         apt-get install -y certbot
@@ -315,7 +354,7 @@ fi
 # itself is copied to PREFIX/install.sh, so that a later run needs no checkout: PREFIX/install.sh [--langsci-pypi | --langsci-path DIR]
 {
     echo "# options of the last run of install.sh; edit or delete freely"
-    for name in PREFIX DATA_DIR CONF_DIR APACHE_DIR CRON_DIR LOGROTATE_DIR SERVICE_USER MAIL PUBLIC_URL MOUNT PYTHON NO_SANDBOX NO_W2L AUTH_FILE OTC_MOUNT OTC_SITE_URL LANGSCI_SOURCE LANGSCI_PATH LANGSCI_VERSION SERVER_NAME TLS HSTS TLS_EMAIL; do
+    for name in PREFIX DATA_DIR CONF_DIR APACHE_DIR CRON_DIR LOGROTATE_DIR SERVICE_USER MAIL NO_MTA PUBLIC_URL MOUNT PYTHON NO_SANDBOX NO_W2L AUTH_FILE OTC_MOUNT OTC_SITE_URL LANGSCI_SOURCE LANGSCI_PATH LANGSCI_VERSION SERVER_NAME TLS HSTS TLS_EMAIL; do
         printf '%s=%q\n' "$name" "${!name}"
     done
 } > "$CONF_DIR/install.env"

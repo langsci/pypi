@@ -61,10 +61,11 @@ MINIMAL_DOCX = {"[Content_Types].xml": b"<Types/>", "word/document.xml": b"<w:do
 # --- the form --------------------------------------------------------------------------------------------------------------
 
 
-def test_the_form_offers_docx_both_converters_and_the_key(client):
+def test_the_form_offers_docx_both_converters_as_radio_buttons_with_pandoc_checked_and_the_key(client):
     html = page(client.get("/"))
     assert 'accept=".odt, .docx"' in html
-    assert '<option value="w2l" selected>' in html and '<option value="pandoc">' in html
+    assert 'type="radio" name="converter" value="pandoc" checked' in html and 'type="radio" name="converter" value="w2l">' in html
+    assert html.index('value="pandoc"') < html.index('value="w2l"')
     assert 'name="key"' in html and "Password-protected and damaged files are not supported" in html
 
 
@@ -72,6 +73,11 @@ def test_a_server_with_one_converter_has_no_choice(tmp_path):
     client = create_app({"DATA_DIR": str(tmp_path), "DOC2TEX_CONVERTERS": ["pandoc"], "DOC2TEX_CONVERTER": "pandoc"}).test_client()
     html = page(client.get("/"))
     assert 'name="converter"' not in html and 'name="key"' in html
+
+
+def test_writer2latex_reads_odt_only(client):
+    response = upload(client, "/doc2tex", "docfile", "p.docx", docx_bytes(MINIMAL_DOCX), converter="w2l")
+    assert response.status_code == 400 and "LibreOffice files (.odt) only" in page(response)
 
 
 def test_unknown_converters_bad_keys_and_other_suffixes_are_refused(client):

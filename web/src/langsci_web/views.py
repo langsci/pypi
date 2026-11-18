@@ -99,7 +99,10 @@ def _finish(job, kind: str, title: str, repo: dict | None = None, query: dict | 
 
 # --- home ------------------------------------------------------------------------------------------------------------------
 
-CONVERTER_NAMES = {"w2l": "Writer2LaTeX (the converter used so far)", "pandoc": "pandoc (new; reads Word files directly)"}
+CONVERTER_NAMES = {
+    "pandoc": "pandoc (reads Word and LibreOffice files; the converter that is developed further: please tell us what you miss)",
+    "w2l": "Writer2LaTeX (the converter used so far; LibreOffice files only)",
+}
 
 
 @bp.get("/")
@@ -127,12 +130,14 @@ KEY_PATTERN = re.compile(r"[a-z][a-z0-9]{0,29}")
 VALIDATORS = {".odt": validate_odt, ".docx": validate_docx}
 
 
-def _doc2tex_options(form) -> tuple[str, str | None]:
-    """The converter and the author key of the form (both optional): the converter must be one that this server offers, the key is
-    lower case letters and digits (it becomes part of the labels, `ex:smith:1`, and of the names of the pictures)"""
+def _doc2tex_options(form, suffix: str) -> tuple[str, str | None]:
+    """The converter and the author key of the form (both optional): the converter must be one that this server offers (Writer2LaTeX only reads odt),
+    the key is lower case letters and digits (it becomes part of the labels, `ex:smith:1`, and of the names of the pictures)"""
     converter = (form.get("converter") or _cfg("DOC2TEX_CONVERTER")).strip()
     if converter not in _cfg("DOC2TEX_CONVERTERS"):
         raise UserError("This converter is not offered.")
+    if converter == "w2l" and suffix != ".odt":
+        raise UserError("Writer2LaTeX reads LibreOffice files (.odt) only. Choose pandoc for a Word file.")
     key = (form.get("key") or "").strip().lower()
     if key and not KEY_PATTERN.fullmatch(key):
         raise UserError("The author key may only have the letters a-z and digits, start with a letter and be at most 30 characters long (for example smith).")
@@ -145,7 +150,7 @@ def doc2tex():
     if storage is None or not storage.filename:
         raise UserError("You did not choose a file.")
     suffix = check_suffix(storage.filename, _cfg("UPLOAD_SUFFIXES"))
-    converter, key = _doc2tex_options(request.form)
+    converter, key = _doc2tex_options(request.form, suffix)
     job = _new_job("doc2tex")
     with _guard(job):
         path = job.input / f"upload{suffix}"

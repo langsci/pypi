@@ -127,14 +127,14 @@ def captions_and_references(modtext):
 \\caption{\2}\n\\label{tab:key:\1}\n\\end{table}",
         ),
         # do not add } after tabular
-        ("Table ([0-9]+)", "\\\\tabref{tab:key:\\1}"),
+        (r"Table[ ~\u00a0]([0-9]+)", "\\\\tabref{tab:key:\\1}"),
         (
             "\nFigure ([0-9]+)[\\.:] *(.*?)\n",
             r"\\begin{figure}\n\\caption{\2}\n\\label{fig:key:\1}\n\\end{figure}",
         ),
-        ("Figure ([0-9]+)", "\\\\figref{fig:key:\\1}"),
-        (r"Section ([0-9\.]*[0-9])", "\\\\sectref{sec:key:\\1}"),
-        (r"§ *([0-9\.]*[0-9])", "\\\\sectref{sec:key:\\1}"),
+        (r"Figure[ ~\u00a0]([0-9]+)", "\\\\figref{fig:key:\\1}"),
+        (r"Section[ ~\u00a0]([0-9\.]*[0-9])", "\\\\sectref{sec:key:\\1}"),   # pandoc writes a non-breaking space as ~
+        (r"§[ ~\u00a0]*([0-9\.]*[0-9])", "\\\\sectref{sec:key:\\1}"),
         (r" \(([0-9][0-9]?[0-9]?[a-h]?)\)", " \\\\REF{ex:key:\\1}"),
     ]:
         modtext = re.sub(old, new, modtext)

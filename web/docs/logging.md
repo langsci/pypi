@@ -100,3 +100,27 @@ Expected load is about a dozen requests a day, so the aim is *noticing breakage*
 Retention as proposed: event log 52 weeks (no personal data), Apache access log 14 days (has addresses), Apache error log 30 days, job directories 24 h,
 repository checkouts six months. The weekly numbers (uploads per tool) may be shared with the press team: the event log has no personal data.
 Known blind spot of this choice: if Apache or the whole machine is down, no mail is sent; users will notice before the logs do.
+
+## How the mails are sent
+
+```
+cron (/etc/cron.d/langsci-web, MAILTO=info@langsci-press.org)
+  -> runs `python -m langsci_web.report ...` as the user langsciweb; whatever the command prints is the body of the mail
+  -> /usr/sbin/sendmail (cron calls it itself)  -> exim4 on this machine  -> looks up the MX of langsci-press.org (mail.fu-berlin.de) -> SMTP on port 25
+```
+
+- **What is mailed.** Two cron lines: every day at 07:00 `report --since 1d --alerts-only` (it prints nothing on a quiet day, and cron mails only output: no mail then),
+  and on Mondays at 07:00 `report --since 7d` (the weekly summary, always). Nothing else sends mail: the web application itself does not.
+- **Who sends.** `install.sh` installs **exim4** (`exim4-daemon-light`) if the machine has no `sendmail`, as an "internet site": it delivers straight to the receiving server,
+  so no relay account or password is needed; the machine only needs outbound port 25 (Hetzner Cloud allows it for this server; a provider that blocks it needs a relay: `dpkg-reconfigure exim4-config`,
+  "mail sent by smarthost"). `--no-mta` leaves the mail system alone (then cron mails through whatever `sendmail` there is; without one the output is lost, silently).
+- **From and To.** The sender is `langsciweb@<server name>` (the mailname is the `--server-name`, or the host name), the recipient `--mail` (default `info@langsci-press.org`).
+  The receiving side checks the sender's domain: the SPF record of that domain should list this server (`ip4:<address>`), else the mails may be marked as spam or refused. The reports go to
+  the office; the domain `langsci-press.org` is handled by FU Berlin (SPF `-all`), but the sender here is the server's own domain.
+- **Not open to the world.** exim listens on `127.0.0.1` and `::1` only (`dc_local_interfaces`), accepts mail from this machine only and relays for nobody (`dc_relay_nets`, `dc_relay_domains` empty).
+  Check on the server: `ss -ltn | grep ':25 '` shows only 127.0.0.1 and [::1]; from another machine `nc -vz <server address> 25` is refused (and `exim4 -bP local_interfaces` says the same).
+- **Test.** `sudo /opt/langsci-web/install.sh --mail-test` sends a test mail to `--mail` the way cron does and shows the conversation with the receiving server (`250 OK` at the end = accepted);
+  the log is `/var/log/exim4/mainlog`, the queue `exim4 -bp` (empty = nothing waits). To test cron itself put a line `* * * * * langsciweb echo test` into a file in `/etc/cron.d/` for a minute, with `MAILTO` set, and remove it.
+- **If mails do not come.** `exim4 -bp` (queue: a message that waits has a reason in `/var/log/exim4/mainlog` or `exim4 -Mvl <id>`: greylisting is retried by itself, a `550`/`SPF` refusal needs the DNS entry above),
+  `grep CRON /var/log/syslog` (or `journalctl -u cron`) for "No MTA installed, discarding output" (no `sendmail`: install without `--no-mta`), and the spam folder of the office.
+- **Blind spot** (as decided above): if the server or Apache is down no mail is sent, and a mail that is refused by the receiving server is only visible in `mainlog`.

@@ -72,11 +72,11 @@ DEFAULTS = {
     # is a larger attack surface and has no structure check: not offered by default). The pandoc converter reads both; w2l reads
     # odt directly and docx through LibreOffice.
     "UPLOAD_SUFFIXES": [".odt", ".docx"],
-    # The converters of doc2tex that the form offers (the first one that is installed on the server should be the default), and the
-    # default one. "w2l" is Writer2LaTeX (Java), the former converter; "pandoc" is the new one (pandoc and, for odt, LibreOffice). A
-    # server without Java sets ["pandoc"]. The default changes to "pandoc" when the pandoc route is the default of the library.
-    "DOC2TEX_CONVERTERS": ["w2l", "pandoc"],
-    "DOC2TEX_CONVERTER": "w2l",
+    # The converters of doc2tex that the form offers as radio buttons (the first is the default of the form unless DOC2TEX_CONVERTER says otherwise) and the
+    # default one. "pandoc" is the converter that is developed further (pandoc and, for odt, LibreOffice); "w2l" is Writer2LaTeX (Java), the former
+    # converter, offered for odt files only (a docx is converted by pandoc). A server without Java sets ["pandoc"].
+    "DOC2TEX_CONVERTERS": ["pandoc", "w2l"],
+    "DOC2TEX_CONVERTER": "pandoc",
     "GITHUB_ORGANISATION": "langsci",
     "OVERLEAF_TOKEN_FILE": None,  # file with the Overleaf git token; None switches the Overleaf check off
     # --- logging (see web/docs/webapp.md) ----------------------------------------------------------------------------

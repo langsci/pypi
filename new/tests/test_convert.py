@@ -87,6 +87,20 @@ BODY = "Some text of the chapter.\n\n" * 40
 ENTRIES = "Smith, John. 2001. A title. London: Pub.\nJones, Ann. 2005. Another title. Paris: Press.\n"
 
 
+
+@pytest.mark.parametrize("text, expected", [
+    ("see § 2.1.", r"see \sectref{sec:key:2.1}."),
+    ("see §2.1", r"see \sectref{sec:key:2.1}"),
+    ("see §~2.1", r"see \sectref{sec:key:2.1}"),   # pandoc writes a non-breaking space as ~
+    ("see Section\u00a02.1", r"see \sectref{sec:key:2.1}"),
+    ("Figure~3 and Table~4", r"\figref{fig:key:3} and \tabref{tab:key:4}"),
+    ("Sections 2.1 and 2.2", "Sections 2.1 and 2.2"),
+])
+def test_references_to_sections_figures_and_tables_with_a_non_breaking_space(text, expected):
+    from langsci.conversion.markup import captions_and_references
+
+    assert captions_and_references(text) == expected
+
 @pytest.mark.parametrize(
     "heading",
     [
