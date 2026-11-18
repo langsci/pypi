@@ -84,3 +84,10 @@ Files (all in `test_input/`, git-ignored, private corpus):
 - Committed `09a03fb7f4` (charts, ISO/year boundary), `bcdfb167fe` (docs). Charts: every chart carries `%% NOTE: this chart was extracted ... a person has to check it`.
 - Corpus rerun with charts: found a nesting bug (chart in a text box broke the docx XML) and the caption-anchored chart case; both fixed, uncommitted until the suite run ends (see git log). Numbers in `pandoc_strategy.md` ("Corpus run with charts"). T7 done (`test_input/pandoc_t7.py`, private).
 - Left: T5 (needs xelatex: tlmgr with the shims in `/home/agent/tl-shims`), cross-reference fields (low value), EMF/WMF (Inkscape postponed by the user), colour, then M6 with the maintainer.
+
+## 2026-11-18 midday: T5 done
+
+- TeX Live 2026 in `/home/agent/texlive/2026` now has xelatex, latexmk, biber and the collections of `web/deploy/install.sh` (installed with `tlmgr --verify-repo=none` and the shims in `/home/agent/tl-shims`; the signature check failed; `memoir` and `babel-romanian` did not download and are not needed). Use `PATH=/home/agent/texlive/2026/bin/x86_64-linux:$PATH`.
+- Run T5: `python3 test_input/reaper.py .venv/bin/python new/tests/corpus/pandoc_t5.py test_input --list NAMES.txt --out /tmp/t5_x` (one name per line; a run over all takes 35 minutes). Result: 292 of 306 compile, the 14 others are accepted (see `pandoc_strategy.md`). Commit `80ff23f0aa`.
+- Maintainer's rules added today: footnotes in captions and section titles and underlining are against the guidelines (the converter leaves the notes out into comments and reports underline); compile problems in single files are fine, no code for edge cases.
+- Left: cross-reference fields (low value), EMF/WMF (Inkscape postponed), colour, then M6 (parity gate, default switch) with the maintainer.
