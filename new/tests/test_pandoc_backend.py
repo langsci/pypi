@@ -301,3 +301,49 @@ def test_polytonic_greek_stays_unicode_as_typed(tmp_path):
     doc = tex_of(tmp_path, text + "\n")
     assert text in doc.text
     assert "textgreek" not in doc.text and "$" not in doc.text
+
+
+CHART = (
+    '<?xml version="1.0"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart>'
+    '<c:plotArea><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:ser><c:tx><c:strRef><c:strCache><c:pt idx="0"><c:v>2020</c:v></c:pt></c:strCache></c:strRef></c:tx>'
+    '<c:cat><c:strRef><c:strCache><c:pt idx="0"><c:v>North</c:v></c:pt><c:pt idx="1"><c:v>South</c:v></c:pt></c:strCache></c:strRef></c:cat>'
+    '<c:val><c:numRef><c:numCache><c:pt idx="0"><c:v>12</c:v></c:pt><c:pt idx="1"><c:v>7</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>'
+)
+
+
+def with_chart(docx: Path, placeholder: str) -> Path:
+    """`docx` with the paragraph `placeholder` replaced by a drawing that points to a chart part (what Word writes for a chart)."""
+    import re
+    import zipfile
+
+    target = docx.with_name("chart.docx")
+    with zipfile.ZipFile(docx) as source, zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as out:
+        for info in source.infolist():
+            data = source.read(info.filename)
+            if info.filename == "word/document.xml":
+                drawing = (
+                    '<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+                    '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rIdChart1"/>'
+                    "</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"
+                )
+                data = re.sub(r"<w:r>(?:(?!</w:r>).)*" + placeholder + r".*?</w:r>", lambda _: drawing, data.decode("utf-8"), flags=re.S).encode("utf-8")
+            if info.filename == "word/_rels/document.xml.rels":
+                data = data.decode("utf-8").replace("</Relationships>", '<Relationship Id="rIdChart1" Type="chart" Target="charts/chart1.xml"/></Relationships>').encode("utf-8")
+            out.writestr(info.filename, data)
+        out.writestr("word/charts/chart1.xml", CHART)
+    return target
+
+
+def test_a_chart_of_a_docx_is_a_figure_with_pgfplots_code_and_its_caption(tmp_path):
+    docx = with_chart(make_docx(tmp_path, "Intro.\n\nCHARTHERE\n\n" + style("caption", "Figure 2: Speakers per region") + "After.\n"), "CHARTHERE")
+    doc = convert(docx, tmpdir=tmp_path, converter="pandoc", key="abc")
+    assert doc.text.count(r"\begin{figure}") == 1 and r"\begin{tikzpicture}" in doc.text and "symbolic x coords={North,South}" in doc.text
+    assert doc.text.index(r"\begin{tikzpicture}") < doc.text.index(r"\caption{Speakers per region}") and r"\label{fig:abc:2}" in doc.text
+    assert "LSPCHART" not in doc.text and "drawing missing" not in doc.text
+    assert doc.packages == "\\usepackage{langsci-plot}\n"
+    assert doc.text.count("%% NOTE: this chart was extracted") == 1 and "faulty" in doc.text  # a person has to check it
+    assert any("1 chart was extracted from the document by a program" in line and "faulty" in line for line in doc.report)
+
+
+def test_a_document_without_charts_needs_no_plot_package(tmp_path):
+    assert tex_of(tmp_path, "Just text.\n").packages == ""

@@ -19,6 +19,9 @@ from langsci.latex.texpatterns import CAPITALISED_BEFORE_YEAR, not_an_author_loo
         "Since 1999 and until 2001",
         "Seit 2000, im Dezember 2001",
         "Windows 2000",
+        "Roles aligned with ISO 17100/18587 standards",  # not the author SO, not the year 1710
+        "Smith 17100 is a number",
+        "xSmith 1999",
     ],
 )
 def test_a_word_that_is_no_author_before_a_year_makes_no_citation(text):

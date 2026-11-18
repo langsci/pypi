@@ -10,11 +10,13 @@ import re
 
 from langsci.bib import bibtools
 from langsci.conversion.converter_helpers import authorchars as _authorchars
-from langsci.conversion.converter_helpers import yearchars
+from langsci.conversion.converter_helpers import yearchars as _yearchars
 from langsci.latex.texpatterns import not_an_author_lookahead
 
-# "In 1999", "November 2000": a capitalised word before a year that is no author's name is not a citation (`langsci.latex.texpatterns.CAPITALISED_BEFORE_YEAR`)
-authorchars = not_an_author_lookahead() + _authorchars
+# "In 1999", "November 2000": a capitalised word before a year that is no author's name is not a citation (`langsci.latex.texpatterns.CAPITALISED_BEFORE_YEAR`).
+# An author name starts at the beginning of a word (`ISO 17100` is not the author `SO`) and a year is not the beginning of a longer number (`17100` is not `1710`).
+authorchars = r"(?<!\w)" + not_an_author_lookahead() + _authorchars
+yearchars = _yearchars + r"(?![0-9])"
 
 
 def citations_and_examples(modtext):

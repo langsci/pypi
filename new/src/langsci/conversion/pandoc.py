@@ -23,6 +23,7 @@ import unicodedata
 from importlib.resources import as_file, files
 from pathlib import Path
 
+from langsci.conversion import charts
 from langsci.conversion.converter import RawConversion
 from langsci.conversion.styles import UnknownStyles, classify
 
@@ -67,6 +68,9 @@ def _text_notes(tex: str) -> list[str]:
     missing = tex.count("%% drawing missing")
     if missing:
         notes.append(f"{missing} picture{'s' if missing > 1 else ''} could not be converted (drawings and formulas of the word processor): search for '%% drawing missing'")
+    extracted = tex.count(charts.REVIEW_NOTE)
+    if extracted:
+        notes.append(f"{extracted} chart{'s were' if extracted > 1 else ' was'} extracted from the document by a program (plain bar, line, scatter and pie charts; data, titles and axis labels only): it can be faulty, check {'each against its' if extracted > 1 else 'it against the'} original; search for '%% NOTE: this chart'")
     return notes
 
 
@@ -198,6 +202,10 @@ def run(fn, wd=None, tmpdir=False, key=None) -> RawConversion:
                     raise ProgramMissing("LibreOffice (soffice) is needed to read a .doc file")
                 document, reader, options = source, "odt", []
                 report.append("LibreOffice is not available: pandoc's own odt reader was used; styles, underline and small caps are lost")
+        chart_count = 0
+        if reader == "docx+styles":  # charts: pandoc drops them; they become pgfplots code at the place of a marker (langsci.conversion.charts)
+            document, chart_count, chart_problems = charts.extract(document, scratch_dir / "charts", source if source.suffix == ".odt" else None)
+            report += chart_problems
         found, blocks = styles_of(document, reader)
         unknown = UnknownStyles()
         rows = []
@@ -214,6 +222,8 @@ def run(fn, wd=None, tmpdir=False, key=None) -> RawConversion:
         figures.mkdir(exist_ok=True)
         author_key = key or derive_key(blocks, source)
         env = {**os.environ, "LSP_STYLE_TSV": str(styles_file), "LSP_KEY": author_key, "LSP_FIGURES": str(figures), "LSP_PLACEHOLDER": PLACEHOLDER_CAPTION}
+        if chart_count:
+            env["LSP_CHARTS"] = str(scratch_dir / "charts")
         with as_file(files("langsci.conversion").joinpath("data", "langsci.lua")) as lua:
             result = _run([pandoc_program(), "-f", reader, *WRITER, *options, f"--lua-filter={lua}", str(document)], env=env)
     if made_figures and not any(figures.iterdir()):
@@ -221,7 +231,7 @@ def run(fn, wd=None, tmpdir=False, key=None) -> RawConversion:
     report += unknown.lines()
     report += _text_notes(result.stdout)
     report += [line for line in result.stderr.splitlines() if line.strip()]
-    return RawConversion("", "", "", "", result.stdout.rstrip() + "\n", tuple(report), figures if figures.exists() else None, author_key)
+    return RawConversion("", "", charts.PACKAGES if chart_count else "", "", result.stdout.rstrip() + "\n", tuple(report), figures if figures.exists() else None, author_key)
 
 
 class PandocConverter:

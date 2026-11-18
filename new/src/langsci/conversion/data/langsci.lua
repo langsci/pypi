@@ -295,6 +295,7 @@ end
 -- paragraph of the document's top level goes into a figure float (with its caption); any other (in a table cell, a list, a line of text) is an \includegraphics in place.
 local INCLUDABLE = {png = true, jpg = true, jpeg = true, pdf = true}
 local FIGURES = os.getenv("LSP_FIGURES")        -- the directory the pictures are written to (they are read from the media of the document)
+local CHARTS = os.getenv("LSP_CHARTS")           -- the directory of the pgfplots code of the charts of the document (chart-N.tex), if it has charts
 local pictures, figure_srcs, figure_count = {}, {}, 0
 
 local function save_media(src, name)
@@ -411,8 +412,20 @@ local function flatten_captions(blocks)   -- a caption is one paragraph of inlin
   end
   return out
 end
+
+local function chart_markers(blocks)    -- a paragraph that is only a marker of a chart (`LSPCHART3`, see langsci.conversion.charts) is a picture, so that the caption next to it is found
+  if not CHARTS then return blocks end
+  for i, b in ipairs(blocks) do
+    if b.t == "Para" or b.t == "Plain" then
+      local n = pandoc.utils.stringify(b):match("^%s*LSPCHART(%d+)%s*$")
+      if n then blocks[i] = pandoc.Para({pandoc.Image({}, "lspchart:" .. n)}) end
+    end
+  end
+  return blocks
+end
+
 function register(doc)                     -- filter pass 0
-  doc.blocks = flatten_captions(mark_captions(split_picture_captions(flatten_wrappers(doc.blocks))))
+  doc.blocks = flatten_captions(mark_captions(split_picture_captions(chart_markers(flatten_wrappers(doc.blocks)))))
   doc = doc:walk{Table = function(tbl)       -- examples typed inside table cells are not allowed and not converted: their paragraphs stay plain text
     return tbl:walk{Div = function(div)
       local action = action_of(div)
@@ -433,7 +446,12 @@ function register(doc)                     -- filter pass 0
     end
   end
   doc:walk{Image = function(img)
-    if not pictures[img.src] then
+    if img.src:match("^lspchart:") then       -- a chart (langsci.conversion.charts): no file, its pgfplots code is in $LSP_CHARTS/chart-N.tex
+      local f = CHARTS and io.open(CHARTS .. "/chart-" .. img.src:sub(10) .. ".tex", "r")
+      local code = f and f:read("a")
+      if f then f:close() end
+      pictures[img.src] = {chart = code and (code:gsub("%s+$", "")) or "%% chart missing"}
+    elseif not pictures[img.src] then
       figure_count = figure_count + 1
       local ext = (img.src:match("%.([%w]+)$") or ""):lower()
       local name = string.format("figures/%s-%s.%s", KEY, slugs[img.src] or figure_count, ext)
@@ -450,6 +468,7 @@ end
 function Image(img)                        -- a picture in a cell, a list or a line of text
   local p = pictures[img.src]
   if figure_srcs[img.src] or not p then return nil end
+  if p.chart then return pandoc.RawInline("latex", "\n" .. p.chart .. "\n") end
   if INCLUDABLE[p.ext] then return pandoc.RawInline("latex", "\\includegraphics[width=\\linewidth]{" .. p.name .. "}") end
   return pandoc.RawInline("latex", "\n%% drawing missing: " .. img.src .. "\n")   -- emf, wmf, ...: not converted (see notes/pandoc_strategy.md, section 12)
 end
@@ -680,7 +699,9 @@ function top_level(doc)
       for _, img in ipairs(images) do
         local p = pictures[img.src]
         local width = #images == 1 and "\\textwidth" or string.format("%.2f\\textwidth", 0.95 / #images)
-        if INCLUDABLE[p.ext] then
+        if p.chart then
+          includes[#includes + 1] = p.chart
+        elseif INCLUDABLE[p.ext] then
           includes[#includes + 1] = "\\includegraphics[width=" .. width .. "]{" .. p.name .. "}  % " .. img.src
         else
           includes[#includes + 1] = "%% drawing missing: " .. img.src
