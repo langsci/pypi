@@ -4,10 +4,10 @@
 
 | set | what | different strings | occurrences |
 |---|---|---|---|
-| A | known in bibnouns | 5276 | 121143 |
+| A | known in bibnouns | 5932 | 124414 |
 | P | capital after the first letter: rule `bibtools.protect` | 4007 | 25725 |
-| B | common words falsely braced | 4196 | 127220 |
-| C | remainder | 14531 | 35993 |
+| B | common words falsely braced | 4195 | 127215 |
+| C | remainder | 13876 | 32727 |
 | F | fragments of the old inner-capital rule | 88 | 158 |
 | D | dropped on purpose (bibnouns.EXCLUDES) | 100 | 3193 |
 

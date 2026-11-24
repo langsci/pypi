@@ -59,7 +59,7 @@ DAYS = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split()
 GERMAN = "Januar Februar März Mai Juni Juli Oktober Dezember Montag Dienstag Mittwoch Donnerstag Freitag Samstag Sonnabend Sonntag".split()
 
 
-@pytest.mark.parametrize("word", MONTHS + DAYS + GERMAN)
+@pytest.mark.parametrize("word", MONTHS + DAYS + [day + "s" for day in DAYS] + GERMAN)
 def test_every_month_and_every_day_of_the_week_is_in_calendar_only(word):
     assert lists_with(word) == ["CALENDAR"]
     assert f"{{{word}}}" in names_only(f"Held on {word} in Berlin")
