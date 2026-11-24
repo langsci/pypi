@@ -340,12 +340,12 @@ def test_a_title_of_a_record_is_protected_in_the_normalized_file():
 @pytest.mark.parametrize(
     "title, expected",
     [
-        ("A study: the details", "A study: {{T}}he details"),
-        ("A study: a first look. and more? yes! done", "A study: {{A}} first look. {{A}}nd more? {{Y}}es! {{D}}one"),
+        ("A study: the details", "A study: {T}he details"),
+        ("A study: a first look. and more? yes! done", "A study: {A} first look. {A}nd more? {Y}es! {D}one"),
         ("A study of things", "A study of things"),
     ],
 )
 def test_the_first_letter_after_a_colon_or_a_full_stop_is_made_a_protected_capital(title, expected):
-    """decided by the maintainer: the letter after `:` (and `.`, `?`, `!`) is upper-cased and protected, so that the subtitle starts with a capital"""
+    """decided by the maintainer: the letter after `:` (and `.`, `?`, `!`) is upper-cased and protected, so that the subtitle starts with a capital; one pair of braces is enough"""
     bib = f"@article{{Smith2001,\n  author = {{Smith, John}},\n  title = {{{title}}},\n  journal = {{J}},\n  volume = {{1}},\n  pages = {{1--2}},\n  year = {{2001}}\n}}\n"
     assert f"title = {{{expected}}}" in normalize(SECOND + "\n" + bib)

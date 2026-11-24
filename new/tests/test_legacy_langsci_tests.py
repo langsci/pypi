@@ -71,7 +71,7 @@ class TestBibConversion(unittest.TestCase):
             ),
             (
                 """Andriotis, Nikolaos. 1995. History of the Greek Language: Four studies. Thessaloniki, Greece: Ίδρυμα Τριανταφυλλίδη.""",
-                """@book{Andriotis1995,\n\taddress = {Thessaloniki, Greece},\n\tauthor = {Andriotis, Nikolaos},\n\tpublisher = {Ίδρυμα Τριανταφυλλίδη},\n\ttitle = {History of the {Greek} Language: {{F}}our studies},\n\tyear = {1995}\n}\n""",
+                """@book{Andriotis1995,\n\taddress = {Thessaloniki, Greece},\n\tauthor = {Andriotis, Nikolaos},\n\tpublisher = {Ίδρυμα Τριανταφυλλίδη},\n\ttitle = {History of the {Greek} Language: {F}our studies},\n\tyear = {1995}\n}\n""",
             ),
             (
                 """Archer, Dawn. 2010. Speech acts. In Andreas H. Jucker & Irma Taavitsainen (eds.), Historical pragmatics, 379-418. Berlin, Germany: Walter de Gruyter GmbH & Co.""",
@@ -79,11 +79,11 @@ class TestBibConversion(unittest.TestCase):
             ),
             (
                 """Auer, Peter & Hinskens, Frans & Kerswill, Paul. (eds.), 2005.  Dialect change: Convergence and divergence in European languages. Cambridge, England: The Cambridge University Press. """,
-                """@book{AuerEtAl2005,\n\taddress = {Cambridge, England},\n\tbooktitle = {Dialect change: {{C}}onvergence and divergence in {European} languages},\n\teditor = {Auer, Peter and Hinskens, Frans and Kerswill, Paul},\n\tpublisher = {The Cambridge University Press},\n\ttitle = {Dialect change: {{C}}onvergence and divergence in {European} languages},\n\tyear = {2005}\n}\n""",
+                """@book{AuerEtAl2005,\n\taddress = {Cambridge, England},\n\tbooktitle = {Dialect change: {C}onvergence and divergence in {European} languages},\n\teditor = {Auer, Peter and Hinskens, Frans and Kerswill, Paul},\n\tpublisher = {The Cambridge University Press},\n\ttitle = {Dialect change: {C}onvergence and divergence in {European} languages},\n\tyear = {2005}\n}\n""",
             ),
             (
                 """Awbery, G. M. 1988. Slander and defamation as a source for historical dialectology. In Alan R. Thomas (ed.), Methods in dialectology: Proceedings of the sixth international conference held at the University College of North Wales, 3rd-7th August 1987, 164-174. Clevedon, PA: Multilingual Matters Ltd.""",
-                """@incollection{Awbery1988,\n\taddress = {Clevedon, PA},\n\tauthor = {Awbery, G. M.},\n\tbooktitle = {Methods in dialectology: {{P}}roceedings of the sixth international conference held at the University College of {North} {Wales}, 3rd-7th {August} 1987},\n\teditor = {Alan R. Thomas},\n\tpages = {164--174},\n\tpublisher = {Multilingual Matters Ltd},\n\ttitle = {Slander and defamation as a source for historical dialectology},\n\tyear = {1988}\n}\n""",
+                """@incollection{Awbery1988,\n\taddress = {Clevedon, PA},\n\tauthor = {Awbery, G. M.},\n\tbooktitle = {Methods in dialectology: {P}roceedings of the sixth international conference held at the University College of {North} {Wales}, 3rd-7th {August} 1987},\n\teditor = {Alan R. Thomas},\n\tpages = {164--174},\n\tpublisher = {Multilingual Matters Ltd},\n\ttitle = {Slander and defamation as a source for historical dialectology},\n\tyear = {1988}\n}\n""",
             ),
             ##(""""""  ,""""""),
             (
@@ -116,13 +116,13 @@ class TestBibConversion(unittest.TestCase):
             ),
             (
                 """Lahiri, Aditi (ed.). 2000. Analogy, leveling, markedness: Principles of change in phonology and morphology (Trends in Linguistics 127). Berlin: Mouton de Gruyter.""",
-                """@book{Lahiri2000,\n\taddress = {Berlin},\n\tbooktitle = {Analogy, leveling, markedness: {{P}}rinciples of change in phonology and morphology},\n\teditor = {Lahiri, Aditi},\n\tnumber = {127},\n\tpublisher = {Mouton de Gruyter},\n\tseries = {Trends in Linguistics},\n\ttitle = {Analogy, leveling, markedness: {{P}}rinciples of change in phonology and morphology},\n\tyear = {2000}\n}\n""",
+                """@book{Lahiri2000,\n\taddress = {Berlin},\n\tbooktitle = {Analogy, leveling, markedness: {P}rinciples of change in phonology and morphology},\n\teditor = {Lahiri, Aditi},\n\tnumber = {127},\n\tpublisher = {Mouton de Gruyter},\n\tseries = {Trends in Linguistics},\n\ttitle = {Analogy, leveling, markedness: {P}rinciples of change in phonology and morphology},\n\tyear = {2000}\n}\n""",
             ),
             # ("""Oxford English Dictionary , 2nd edn. 1989. Oxford: Oxford University Press."""
             # ,""""""),
             (
                 """Pedersen, Johan. 2005. The Spanish impersonal se-construction: Constructional variation and change. Constructions 1. http://www.constructions-online.de. (3 April, 2007.)""",
-                """@article{Pedersen2005,\n\tauthor = {Pedersen, Johan},\n\tjournal = {Constructions},\n\tnote = {(3 April, 2007.)},\n\ttitle = {The {Spanish} impersonal se-construction: {{C}}onstructional variation and change},\n\turl = {http://www.constructions-online.de},\n\tvolume = {1},\n\tyear = {2005}\n}\n""",
+                """@article{Pedersen2005,\n\tauthor = {Pedersen, Johan},\n\tjournal = {Constructions},\n\tnote = {(3 April, 2007.)},\n\ttitle = {The {Spanish} impersonal se-construction: {C}onstructional variation and change},\n\turl = {http://www.constructions-online.de},\n\tvolume = {1},\n\tyear = {2005}\n}\n""",
             ),
             (
                 """Rissanen, Matti. 1999. Syntax. In Roger Lass (ed.), Cambridge History of the English Language, vol. 3, 187-331. Cambridge & New York: Cambridge University Press.""",
@@ -130,11 +130,11 @@ class TestBibConversion(unittest.TestCase):
             ),
             (
                 """Stewart, Thomas W., Jr. 2000. Mutation as morphology: Bases, stems, and shapes in Scottish Gaelic. Columbus, OH: The Ohio State University dissertation.""",
-                """@phdthesis{Stewart2000,\n\tauthor = {Stewart, Thomas W., Jr},\n\tschool = {The Ohio State University},\n\ttitle = {Mutation as morphology: {{B}}ases, stems, and shapes in {Scottish} {Gaelic}},\n\tyear = {2000}\n}\n""",
+                """@phdthesis{Stewart2000,\n\tauthor = {Stewart, Thomas W., Jr},\n\tschool = {The Ohio State University},\n\ttitle = {Mutation as morphology: {B}ases, stems, and shapes in {Scottish} {Gaelic}},\n\tyear = {2000}\n}\n""",
             ),
             (
                 """Webelhuth, Gert (ed.). 1995. Government and binding theory and the minimalist program: Principles and parameters in syntactic theory. Oxford: Blackwell.""",
-                """@book{Webelhuth1995,\n\taddress = {Oxford},\n\tbooktitle = {Government and binding theory and the minimalist program: {{P}}rinciples and parameters in syntactic theory},\n\teditor = {Webelhuth, Gert},\n\tpublisher = {Blackwell},\n\ttitle = {Government and binding theory and the minimalist program: {{P}}rinciples and parameters in syntactic theory},\n\tyear = {1995}\n}\n""",
+                """@book{Webelhuth1995,\n\taddress = {Oxford},\n\tbooktitle = {Government and binding theory and the minimalist program: {P}rinciples and parameters in syntactic theory},\n\teditor = {Webelhuth, Gert},\n\tpublisher = {Blackwell},\n\ttitle = {Government and binding theory and the minimalist program: {P}rinciples and parameters in syntactic theory},\n\tyear = {1995}\n}\n""",
             ),
             (
                 """Yu, Alan C. L. 2003. The morphology and phonology of infixation. Berkeley, CA: University of California dissertation.""",
@@ -150,12 +150,12 @@ class TestBibConversion(unittest.TestCase):
             # ("""bad Url"""      ,""""""),
             (
                 """Gray, Hazel. 2013. Locatives in Ikizu. Leiden: Leiden University. (M.A. thesis).""",
-                """@mastersthesis{Gray2013,\n\tauthor = {Gray, Hazel},\n\tschool = {Leiden University},\n\ttitle = {Locatives in Ikizu},\n\tyear = {2013}\n}\n""",
+                """@mastersthesis{Gray2013,\n\tauthor = {Gray, Hazel},\n\tschool = {Leiden University},\n\ttitle = {Locatives in {Ikizu}},\n\tyear = {2013}\n}\n""",
             ),
             # ("Parkvall, Mikael. 2005. Foreword. In Alan D. Corré (ed.), A glossary of lingua franca. https://minds.wisconsin.edu/bitstream/item/3920/edition2/edition3/foreword.htm (Accessed 2016-10-07).",""""""),
             (
                 "Baker, Mark Cleland. 1985. Incorporation: A Theory of Grammatical Function Changing. Cambridge, MA: Massachusetts Institute of Technology. (PhD dissertation)",
-                """@phdthesis{Baker1985,\n\tauthor = {Baker, Mark Cleland},\n\tschool = {Massachusetts Institute of Technology},\n\ttitle = {Incorporation: {{A}} Theory of Grammatical Function Changing},\n\tyear = {1985}\n}\n""",
+                """@phdthesis{Baker1985,\n\tauthor = {Baker, Mark Cleland},\n\tschool = {Massachusetts Institute of Technology},\n\ttitle = {Incorporation: {A} Theory of Grammatical Function Changing},\n\tyear = {1985}\n}\n""",
             ),
             (
                 "Smith, John (2000c). All on verbs. Bern: Blunder Press.",
@@ -181,7 +181,7 @@ class TestBibConversion(unittest.TestCase):
         bibtests = (
             (
                 """Bailey, Guy & Ross, Garry. 1988. The shape of the superstrate: Morphosyntactic features of Ship English. English World-Wide. 9(2). 193-212.""",
-                """@article{BaileyRoss1988,\n\tauthor = {Bailey, Guy and Ross, Garry},\n\tjournal = {English World-Wide},\n\tnumber = {2},\n\tpages = {193--212},\n\ttitle = {The shape of the superstrate: {{M}}orphosyntactic features of Ship {English}},\n\tvolume = {9},\n\tyear = {1988}\n}\n""",
+                """@article{BaileyRoss1988,\n\tauthor = {Bailey, Guy and Ross, Garry},\n\tjournal = {English World-Wide},\n\tnumber = {2},\n\tpages = {193--212},\n\ttitle = {The shape of the superstrate: {M}orphosyntactic features of Ship {English}},\n\tvolume = {9},\n\tyear = {1988}\n}\n""",
             ),
             (
                 """Baker, Philip & Huber, Magnus. 2001. Atlantic, Pacific, and world-wide features in English-lexicon contact languages. English World-Wide. 22(2), 157-208.""",
@@ -193,7 +193,7 @@ class TestBibConversion(unittest.TestCase):
             ),
             (
                 """McCarthy, John J. & Alan S. Prince. 1999. Prosodic morphology. In John A. Goldsmith (ed.), Phonological theory: The essential readings, 238-288. Malden, MA & Oxford: Blackwell.""",
-                """@incollection{McCarthyPrince1999,\n\taddress = {Malden, MA \& Oxford},\n\tauthor = {McCarthy, John J. and Alan S. Prince},\n\tbooktitle = {Phonological theory: {{T}}he essential readings},\n\teditor = {John A. Goldsmith},\n\tpages = {238--288},\n\tpublisher = {Blackwell},\n\ttitle = {Prosodic morphology},\n\tyear = {1999}\n}\n""",
+                """@incollection{McCarthyPrince1999,\n\taddress = {Malden, MA \& Oxford},\n\tauthor = {McCarthy, John J. and Alan S. Prince},\n\tbooktitle = {Phonological theory: {T}he essential readings},\n\teditor = {John A. Goldsmith},\n\tpages = {238--288},\n\tpublisher = {Blackwell},\n\ttitle = {Prosodic morphology},\n\tyear = {1999}\n}\n""",
             ),
             (
                 """Murray, Robert W. & Theo Vennemann. 1983. Sound change and syllable structure in Germanic phonology. Language 59(3). 514-528.""",

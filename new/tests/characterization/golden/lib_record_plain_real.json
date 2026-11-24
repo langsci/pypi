@@ -25,11 +25,11 @@
  },
  {
   "in": "Boyeldieu, Pascal. 1985. La Langue lua ('niellim'), groupe boua, Moyen-Chari, Tchad: phonologie, morphologie, dérivation verbale. Paris: SELAF.",
-  "bibstring": "@book{Boyeldieu1985,\n\taddress = {Paris},\n\tauthor = {Boyeldieu, Pascal},\n\tpublisher = {SELAF},\n\ttitle = {La Langue lua ('niellim'), groupe boua, Moyen-Chari, {Tchad}: {{P}}honologie, morphologie, dérivation verbale},\n\tyear = {1985}\n}\n"
+  "bibstring": "@book{Boyeldieu1985,\n\taddress = {Paris},\n\tauthor = {Boyeldieu, Pascal},\n\tpublisher = {SELAF},\n\ttitle = {La Langue lua ('niellim'), groupe boua, Moyen-Chari, {Tchad}: {P}honologie, morphologie, dérivation verbale},\n\tyear = {1985}\n}\n"
  },
  {
   "in": "Boyeldieu, Pascal. 1987. Les langues fer (« kara ») et yulu du nord centrafricain: esquisses descriptives et lexiques. Paris: Geuthner.",
-  "bibstring": "@book{Boyeldieu1987,\n\taddress = {Paris},\n\tauthor = {Boyeldieu, Pascal},\n\tpublisher = {Geuthner},\n\ttitle = {Les langues fer (« kara ») et yulu du nord centrafricain: {{E}}squisses descriptives et lexiques},\n\tyear = {1987}\n}\n"
+  "bibstring": "@book{Boyeldieu1987,\n\taddress = {Paris},\n\tauthor = {Boyeldieu, Pascal},\n\tpublisher = {Geuthner},\n\ttitle = {Les langues fer (« kara ») et yulu du nord centrafricain: {E}squisses descriptives et lexiques},\n\tyear = {1987}\n}\n"
  },
  {
   "in": "Boyeldieu, Pascal. 2000. Identité tonale et filiation des langues sara-bongo-baguirmiennes (Afrique centrale). Cologne: Köppe.",
@@ -121,15 +121,15 @@
  },
  {
   "in": "Güldemann, Tom. 2003. Logophoricity in Africa: An attempt to explain and evaluate the significance of its modern distribution. Sprachtypologie und Universalienforschung 56(4): 366–387.",
-  "bibstring": "@article{Güldemann2003,\n\tauthor = {Güldemann, Tom},\n\tjournal = {Sprachtypologie und Universalienforschung},\n\tnumber = {4},\n\tpages = {366–387},\n\tsortname = {Guzldemann, Tom},\n\ttitle = {Logophoricity in {Africa}: {{A}}n attempt to explain and evaluate the significance of its modern distribution},\n\tvolume = {56},\n\tyear = {2003}\n}\n"
+  "bibstring": "@article{Güldemann2003,\n\tauthor = {Güldemann, Tom},\n\tjournal = {Sprachtypologie und Universalienforschung},\n\tnumber = {4},\n\tpages = {366–387},\n\tsortname = {Guzldemann, Tom},\n\ttitle = {Logophoricity in {Africa}: {A}n attempt to explain and evaluate the significance of its modern distribution},\n\tvolume = {56},\n\tyear = {2003}\n}\n"
  },
  {
   "in": "Güldemann, Tom 2008. The Macro-Sudan belt: Towards identifying a linguistic area in northern sub-Saharan Africa. In Bernd Heine & Derek Nurse (eds.), A linguistic geography of Africa, 151–185. Cambridge: Cambridge University Press.",
-  "bibstring": "@incollection{Güldemann2008,\n\taddress = {Cambridge},\n\tauthor = {Güldemann, Tom},\n\tbooktitle = {A linguistic geography of {Africa}},\n\teditor = {Bernd Heine and Derek Nurse},\n\tpages = {151–185},\n\tpublisher = {Cambridge University Press},\n\tsortname = {Guzldemann, Tom},\n\ttitle = {The {Macro-Sudan} belt: {{T}}owards identifying a linguistic area in northern sub-{Saharan} {Africa}},\n\tyear = {2008}\n}\n"
+  "bibstring": "@incollection{Güldemann2008,\n\taddress = {Cambridge},\n\tauthor = {Güldemann, Tom},\n\tbooktitle = {A linguistic geography of {Africa}},\n\teditor = {Bernd Heine and Derek Nurse},\n\tpages = {151–185},\n\tpublisher = {Cambridge University Press},\n\tsortname = {Guzldemann, Tom},\n\ttitle = {The {Macro-Sudan} belt: {T}owards identifying a linguistic area in northern sub-{Saharan} {Africa}},\n\tyear = {2008}\n}\n"
  },
  {
   "in": "Güldemann, Tom 2010. Sprachraum and geography: Linguistic macro-areas in Africa. In Lameli Alfred, Roland Kehrein & Stefan Rabanus (eds.), Language and space: An international handbook of linguistic variation, volume 2: Language mapping. Handbooks of Linguistics and Communication Science 30, 2, 561–585. Berlin: Mouton de Gruyter. Maps 2901–2914.",
-  "bibstring": "@incollection{Güldemann2010,\n\taddress = {Berlin},\n\tauthor = {Güldemann, Tom},\n\tbooktitle = {Language and space: {{A}}n international handbook of linguistic variation: {{L}}anguage mapping. {{H}}andbooks of Linguistics and Communication Science 30, 2},\n\teditor = {Lameli Alfred, Roland Kehrein and Stefan Rabanus},\n\tnote = { Maps 2901–2914.},\n\tpages = {561–585},\n\tpublisher = {Mouton de Gruyter},\n\tsortname = {Guzldemann, Tom},\n\ttitle = {{Sprachraum} and geography: {{L}}inguistic macro-areas in {Africa}},\n\tvolume = {2},\n\tyear = {2010}\n}\n"
+  "bibstring": "@incollection{Güldemann2010,\n\taddress = {Berlin},\n\tauthor = {Güldemann, Tom},\n\tbooktitle = {Language and space: {A}n international handbook of linguistic variation: {L}anguage mapping. {H}andbooks of Linguistics and Communication Science 30, 2},\n\teditor = {Lameli Alfred, Roland Kehrein and Stefan Rabanus},\n\tnote = { Maps 2901–2914.},\n\tpages = {561–585},\n\tpublisher = {Mouton de Gruyter},\n\tsortname = {Guzldemann, Tom},\n\ttitle = {{Sprachraum} and geography: {L}inguistic macro-areas in {Africa}},\n\tvolume = {2},\n\tyear = {2010}\n}\n"
  },
  {
   "in": "Güldemann, Tom 2018. Areal linguistics beyond contact, and linguistic areas of Afrabia. Tom Güldemann (ed.), The Languages and Linguistics of Africa. The World of Linguistics Series (Hans Henrich Hock ed.), vol. 11, 448–545. Berlin: Mouton de Gruyter.",
@@ -141,7 +141,7 @@
  },
  {
   "in": "Hyman, Larry M. 1999. The Historical Interpretation of Vowel Harmony in Bantu. In Jean-Marie Hombert and Larry M. Hyman (eds.), Bantu Historical Linguistics: Theoretical and Empirical Perspectives, 235–295. Stanford: CSLI Publications.",
-  "bibstring": "@incollection{Hyman1999,\n\taddress = {Stanford},\n\tauthor = {Hyman, Larry M.},\n\tbooktitle = {{Bantu} Historical Linguistics: {{T}}heoretical and Empirical Perspectives},\n\teditor = {Jean-Marie Hombert and Larry M. Hyman},\n\tpages = {235–295},\n\tpublisher = {CSLI Publications},\n\ttitle = {The Historical Interpretation of Vowel Harmony in {Bantu}},\n\tyear = {1999}\n}\n"
+  "bibstring": "@incollection{Hyman1999,\n\taddress = {Stanford},\n\tauthor = {Hyman, Larry M.},\n\tbooktitle = {{Bantu} Historical Linguistics: {T}heoretical and Empirical Perspectives},\n\teditor = {Jean-Marie Hombert and Larry M. Hyman},\n\tpages = {235–295},\n\tpublisher = {CSLI Publications},\n\ttitle = {The Historical Interpretation of Vowel Harmony in {Bantu}},\n\tyear = {1999}\n}\n"
  },
  {
   "in": "Idiatov, Dmitry & Mark Van de Velde. 2021. The lexical distribution of labial-velar stops is a window into the linguistic prehistory of Northern Sub-Saharan Africa. Language 97(1): 72-107.",
@@ -149,7 +149,7 @@
  },
  {
   "in": "Jouannet, Francis 1982. Le Kanembou de Ngaldoukou, langue Saharienne parlée sur les rives septentrionales du Lac Tchad: Phonématique et prosodie. Paris: SELAF.",
-  "bibstring": "@book{Jouannet1982,\n\taddress = {Paris},\n\tauthor = {Jouannet, Francis},\n\tpublisher = {SELAF},\n\ttitle = {Le Kanembou de Ngaldoukou, langue Saharienne parlée sur les rives septentrionales du {Lac} {Tchad}: {{P}}honématique et prosodie},\n\tyear = {1982}\n}\n"
+  "bibstring": "@book{Jouannet1982,\n\taddress = {Paris},\n\tauthor = {Jouannet, Francis},\n\tpublisher = {SELAF},\n\ttitle = {Le Kanembou de Ngaldoukou, langue Saharienne parlée sur les rives septentrionales du {Lac} {Tchad}: {P}honématique et prosodie},\n\tyear = {1982}\n}\n"
  },
  {
   "in": "Kari, Ethelbert E. 2007. Vowel harmony in Degema, Nigeria. African Study Monographs 28(2). 87–97.",
@@ -165,11 +165,11 @@
  },
  {
   "in": "Kutsch Lojenga, Constance. 2008. Nine vowels and ATR vowel harmony in Lika, a Bantu language in D.R. Congo. Africana Linguistica 14:63–84.",
-  "bibstring": "@article{KutschLojenga2008,\n\tauthor = {Kutsch Lojenga, Constance},\n\tjournal = {Congo. Africana Linguistica },\n\tpages = {63–84},\n\ttitle = {Nine vowels and {ATR} vowel harmony in Lika, a {Bantu} language in D. {{R}}},\n\tvolume = {14},\n\tyear = {2008}\n}\n"
+  "bibstring": "@article{KutschLojenga2008,\n\tauthor = {Kutsch Lojenga, Constance},\n\tjournal = {Congo. Africana Linguistica },\n\tpages = {63–84},\n\ttitle = {Nine vowels and {ATR} vowel harmony in Lika, a {Bantu} language in D. {R}},\n\tvolume = {14},\n\tyear = {2008}\n}\n"
  },
  {
   "in": "Kutsch Lojenga, Constance. 2009. Two types of vowel harmony in Malila (M.24). In Margarida Petter & Ronald Beline Mendes (eds.), Proceedings of the special world congress of African linguistics: Exploring the African language connection in the Americas, São Paulo, 2008. 109–128. São Paulo: Humanitas.",
-  "bibstring": "@incollection{KutschLojenga2009,\n\taddress = {São Paulo},\n\tauthor = {Kutsch Lojenga, Constance},\n\tbooktitle = {Proceedings of the special world congress of {African} linguistics: {{E}}xploring the {African} language connection in the {Americas}, São Paulo, 2008},\n\teditor = {Margarida Petter and Ronald Beline Mendes},\n\tpages = {109–128},\n\tpublisher = {Humanitas},\n\ttitle = {Two types of vowel harmony in {Malila} (M.24)},\n\tyear = {2009}\n}\n"
+  "bibstring": "@incollection{KutschLojenga2009,\n\taddress = {São Paulo},\n\tauthor = {Kutsch Lojenga, Constance},\n\tbooktitle = {Proceedings of the special world congress of {African} linguistics: {E}xploring the {African} language connection in the {Americas}, São Paulo, 2008},\n\teditor = {Margarida Petter and Ronald Beline Mendes},\n\tpages = {109–128},\n\tpublisher = {Humanitas},\n\ttitle = {Two types of vowel harmony in {Malila} (M.24)},\n\tyear = {2009}\n}\n"
  },
  {
   "in": "Maddieson, Ian. 2003. The sounds of the Bantu Languages. In derek Nurse and Gérard Philippson (eds.), The Bantu Languages, 15–41. London; New York: Routledge.",
@@ -193,7 +193,7 @@
  },
  {
   "in": "Morton, Deborah. 2012. Temporal and Aspectual Reference in Bassila Anii. In Elizabeth Bogal-Allbritton (ed.), Proceedings of SULA 6 and SULA-Bar: Semantics of Under-Represented Languages in the Americas (and Elsewhere), 349-363. Amherst: GLSA Publications.",
-  "bibstring": "@incollection{Morton2012,\n\taddress = {Amherst},\n\tauthor = {Morton, Deborah},\n\tbooktitle = {Proceedings of {SULA} 6 and {SULA}-Bar: {{S}}emantics of Under-Represented Languages in the {Americas} (and Elsewhere)},\n\teditor = {Elizabeth Bogal-Allbritton},\n\tpages = {349--363},\n\tpublisher = {GLSA Publications},\n\ttitle = {Temporal and Aspectual Reference in Bassila {Anii}},\n\tyear = {2012}\n}\n"
+  "bibstring": "@incollection{Morton2012,\n\taddress = {Amherst},\n\tauthor = {Morton, Deborah},\n\tbooktitle = {Proceedings of {SULA} 6 and {SULA}-Bar: {S}emantics of Under-Represented Languages in the {Americas} (and Elsewhere)},\n\teditor = {Elizabeth Bogal-Allbritton},\n\tpages = {349--363},\n\tpublisher = {GLSA Publications},\n\ttitle = {Temporal and Aspectual Reference in Bassila {Anii}},\n\tyear = {2012}\n}\n"
  },
  {
   "in": "Nangone, Jacob Chata, Simeon Mbayrem Djimadoum, and John M. Keegan. 2015. Petit Dictionnaire de la Langue Ngambaye. (The Sara-Bagirmi Languages Project.) Cuenca: Morkeg Books. 158pp.",
@@ -201,7 +201,7 @@
  },
  {
   "in": "Nougayrol, Pierre. 1990. La langue des Aiki dits Rounga (Tchad, République centrafricaine): esquisse descriptive et lexique. (Publications du Département Langues et parole en Afrique centrale.) Paris: Geuthner.",
-  "bibstring": "@book{Nougayrol1990,\n\taddress = {(Publications du Département Langues et parole en Afrique centrale.) Paris},\n\tauthor = {Nougayrol, Pierre},\n\tpublisher = {Geuthner},\n\ttitle = {La langue des Aiki dits Rounga ({Tchad}, République centrafricaine): {{E}}squisse descriptive et lexique},\n\tyear = {1990}\n}\n"
+  "bibstring": "@book{Nougayrol1990,\n\taddress = {(Publications du Département Langues et parole en Afrique centrale.) Paris},\n\tauthor = {Nougayrol, Pierre},\n\tpublisher = {Geuthner},\n\ttitle = {La langue des Aiki dits Rounga ({Tchad}, République centrafricaine): {E}squisse descriptive et lexique},\n\tyear = {1990}\n}\n"
  },
  {
   "in": "Nougayrol, Pierre. 1999. Les parlers gula (République Centrafricaine, Soudan, Tchad): éléments de grammaire comparative et lexique. Paris: Geuthner.",
@@ -213,7 +213,7 @@
  },
  {
   "in": "Pakendorf, Brigitte, Koen Bostoen, and Cesare de Filippo. 2011. Molecular Perspectives on the Bantu Expansion: A Synthesis. Language Dynamics and Change 1: 50-88.",
-  "bibstring": "@article{PakendorfFilippo2011,\n\tauthor = {Pakendorf, Brigitte, Koen Bostoen, and Cesare de Filippo},\n\tjournal = {Language Dynamics and Change},\n\tpages = {50--88},\n\ttitle = {Molecular Perspectives on the {Bantu} Expansion: {{A}} Synthesis},\n\tvolume = {1},\n\tyear = {2011}\n}\n"
+  "bibstring": "@article{PakendorfFilippo2011,\n\tauthor = {Pakendorf, Brigitte, Koen Bostoen, and Cesare de Filippo},\n\tjournal = {Language Dynamics and Change},\n\tpages = {50--88},\n\ttitle = {Molecular Perspectives on the {Bantu} Expansion: {A} Synthesis},\n\tvolume = {1},\n\tyear = {2011}\n}\n"
  },
  {
   "in": "Palayer, Pierre. 1975a. Esquisse phonologique de la langue tounia. In Les langues du groupe boua : Etudes phonologiques. N’Djaména: INSH (Etudes et documents tchadiens, Série C, Linguistique, n° 2). 131–195.",
@@ -221,7 +221,7 @@
  },
  {
   "in": "Palayer, Pierre. 1975b. Note sur les Noy du Moyen-Chari (Tchad): la question de leur identité, approche linguistique. In Les langues du groupe boua : Etudes phonologiques. N’Djaména: INSH (Etudes et documents tchadiens, Série C, Linguistique, n° 2). 131–195",
-  "bibstring": "@book{Palayer1975b,\n\taddress = {In Les langues du groupe boua : Etudes phonologiques. N’Djaména},\n\tauthor = {Palayer, Pierre},\n\tnote = {131–195},\n\tpublisher = {INSH (Etudes et documents tchadiens, Série C, Linguistique, n° 2)},\n\ttitle = {Note sur les {Noy} du Moyen-Chari ({Tchad}): {{L}}a question de leur identité, approche linguistique},\n\tyear = {1975}\n}\n"
+  "bibstring": "@book{Palayer1975b,\n\taddress = {In Les langues du groupe boua : Etudes phonologiques. N’Djaména},\n\tauthor = {Palayer, Pierre},\n\tnote = {131–195},\n\tpublisher = {INSH (Etudes et documents tchadiens, Série C, Linguistique, n° 2)},\n\ttitle = {Note sur les {Noy} du Moyen-Chari ({Tchad}): {L}a question de leur identité, approche linguistique},\n\tyear = {1975}\n}\n"
  },
  {
   "in": "Palayer, Pierre. 1992. Dictionnaire sar-français (Tchad). Paris: Geuthner.",
@@ -273,7 +273,7 @@
  },
  {
   "in": "Vandame, Charles. 1963. Le ngambay-moundou: phonologie, grammaire et textes. (Mémoires de l'IFAN (Inst. Français de l'Afrique Noire), 69.) Dakar: IFAN.",
-  "bibstring": "@book{Vandame1963,\n\taddress = {(Mémoires de l'IFAN (Inst. Français de l'Afrique Noire), 69.) Dakar},\n\tauthor = {Vandame, Charles},\n\tpublisher = {IFAN},\n\ttitle = {Le ngambay-moundou: {{P}}honologie, grammaire et textes},\n\tyear = {1963}\n}\n"
+  "bibstring": "@book{Vandame1963,\n\taddress = {(Mémoires de l'IFAN (Inst. Français de l'Afrique Noire), 69.) Dakar},\n\tauthor = {Vandame, Charles},\n\tpublisher = {IFAN},\n\ttitle = {Le ngambay-moundou: {P}honologie, grammaire et textes},\n\tyear = {1963}\n}\n"
  },
  {
   "in": "Vansina, Jan. 1995. New Linguistic Evidence and the Bantu Expansion. Journal of African History 36(2): 173–195.",
@@ -293,7 +293,7 @@
  },
  {
   "in": "Wolff, H. Ekkehard. 2022. A Historical Phonology of Central Chadic: Prosodies and Lexical Reconstruction. Cambridge: Cambridge University Press. doi:10.1017/9781009024310",
-  "bibstring": "@book{Wolff2022,\n\taddress = {Cambridge},\n\tauthor = {Wolff, H. Ekkehard},\n\tdoi = {10.1017/9781009024310},\n\tpublisher = {Cambridge University Press},\n\ttitle = {A Historical Phonology of {Central} {Chadic}: {{P}}rosodies and Lexical Reconstruction},\n\tyear = {2022}\n}\n"
+  "bibstring": "@book{Wolff2022,\n\taddress = {Cambridge},\n\tauthor = {Wolff, H. Ekkehard},\n\tdoi = {10.1017/9781009024310},\n\tpublisher = {Cambridge University Press},\n\ttitle = {A Historical Phonology of {Central} {Chadic}: {P}rosodies and Lexical Reconstruction},\n\tyear = {2022}\n}\n"
  },
  {
   "in": "Zoll, Cheryl. 1995. Consonant mutation in Bantu. Linguistic Inquiry 26(3). 536-545.",

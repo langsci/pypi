@@ -515,7 +515,7 @@ class Record:
         substitute a regex match with uppercase
         """
 
-        return match.group(1) + " {{" + match.group(2).upper() + "}}"
+        return match.group(1) + " {" + match.group(2).upper() + "}"
 
     def checkdecapitalizationprotection(self):
         """protect the names and German words of bibnouns, and the title of proceedings as a whole"""
@@ -564,7 +564,7 @@ class Record:
                     r"([:\.\?!]) *([a-zA-Z])", self.upperme, self.fields[t]
                 )
                 self.fields[t] = protect(self.fields[t])
-                self.fields[t] = re.sub(r" ([A-Z]) ", r" {{\1}} ", self.fields[t])
+                self.fields[t] = re.sub(r" ([A-Z]) ", r" {\1} ", self.fields[t])
 
     def checkvolumenumber(self):
         if self.typ == "book":
