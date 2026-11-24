@@ -15,6 +15,7 @@ matter, the files are offered for download.
 .venv/bin/python new/packaging/build_binaries.py --outdir dist/bin --package dist/download
 ```
 
+- **Rebuild on 2026-11-24** (35 binaries, 580 MB in `dist/bin`, tar.gz 602 MB; 33 smoke-tested ok, `analyzepaperhive` and `getforthcoming` skipped as before). In the container without root two things were missing and are supplied from outside: PyInstaller needs `objdump` (unpack the Debian packages `binutils-x86-64-linux-gnu`, `libbinutils`, `binutils-common`, `libctf0`, `libctf-nobfd0`, `libsframe1`, `libgprofng0` with `dpkg -x` and put wrappers named `objdump` etc. first on `PATH`) and the shared `libpython3.13.so.1.0` (it is in `/home/agent/lo/root/usr/lib/x86_64-linux-gnu`; put that directory on `LD_LIBRARY_PATH`). Run it detached through the reaper with `--jobs 2` (2 GB container): `python3 test_input/reaper.py bash -c '... build_binaries.py --outdir dist/bin --jobs 2 && ... --smoke && ... --package dist/download'`.
 - Targets are discovered, not listed: the installed commands (`doc2tex`, `normalizebib`, `extractgll`, `wikidatagraph`,
   `transitiveclosure`) and each plain script (name = file name without `.py`; duplicates are refused).
   `tests/test_packaging.py` checks discovery and that every binary has a one-line description.
