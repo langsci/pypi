@@ -276,17 +276,16 @@ def pdf_record_id(soup):
 
 
 def pdf_link(soup):
-    """The Zenodo link of the PDF file in the downloads block of a book page (https://zenodo.org/records/N/files/NAME.pdf?download=1), or None.
-    A link to anything but a .pdf file is not taken (the Open Text Collections link a zip there); older pages link the viewer of the press."""
+    """The Zenodo link labelled PDF in the downloads block of a book page (https://zenodo.org/records/N/files/NAME.pdf?download=1), or None
+    (older pages link the viewer of the press there). It tells which file of the record is meant if the record has several PDFs."""
     for link in soup.select("div.entry_details div.files a[href]"):
-        href = link["href"]
-        if link.get_text().strip() == "PDF" and "zenodo.org" in href and href.split("?")[0].lower().endswith(".pdf"):
-            return href
+        if link.get_text().strip() == "PDF" and "zenodo.org" in link["href"]:
+            return link["href"]
     return None
 
 
-def zenodo_pdf(record_id, filename=None, exact=False):
-    """(url, checksum) of the PDF file of a Zenodo record: the file `filename` if the record has it, else (not with `exact`) the largest PDF.
+def zenodo_pdf(record_id, filename=None):
+    """(url, checksum) of the PDF file of a Zenodo record: the file `filename` if the record has it, else the largest PDF.
     The checksum is "md5:..." or None. PdfError if the record has no PDF file (the Open Text Collections hold a zip of CLDF data there)."""
     data = _get(f"https://zenodo.org/api/records/{record_id}").json()
     files = data.get("files", [])
@@ -295,8 +294,6 @@ def zenodo_pdf(record_id, filename=None, exact=False):
         held = ", ".join(entry.get("key", "?") for entry in files) or "no files"
         raise PdfError(f"Zenodo record {record_id}, named by the DOI of the publication format PDF, has no PDF file (it holds: {held})")
     named = [entry for entry in pdfs if entry["key"] == filename]
-    if exact and not named:
-        raise PdfError(f"Zenodo record {record_id} has no file {filename}")
     chosen = named[0] if named else max(pdfs, key=lambda entry: entry.get("size", 0))
     return chosen["links"]["self"], chosen.get("checksum")
 
@@ -326,31 +323,21 @@ def _download(url, path, checksum=None):
 
 
 def fetch_pdf(soup, path):
-    """Download the publication format PDF of the book page `soup` to `path`. The page must have the div of the publication format PDF
-    (`pdf_format`); the Zenodo record that its DOI names gives the file (the one that the downloads block links if it is a PDF of that record,
-    else the largest PDF of the record) and its checksum. A format without a Zenodo DOI falls back on a PDF link of the downloads block, then
-    on the download link of the press (`citation_pdf_url`). What is downloaded must be a PDF. Raises PdfError. Returns the path."""
+    """Download the publication format PDF of the book page `soup` to `path`: the div of the publication format PDF (`pdf_format`) names the Zenodo
+    record by its DOI; the file is the PDF that the downloads block links if the record has it (a record may hold a high resolution copy as well),
+    else the largest PDF of the record. Its md5 is checked. A page without that div or DOI is an error of the page, not worked around:
+    it has to be corrected on langsci-press.org. Raises PdfError. Returns the path."""
     path = Path(path)
     if pdf_format(soup) is None:
         raise PdfError("the book page has no publication format PDF")
+    record_id = pdf_record_id(soup)
+    if record_id is None:
+        raise PdfError("the publication format PDF of the book page names no Zenodo record: it has no DOI")
     link = pdf_link(soup)
     link_record = ZENODO_RECORD.search(link) if link else None
-    record_id = pdf_record_id(soup) or (link_record.group("id") if link_record else None)  # a new book may have no DOI in its format yet: the link names the record
-    if record_id is not None:
-        name = link.split("?")[0].rsplit("/", 1)[-1] if link_record and link_record.group("id") == record_id else None
-        try:
-            url, checksum = zenodo_pdf(record_id, name)
-        except requests.RequestException:
-            if link is None:
-                raise
-            return _download(link, path)  # the API is out of reach, the page named the file
-        return _download(url, path, checksum)
-    if link is not None:
-        return _download(link, path)
-    meta = soup.find("meta", {"name": "citation_pdf_url"})
-    if meta is None or not meta.get("content"):
-        raise PdfError("the publication format PDF of the book page names no file")
-    return _download(meta["content"], path)
+    name = link.split("?")[0].rsplit("/", 1)[-1] if link_record and link_record.group("id") == record_id else None
+    url, checksum = zenodo_pdf(record_id, name)
+    return _download(url, path, checksum)
 
 
 def pdf_target(book_ID, directory="."):

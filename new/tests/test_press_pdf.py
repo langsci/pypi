@@ -129,26 +129,31 @@ def test_a_page_without_the_div_of_the_pdf_format_gives_no_pdf_whatever_else_it_
     assert list(tmp_path.iterdir()) == []
 
 
-def test_a_pdf_format_without_a_doi_takes_the_record_of_the_pdf_link_and_checks_the_checksum(web, tmp_path):
-    """a new book (593): the DOI is not in the div of the PDF format yet, the downloads block links the PDF and, first, a zip of CLDF data"""
+def test_a_pdf_format_without_a_doi_is_an_error_of_the_page_and_is_reported(web, tmp_path):
+    """the page of book 593 had no DOI in the div of its PDF format: that is corrected on langsci-press.org, not worked around here"""
     html = (DATA / "langsci_press_book_503.html").read_text(encoding="utf-8").replace("https://doi.org/10.5281/zenodo.15657267", "https://doi.org/10.1000/other")
     web[BOOK % 503] = Response(text=html)
-    web["https://zenodo.org/api/records/15657267"] = Response(payload={"files": [record("503-DemskeBloom-2025.pdf", PDF_503)]})
+    with pytest.raises(crawler.PdfError, match="names no Zenodo record: it has no DOI"):
+        crawler.get_pdf(503, tmp_path)
+    assert list(tmp_path.iterdir()) == [] and web.log == [BOOK % 503]
+
+
+def test_of_two_pdfs_in_the_record_the_one_that_the_downloads_block_links_is_taken(web, tmp_path):
+    highres = PDF_503 * 5
+    web[BOOK % 503] = page(503)
+    web["https://zenodo.org/api/records/15657267"] = Response(payload={"files": [record("503-DemskeBloom-2025.pdf", PDF_503), record("503-DemskeBloom-2025_highres.pdf", highres)]})
     web["https://zenodo.org/api/files/503-DemskeBloom-2025.pdf"] = Response(content=PDF_503)
+    web["https://zenodo.org/api/files/503-DemskeBloom-2025_highres.pdf"] = Response(content=highres)
     assert crawler.get_pdf(503, tmp_path).read_bytes() == PDF_503
+
+
+def test_a_damaged_download_of_the_linked_file_is_refused(web, tmp_path):
+    web[BOOK % 503] = page(503)
+    web["https://zenodo.org/api/records/15657267"] = Response(payload={"files": [record("503-DemskeBloom-2025.pdf", PDF_503)]})
     web["https://zenodo.org/api/files/503-DemskeBloom-2025.pdf"] = Response(content=PDF_503[:-3] + b"xyz")
-    (tmp_path / "9783961105298.pdf").unlink()
     with pytest.raises(crawler.PdfError, match="checksum"):
         crawler.get_pdf(503, tmp_path)
     assert list(tmp_path.iterdir()) == []
-
-
-def test_a_pdf_format_without_a_doi_whose_record_cannot_be_read_uses_the_pdf_link_itself(web, tmp_path):
-    html = (DATA / "langsci_press_book_503.html").read_text(encoding="utf-8").replace("https://doi.org/10.5281/zenodo.15657267", "https://doi.org/10.1000/other")
-    web[BOOK % 503] = Response(text=html)
-    web["https://zenodo.org/api/records/15657267"] = requests.ConnectionError("Zenodo is down")
-    web["https://zenodo.org/records/15657267/files/503-DemskeBloom-2025.pdf?download=1"] = Response(content=PDF_503)
-    assert crawler.get_pdf(503, tmp_path).read_bytes() == PDF_503
 
 
 def test_get_pdf_takes_the_file_of_the_record_if_the_page_links_the_press(web, tmp_path):
@@ -193,17 +198,6 @@ def test_the_download_of_an_existing_file_is_replaced_whole_or_not_at_all(web, t
     with pytest.raises(crawler.PdfError):
         crawler.get_pdf(203, tmp_path)
     assert (tmp_path / "9783961101146.pdf").read_bytes() == b"%PDF-old"
-
-
-def test_without_zenodo_the_download_link_of_the_press_is_used(web, tmp_path):
-    html = (
-        '<html><head><meta name="citation_pdf_url" content="https://langsci-press.org/dl/1"/></head><body><div class="entry_details"><div class="files"></div>'
-        '<div class="publication_format"><div class="item_heading"><div class="label">PDF</div></div>'
-        '<div class="identification_code"><h3 class="label">ISBN-13 (15)</h3><div class="value">978-3-1-2-3</div></div></div></div></body></html>'
-    )
-    web[BOOK % 7] = Response(text=html)
-    web["https://langsci-press.org/dl/1"] = Response(content=PDF_203)
-    assert crawler.get_pdf(7, tmp_path) == tmp_path / "9783123.pdf" and (tmp_path / "9783123.pdf").read_bytes() == PDF_203
 
 
 def test_a_book_that_does_not_exist_or_is_not_published_is_reported(web, tmp_path):
