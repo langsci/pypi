@@ -102,6 +102,12 @@ completes some publisher addresses, rewrites keys of works with two or more auth
 removes fields that are not wanted (abstract, keywords, ...). Messages about problems are printed to
 standard output. Renamed keys are printed as pairs of lines.
 
+Keys that already name the second author or say `etal` (`Cangemi.etal2015`, `Pierrehumbert.Pierrehumbert1990`) are left as they are.
+A doi is written as the doi alone: `https://doi.org/10.1000/xyz` in the `url` or `doi` field becomes `doi = {10.1000/xyz}`, and an `url` is dropped
+(with its `urldate`) if there is a doi. A date of access (in the note, behind the url, or in `urldate`) is written as `urldate = {YYYY-MM-DD}`
+without words like "accessed" (`24.12.1999` and `3/4/2021` are read day first, `12/24/1999` month first); a text that is no date stays as it is.
+Digits inside a doi or an address are never taken for a date.
+
 Field values must be delimited by braces (`author = {Smith, John}`) or be one of two bare forms that end their
 line: an integer (`year = 1999,`, `volume = 2,`; written back in braces) and, in the field `month`, one of the
 macros `jan` ... `dec` (`month = jan,` becomes `month = {1}`; `month = {March}` and `{mar}` become `{3}` as well).

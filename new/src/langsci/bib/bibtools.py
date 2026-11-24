@@ -4,6 +4,7 @@ Attributes:
   excludefields: fields which not be output in the normalized file
 """
 
+import datetime
 import re
 import string
 
@@ -58,6 +59,25 @@ FIELDS = [
     "url",
     "series",
 ]
+
+
+def iso_date(text):
+    """The date `text` (2020-3-1, 24.12.1999, 24/12/1999, 12/24/1999) as YYYY-MM-DD, or None if it is none. With a slash and both numbers
+    up to 12 the day comes first (24/12 and 12/24 are read as in Europe and as in the USA, 03/04 as 3 April)."""
+    m = re.fullmatch(r"([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})", text)
+    if m:
+        year, month, day = m.groups()
+    else:
+        m = re.fullmatch(r"([0-9]{1,2})[./]([0-9]{1,2})[./]([0-9]{4})", text)
+        if not m:
+            return None
+        day, month, year = m.groups()
+        if int(month) > 12 >= int(day):  # 12/24/1999
+            day, month = month, day
+    try:
+        return datetime.date(int(year), int(month), int(day)).isoformat()
+    except ValueError:
+        return None
 
 
 _FIELDNAME = re.compile(r"[\s,]*([A-Za-z][A-Za-z0-9_:.-]*)[ \t]*=[ \t]*")
@@ -137,6 +157,56 @@ def parsefields(body):
         fields[name] = value.strip().replace("\n", " ").replace("\t", " ")
 
 
+def _free_positions(text):
+    """For every character of `text`: True if it may be put into braces by `protect`, i.e. it is not inside braces already (the braces around the whole
+    value of a field do not count), not in a formula and not part of a command or its escaped character."""
+    n = len(text)
+    base = 0
+    if text.startswith("{"):
+        try:
+            base = 1 if _closing(text, 0) == n - 1 else 0
+        except ValueError:  # an unbalanced brace: the text is no field value
+            pass
+    free = [False] * n
+    depth = 0
+    math = False
+    i = 0
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            m = re.match(r"\\[A-Za-z]+|\\.", text[i:])
+            i += m.end() if m else 1
+            continue
+        if c == "$":
+            math = not math
+        elif c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+        elif depth <= base and not math:
+            free[i] = True
+        i += 1
+    return free
+
+
+def protect(text, nouns=None, inner_capitals=True):
+    """`text` (the title of a record) with braces around the words that must keep their capitals: the matches of the regular expression `nouns`
+    (group 1) and, if `inner_capitals`, every word with a capital after its first letter (isiZulu, ChatGPT, BibTeX, DNA). What is in braces already,
+    in a formula or in a command is left alone; the parts of a hyphenated word are words of their own (Ill-Intentioned has no inner capital)."""
+    free = _free_positions(text)
+    spans = []
+    if nouns is not None:
+        spans = [m.span(1) for m in nouns.finditer(text) if all(free[m.start(1) : m.end(1)])]
+    if inner_capitals:
+        for m in re.finditer(r"\w+", text):
+            start, end = m.span()
+            if bibpatterns.has_inner_capital(m.group()) and all(free[start:end]) and not any(a < end and start < b for a, b in spans):
+                spans.append((start, end))
+    for start, end in sorted(spans, reverse=True):
+        text = text[:start] + "{" + text[start:end] + "}" + text[end:]
+    return text
+
+
 class Record:
     """
     A bibtex record
@@ -163,6 +233,7 @@ class Record:
         self.errors = []  # accumulates all error messages
         self.unparsed = False  # True for a record whose fields could not be parsed
         self.key_has_creators = False  # True if the key was built from the creators of a one-line string
+        self.converted = True  # False for a one-line string that no pattern could turn into fields (bibstring is then the string itself)
         self.reporting = []
         if bibtexformat:  # get record from a file
             self.orig = s
@@ -203,10 +274,17 @@ class Record:
                 self.unparsed = True
                 return
         else:  # get record from a one-line string
+            self.converted = False
             s = latex_to_unicode(s.strip())  # a reference pasted from a LaTeX text: its escapes become the characters
             self.orig = s
             self.bibstring = s
+            doi = bibpatterns.DOIINTEXT.search(s)
+            if doi:  # the doi is taken out first: its digits are no volume, no pages, no date of access
+                s = (s[: doi.start()] + s[doi.end() :]).strip()
+                s = re.sub(r"\s+", " ", s)
+                s = re.sub(r"(?:\.\s*){2,}$", ".", s)  # "156. doi:10.1/x." leaves two full stops
             d = {}  # a dictionary to hold the retrieved fields
+            d["doi"] = doi.group("doi") if doi else None
             self.typ = "misc"
             self.key = None
             d["title"] = None
@@ -333,6 +411,8 @@ class Record:
                 if url != None:
                     d["note"] = d["note"].replace(url, "").strip()
                     d["url"] = url
+            if d["note"] in (".", ""):  # what was left of the note after the address was taken out
+                d["note"] = None
             if d["title"]:
                 m = bibpatterns.SERIESNUMBER.match(d["title"])
                 if m:
@@ -371,6 +451,7 @@ class Record:
                     creatorpart += secondcreator
             self.key = creatorpart + yearpart
             self.key_has_creators = True
+            self.converted = True
             self.fields = d
         self.conform()
         self.report()
@@ -407,6 +488,7 @@ class Record:
         self.checkand()
         self.checkedition()
         self.checkurldate()
+        self.checkdoi()
         self.checkurl()
         self.checkquestionmarks()
         self.checkarticle()
@@ -436,36 +518,18 @@ class Record:
         return match.group(1) + " {{" + match.group(2).upper() + "}}"
 
     def checkdecapitalizationprotection(self):
-        # CONFERENCEPATTERN = re.compile("([A-Z][^ ]*[A-Z][A-Z-a-z]]+)") #Binnenmajuskeln should be kept
-        # PROCEEDINGSPATTERN = re.compile("(.* (?:Proceedings|Workshop|Conference|Symposium).*)\}$") #Binnenmajuskeln should be kept
+        """protect the names and German words of bibnouns, and the title of proceedings as a whole"""
+        # PROCEEDINGSPATTERN = re.compile("(.* (?:Proceedings|Workshop|Conference|Symposium).*)\}$")
 
         ts = ["title", "booktitle"]
         for t in ts:
-            try:
-                oldt = self.fields.get(t, " ")
-                preservationt = str(oldt)
-                for match in bibpatterns.PRESERVATIONPATTERN.finditer(preservationt):
-                    group = match.group(1)
-                    preservationt = preservationt.replace(group, "{%s}" % group)
-                    if oldt != preservationt:
-                        if "nouns" in self.reporting:
-                            print(oldt, " ==> ", preservationt)
-                        self.fields[t] = preservationt
-            except AttributeError:
-                pass
-            try:
-                oldt = self.fields.get(t, "")
-                conft = str(oldt)
-                m = bibpatterns.CONFERENCEPATTERN.search(conft)
-                if m:
-                    for g in m.groups():
-                        conft = conft.replace(g, "{%s}" % g)
-                        if oldt != conft:
-                            if "conferences" in self.reporting:
-                                print(oldt, " ==> ", conft)
-                            self.fields[t] = conft
-            except AttributeError:
-                pass
+            oldt = self.fields.get(t)
+            if isinstance(oldt, str):
+                preservationt = protect(oldt, bibpatterns.PRESERVATIONPATTERN, inner_capitals=False)
+                if oldt != preservationt:
+                    if "nouns" in self.reporting:
+                        print(oldt, " ==> ", preservationt)
+                    self.fields[t] = preservationt
 
             try:
                 oldt = self.fields.get(t, "")
@@ -499,7 +563,7 @@ class Record:
                 self.fields[t] = re.sub(
                     r"([:\.\?!]) *([a-zA-Z])", self.upperme, self.fields[t]
                 )
-                self.fields[t] = re.sub(r"([A-Z][a-z]*[A-Z]+)", r"{\1}", self.fields[t])
+                self.fields[t] = protect(self.fields[t])
                 self.fields[t] = re.sub(r" ([A-Z]) ", r" {{\1}} ", self.fields[t])
 
     def checkvolumenumber(self):
@@ -639,6 +703,34 @@ class Record:
             else:
                 self.errors.append("incorrect format for month: %s" % (name))
 
+    def checkdoi(self):
+        """
+        a doi is given as the doi alone (doi = {10.1000/xyz}), not as an address: `https://doi.org/10.1000/xyz` in the url or doi field
+        becomes the doi field. An url (and its urldate) is dropped if there is a doi: it points to the same place.
+        """
+
+        def unwrap(value):
+            value = value.strip()
+            braced = value.startswith("{") and value.endswith("}")
+            return (value[1:-1].strip() if braced else value), braced
+
+        doi, braced = unwrap(self.fields.get("doi") or "")
+        m = bibpatterns.DOIURL.match(doi)
+        if m:
+            doi = m.group("doi")
+        url, urlbraced = unwrap(self.fields.get("url") or "")
+        m = bibpatterns.DOIURL.match(url)
+        if m:
+            if not doi:
+                doi, braced = m.group("doi"), urlbraced
+            del self.fields["url"]
+            self.fields.pop("urldate", None)
+        elif doi and url:  # a doi names the work: no second address for it
+            del self.fields["url"]
+            self.fields.pop("urldate", None)
+        if doi:
+            self.fields["doi"] = "{%s}" % doi if braced else doi
+
     def checkurl(self):
         """
         make sure the url field contains the url and only the url
@@ -668,37 +760,52 @@ class Record:
 
     def checkurldate(self):
         """
-        make sure the urldate field is only present when an url is actually given
+        make sure the urldate field is only present when an url is actually given, and that it is a date in the form YYYY-MM-DD and nothing else
+        (no "accessed", no parentheses): a date is taken from the note or from behind the url if there is no urldate
         """
 
-        datefound = False
-        if not self.fields.get("urldate"):
-            url = self.fields.get("url", False)
-            if url:
-                substrings = url.split(" ")
-                if len(substrings) == 2:
-                    newurl, urldate = substrings
-                    if re.search("[12][0-9][0-9][0-9]", urldate):
-                        for c in "[]()":  # remove parentheses
-                            urldate = urldate.replace(c, "")
-                        self.fields["url"] = newurl
-                        self.fields["urldate"] = urldate
-            if datefound:
-                return
-            else:
-                note = self.fields.get("note", False)
-            if note:
-                m = bibpatterns.URLDATE.search(note)
-                if m != None:
-                    urldate = m.group(1)
-                    for c in "[]()":  # remove parentheses
-                        urldate = urldate.replace(c, "")
-                    self.fields["urldate"] = urldate
-                    self.fields["note"] = self.fields["note"].replace(m.group(0), "")
+        def braced(value):
+            return value.startswith("{")  # the values of a record read from a file keep their braces
 
-        else:
+        def inside(value):
+            return value[1:-1] if braced(value) else value
+
+        def wrap(date, like):
+            return "{%s}" % date if braced(like) else date
+
+        urldate = self.fields.get("urldate")
+        if urldate:
             if self.fields.get("url") == None:
                 self.errors.append("urldate without url")
+            m = bibpatterns.URLDATE.fullmatch(inside(urldate.strip()).strip())
+            date = iso_date(m.group("date")) if m else None
+            if date:
+                self.fields["urldate"] = wrap(date, urldate)
+            return
+        url = self.fields.get("url", False)
+        if url:
+            substrings = url.split(" ")
+            if len(substrings) == 2:
+                newurl, behind = substrings
+                m = bibpatterns.URLDATE.fullmatch(behind.rstrip("}"))
+                date = iso_date(m.group("date")) if m else None
+                if date:
+                    self.fields["url"] = newurl + ("}" if braced(url) else "")
+                    self.fields["urldate"] = wrap(date, url)
+                    return
+        note = self.fields.get("note", False)
+        if note:
+            # a doi or an address is no place for a date: 10.12345/abc24-12-1999def
+            hidden = bibpatterns.DOIINTEXT.sub(lambda m: " " * len(m.group(0)), note)
+            hidden = bibpatterns.URL.sub(lambda m: " " * len(m.group(0)), hidden)
+            for m in bibpatterns.URLDATE.finditer(hidden):
+                date = iso_date(m.group("date"))
+                if date:
+                    self.fields["urldate"] = wrap(date, note)
+                    self.fields["note"] = re.sub(r"\.(?:\s*\.)+", ".", note[: m.start()] + note[m.end() :])  # "Slides. Accessed 2020-03-01." leaves two full stops
+                    if not re.search(r"\w", self.fields["note"]):  # nothing but punctuation was left
+                        del self.fields["note"]
+                    break
 
     # def checkthesis(self):
     # if self.typ != 'book':
@@ -807,6 +914,9 @@ class Record:
                 addendum = candidate.split(',')[0].strip()
             else:
                 addendum = candidate.split()[-1]
+        name_part = re.split("[0-9]", self.key, maxsplit=1)[0].lower()
+        if addendum.lower() in name_part:  # "Cangemi.etal2015", "Pierrehumbert.Pierrehumbert1990": the key names them already
+            return
         ids = [x.strip() for x in self.fields.get("ids","  ")[1:-1].split(',') if x.strip() != '']
         current_key = self.key
         none_year_strings = re.split('[0-9]+',current_key)
