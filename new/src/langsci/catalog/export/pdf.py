@@ -17,5 +17,8 @@ def download_pdf(record: BookRecord, directory: str | Path) -> Path | None:
     if soup is None:
         return None
     print(f"fetching pdf for {record.id}")
-    crawler.get_pdf(soup, path)
-    return path if path.exists() else None
+    try:
+        return crawler.fetch_pdf(soup, path)
+    except crawler.PdfError as error:
+        print(f"no pdf for {record.id}: {error}")
+        return None

@@ -263,6 +263,9 @@ Install with `pip install -e "new/[online]"` (`wikidata` adds `wptools`). None o
 
 - `langsci.catalog`: parses book pages of langsci-press.org (`langscipressorg_webcrawler`: citation, ISBNs,
   chapters, blurb, biosketches), book metadata tables (`catalogmetadata`), ID <-> title (`titlemapping`).
+  `langsci.get_pdf(ID, directory=".")` downloads the PDF of `langsci-press.org/catalog/book/ID` from Zenodo to
+  `<digital ISBN>.pdf` (e.g. `9783961105298.pdf` for book 503), checks the Zenodo checksum when it can, and returns the path;
+  it raises `PdfError` for a book that does not exist, has no digital ISBN yet or has no PDF.
 - `langsci.services`: Glottolog lookups (`webglottolog`: name -> glottocode -> ISO 639-3, countries, coordinates)
   and Zenodo registration (`zenodo`).
 - `langsci.imtvault`: extracts all interlinear glossed examples from the books, enriches them with entities

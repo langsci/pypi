@@ -133,9 +133,14 @@ def test_biosketches_to_names_drops_affiliation(soup):
 
 def test_get_soup_reports_missing_book(monkeypatch):
     class Response:
-        text = "x" * 18920  # the length of the "book not found" page of langsci-press.org
+        status_code = 200
+        headers = {}
+        text = "<html><body>No such book</body></html>"  # langsci-press.org answers 200 for it, with a page that has no details block
 
-    monkeypatch.setattr(crawler.requests, "get", lambda url: Response())
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setattr(crawler.requests, "get", lambda url, **kwargs: Response())
     assert crawler.get_soup(999) is None
 
 
