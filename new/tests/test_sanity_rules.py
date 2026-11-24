@@ -200,6 +200,48 @@ def test_the_dash_rule_still_applies_to_prose_next_to_those(tmp_path, text):
     assert DASH_MSG in reported(TexFile, tmp_path, text)
 
 
+PUNCTUATION_MSG = "Please use a space after punctuation (or use smallcaps in abbreviations)"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        r"Yoshiko Arimoto\orcid{https://orcid.org/0000-0003-0987-8613}\affiliation{Chiba Institute of Technology} and",
+        r"see \href{https://example.org/a-1-2}{the page} and \url{https://example.org/1-2}",
+        r"see https://example.org/1-2 for details",
+    ],
+)
+def test_the_dash_rule_is_not_applied_to_urls(tmp_path, text):
+    assert DASH_MSG not in reported(TexFile, tmp_path, text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        r"\citet{Pierrehumbert.Pierrehumbert1990} advanced another profound critique",
+        r"as the $F_b$ for each utterance \citep{Mixdorff2000,Narusawa2002a,Fujisaki.Hirose1984}",
+        "as the $F_b$ for each utterance \\citep{Mixdorff2000,Narusawa2002a\n,Fujisaki.Hirose1984a,Sun.Chen2001}",  # the keys are broken over lines
+        "as the $F_b$ for each utterance \\citep{Mixdorff2000,Narusawa2002a,\nFujisaki.Hirose1984a,Sun.Chen2001} and more",
+        "as the $F_b$ for each utterance \\citep{Mixdorff2000,Narusawa2002a,Fujisaki.Hirose1984a,Sun.Chen2001",
+        r"\begin{tikzpicture}" + "\n" + r"\node at (0,0) {a,B};" + "\n" + r"\end{tikzpicture}",
+    ],
+)
+def test_the_punctuation_rule_is_not_applied_to_citation_keys_and_code(tmp_path, text):
+    assert PUNCTUATION_MSG not in reported(TexFile, tmp_path, text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        r"the end.Next \citep{Smith1999}",
+        "\\citep{Smith1999,\nJones2000} the end.Next",  # the keys end on the second line, the prose after them is checked
+        r"\citep[see][12]{a} the end.Next",
+    ],
+)
+def test_the_punctuation_rule_still_applies_to_prose_next_to_citations(tmp_path, text):
+    assert PUNCTUATION_MSG in reported(TexFile, tmp_path, text)
+
+
 @pytest.mark.parametrize(
     "text",
     [

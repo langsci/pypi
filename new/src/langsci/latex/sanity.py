@@ -99,15 +99,35 @@ CODE_ENVIRONMENTS = "tikzpicture|axis|semilogxaxis|semilogyaxis|loglogaxis|polar
 CODE_BEGIN = re.compile(r"\\begin\{(?:%s)\*?\}" % CODE_ENVIRONMENTS)
 CODE_END = re.compile(r"\\end\{(?:%s)\*?\}" % CODE_ENVIRONMENTS)
 NONPROSE_ARGUMENTS = re.compile(
-    r"\\(?:cline|cmidrule|label|[A-Za-z]*(?:ref|REF)|includegraphics|input|include|includepaper|url|href|hypertarget|hyperlink)\*?(?:\[[^\]]*\]|\([^)]*\))*\{[^}]*\}"
+    r"\\(?:cline|cmidrule|label|[A-Za-z]*(?:ref|REF)|includegraphics|input|include|includepaper|url|nolinkurl|href|doi|orcid|hypertarget|hyperlink)\*?(?:\[[^\]]*\]|\([^)]*\))*\{[^}]*\}"
 )
-CITATION_KEYS = re.compile(r"\\cite[A-Za-z]*\*?(?:\[[^\]]*\])*(?P<keys>\{[^}]*\})")  # only the keys: `\citet[12-14]{a}` has a page range that is prose
+URL = re.compile(r"(?:https?|ftp)://[^\s{}]+")  # an address typed into the text without \url
+CITATION_COMMAND = r"\\cite[A-Za-z]*\*?(?:\[[^\]]*\])*"
+# only the keys: `\citet[12-14]{a}` has a page range that is prose. A list of keys may be broken over lines: the closing brace can be missing
+CITATION_KEYS = re.compile(CITATION_COMMAND + r"(?P<keys>\{[^}]*(?:\}|$))")
+UNCLOSED_CITATION = re.compile(CITATION_COMMAND + r"\{[^}]*$")
 
 
-def mask_nonprose(line: str) -> str:
-    """`line` with the arguments of `\\label`, `\\cline`, `\\cmidrule`, `\\ref` and its relatives, `\\includegraphics`, `\\url` ... and the keys of citations replaced by spaces."""
+def ends_inside_citation_keys(line: str, continued: bool = False) -> bool:
+    """True if `line` ends in the middle of the keys of a citation (`\\citep{Mixdorff2000,Narusawa2002a`); `continued`: the line before did."""
+    if continued:
+        if "}" not in line:
+            return True
+        line = line.split("}", 1)[1]
+    return UNCLOSED_CITATION.search(line) is not None
+
+
+def mask_nonprose(line: str, continued: bool = False) -> str:
+    """`line` with the arguments of `\\label`, `\\cline`, `\\cmidrule`, `\\ref` and its relatives, `\\includegraphics`, `\\url`, `\\href`, `\\orcid` ..., web addresses and the keys of citations
+    replaced by spaces. `continued`: the line begins inside the keys of a citation (see `ends_inside_citation_keys`): they are masked up to the closing brace."""
+    head = ""
+    if continued:
+        end = line.find("}")
+        end = len(line) if end < 0 else end + 1
+        head, line = " " * end, line[end:]
     line = NONPROSE_ARGUMENTS.sub(lambda m: " " * len(m.group(0)), line)
-    return CITATION_KEYS.sub(lambda m: m.group(0)[: m.start("keys") - m.start()] + " " * len(m.group("keys")), line)
+    line = URL.sub(lambda m: " " * len(m.group(0)), line)
+    return head + CITATION_KEYS.sub(lambda m: m.group(0)[: m.start("keys") - m.start()] + " " * len(m.group("keys")), line)
 
 
 YEAR_PATTERN = r"[ (][12][8901][0-9][0-9][^0-9]"
@@ -182,10 +202,12 @@ class SanityFile:
         """
 
         depth = 0  # how many code environments (tikzpicture, axis ...) are open
+        in_keys = False  # the line begins inside the keys of a citation that was broken over lines
         for i, line in enumerate(self.lines):
             depth += len(CODE_BEGIN.findall(line))
             in_code = depth > 0
             depth = max(0, depth - len(CODE_END.findall(line)))
+            continued, in_keys = in_keys, ends_inside_citation_keys(line, in_keys)
             if "\\chk" in line:  # the line is explicitely marked as being correct
                 continue
             masked = None
@@ -194,7 +216,7 @@ class SanityFile:
                 if antipattern in self.prose_patterns:  # not for code, and not for the arguments of \label, \cline ...
                     if in_code:
                         continue
-                    masked = mask_nonprose(line) if masked is None else masked
+                    masked = mask_nonprose(line, continued) if masked is None else masked
                     subject = masked
                 exempt = self.exemptions.get(antipattern)
                 for m in re.finditer(f"({antipattern})", subject):
@@ -369,7 +391,8 @@ class TexFile(SanityFile):
         ),
     )
 
-    prose_patterns = frozenset({"([0-9]+-[0-9]+)", r"[^-]---[^-]"})  # the dash rules: not in tikz code, not in \cline{2-3}, \label{ex:1-2}, citation keys ...
+    # the dash rules and the punctuation rule: not in tikz code, not in \cline{2-3}, \label{ex:1-2}, \url, \orcid, web addresses, citation keys (`\citet{Pierrehumbert.Pierrehumbert1990}`) ...
+    prose_patterns = frozenset({"([0-9]+-[0-9]+)", r"[^-]---[^-]", r"(?<![0-9])[?!;\.,][A-Z]"})
     exemptions = {YEAR_PATTERN: year_after_a_word_that_is_no_author}  # "In 1999", "November 2000": a capitalised word that is no author
 
     posnegpatterns = (
