@@ -105,3 +105,9 @@ Files (all in `test_input/`, git-ignored, private corpus):
 ## 2026-11-18 evening: pandoc is the default converter
 
 - At the maintainer's request: `convert()` (`convertertools.py`), `doc2tex` (`cli/doc2tex.py`), and the web worker default to `pandoc`; the w2l code stays (`--converter w2l`, web radio button for odt). Tests and the corpus baseline runner that need the old route say `converter="w2l"` explicitly. Docs (README, user guide, architecture, manual) say so. **Not yet deployed to langsci.press** (the web form already defaulted to pandoc there; only the worker's fallback changes).
+
+## 2026-11-24 afternoon: deployed to langsci.press
+
+- Deployed `HEAD` 9f35717 (`new` and `web`, from `git archive`): sources in `/root/src/{new,web}`, backup of the old ones in `/root/backup-20261124-1149`, then `/root/src/web/deploy/install.sh --langsci-path /root/src/new` (took about 6 minutes; the paramiko call timed out after 900 s because the command did not close its channel, the installer itself had finished: check `/etc/langsci-web/install.env` time and `pip list` in `/opt/langsci-web/venv`). Apache was reloaded once more afterwards. A helper for ssh is `/tmp/srv.py` (paramiko; `python3 /tmp/srv.py 'command'`, `put LOCAL REMOTE`).
+- Checked live: all pages answer 200, the txt2bib form shows the notice about stored lines, a bad line is written to `logs/txt2bib-unconverted.jsonl` (test line removed again), a doi address becomes `doi = {...}`, `Cangemi.etal2015` keeps its key, `isiZulu`/`Mehrsprachigkeit` are braced, pandoc is the default converter of the doc2tex form.
+- `/etc/langsci-web/langsci_web.cfg.new` and `langsci_otc.cfg.new` are the new templates; the live `.cfg` files were kept (nothing needed from them: `UNCONVERTED_FILE` defaults to the log directory).
