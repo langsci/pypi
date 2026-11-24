@@ -169,13 +169,20 @@ def doc2tex_form():
 # --- bibliography tools ----------------------------------------------------------------------------------------------------
 
 
+MAX_UNCONVERTED_PER_REQUEST = 200  # lines of txt2bib that no pattern converted and that are kept for inspection (see UNCONVERTED_FILE)
+MAX_UNCONVERTED_LINE = 2000  # characters of such a line that are kept
+
+
 def _bib_tool(task: str, template: str, example: str):
     text, output = example, ""
     if request.method == "POST":
         text = read_text(request.form.get("bibinput", ""), _cfg("MAX_TEXT_BYTES"), "The text")
         job = _new_job(task)
         try:
-            output = _run(job, task, {"text": text})["output"]
+            result = _run(job, task, {"text": text})
+            output = result["output"]
+            for line in result.get("unconverted", [])[:MAX_UNCONVERTED_PER_REQUEST]:
+                current_app.extensions["langsci_unconverted"].write("unconverted", rid=g.get("request_id"), text=line[:MAX_UNCONVERTED_LINE])
         finally:
             _jobs().discard(job)  # nothing to keep
     return render_template(template, bibinput=text, biboutput=output)

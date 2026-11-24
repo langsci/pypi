@@ -42,6 +42,10 @@ def create_app(config: dict | None = None, config_file: str | None = None) -> Fl
     if log_file is None:
         log_file = Path(app.config["DATA_DIR"]) / "logs" / "events.jsonl"
     events = app.extensions["langsci_events"] = EventLog(log_file or None)
+    unconverted_file = app.config["UNCONVERTED_FILE"]
+    if unconverted_file is None:
+        unconverted_file = Path(app.config["DATA_DIR"]) / "logs" / "txt2bib-unconverted.jsonl"
+    app.extensions["langsci_unconverted"] = EventLog(unconverted_file or None)
     app.extensions["langsci_jobs"] = Jobs(app.config, events)
     app.register_blueprint(bp)
 

@@ -176,7 +176,7 @@ web/deploy/install.sh --skip-system --no-sandbox --langsci-path new --prefix /tm
 |---|---|
 | program, virtual environment | `/opt/langsci-web/` (`venv/`, `web-src/` the copy of the web application, `langsci_web.wsgi`, `install.sh`) |
 | settings, remembered install options | `/etc/langsci-web/` (`langsci_web.cfg`, `install.env`, `overleaf.token`) |
-| jobs (24 h), repository checkouts (six months), event log | `/var/lib/langsci-web/` (`jobs/`, `repos/`, `logs/events.jsonl`) |
+| jobs (24 h), repository checkouts (six months), event log, unconverted txt2bib lines | `/var/lib/langsci-web/` (`jobs/`, `repos/`, `logs/events.jsonl`, `logs/txt2bib-unconverted.jsonl`) |
 | Apache configuration | `/etc/apache2/conf-available/langsci-web.conf` and `langsci-web-site.conf` (virtual hosts; written by the installer; do not edit, they are overwritten) |
 | certificate | `/etc/letsencrypt/live/langsci.press/` (certbot), renewal hook `/etc/letsencrypt/renewal-hooks/deploy/langsci-web-reload` |
 | login | `/etc/apache2/langsci-web.htpasswd` (bcrypt, `root:www-data` 0640; only with `--auth-user`) |

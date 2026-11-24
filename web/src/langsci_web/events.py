@@ -25,8 +25,6 @@ from pathlib import Path
 class EventLog:
     def __init__(self, path: str | Path | None):
         self.path = Path(path) if path else None
-        if self.path:
-            self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
 
     def write(self, event: str, **fields) -> None:
         if not self.path:
@@ -34,6 +32,7 @@ class EventLog:
         record = {"ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "event": event, **fields}
         line = json.dumps(record, ensure_ascii=False, separators=(", ", ": ")) + "\n"
         try:
+            self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)  # at the first line: a log that stays empty leaves no directory
             with open(self.path, "a", encoding="utf-8") as handle:
                 handle.write(line)
         except OSError as error:

@@ -80,6 +80,9 @@ DEFAULTS = {
     "GITHUB_ORGANISATION": "langsci",
     "OVERLEAF_TOKEN_FILE": None,  # file with the Overleaf git token; None switches the Overleaf check off
     # --- logging (see web/docs/webapp.md) ----------------------------------------------------------------------------
+    # The lines that /txt2bib could not convert, as pasted (JSON lines: time, request reference, text; no client address). They are kept for
+    # inspection and for improving the patterns of langsci.bib. None: DATA_DIR/logs/txt2bib-unconverted.jsonl; "" switches it off.
+    "UNCONVERTED_FILE": None,
     "LOG_FILE": None,  # the event log (JSON lines); None: DATA_DIR/logs/events.jsonl; "" switches it off
 }
 

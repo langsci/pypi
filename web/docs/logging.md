@@ -37,9 +37,24 @@ long enough for yearly statistics. A traceback may contain an excerpt of the inp
 - `task`: `doc2tex`, `txt2bib`, `normalizebib`, `sanity`, `sanity_repo`; `outcome`: `ok`, `user_error:<status>` (refused or stopped: 422 limits or
   bad input, 503 busy, 504 time-out), `crash` (the worker died without a result: this is a bug or a broken installation).
 - `error` (on refused requests): the message the user saw, at most 100 characters (for example "The upload is too large").
-- **Never logged**: manuscripts, pasted texts, file names, references, tokens, client addresses, the full job id (it opens the result
+- **Never logged** (the one exception is below): manuscripts, pasted texts, file names, references, tokens, client addresses, the full job id (it opens the result
   page). `job` is its first four characters, enough to find the directory: `ls DATA_DIR/jobs | grep '^XAs7'`.
 - `static` files and `/health` are not logged.
+
+### Lines that txt2bib could not convert
+
+The one exception to "no pasted texts": a line of `/txt2bib` for which no pattern of `langsci.bib.bibtools.Record` found any fields (the output then
+contains the line itself, see `Record.converted`) is appended to `DATA_DIR/logs/txt2bib-unconverted.jsonl` (setting `UNCONVERTED_FILE`; `""` switches it off).
+It is there to find the references that the patterns of `langsci.bib.bibpatterns` do not cover. The form says so. Lines that were converted, even with
+errors in some fields, are not stored; nor is anything from `/normalizebib`.
+
+```
+{"ts": "2026-11-24T10:02:11Z", "event": "unconverted", "rid": "cf861469", "text": "Smith J (2001) a reference in no known format"}
+```
+
+- Per request at most 200 lines, each cut at 2000 characters; no client address, no file name. `rid` ties the line to the event log.
+- The file is in `logs/` (mode 0700 directory, file 0600 after the first rotation), rotated monthly, 12 files kept (`deploy/logrotate.in`).
+- Read it with `jq -r .text DATA_DIR/logs/txt2bib-unconverted.jsonl | sort | uniq -c | sort -rn`.
 - Writing is append-per-line; a full disk or wrong permissions print one line to the Apache error log and never fail a request.
 
 ### From a user's report to the cause

@@ -105,6 +105,26 @@ def test_txt2bib_second_author_is_named_once_in_the_key(client):
     assert "@article{BaileyRoss1988," in page(client.post("/txt2bib", data={"bibinput": text}))
 
 
+def test_txt2bib_keeps_the_lines_it_could_not_convert_and_only_those(client, app):
+    lines = REFERENCE + "\nSmith J (2001) a reference in no known format"
+    html = page(client.post("/txt2bib", data={"bibinput": lines}))
+    assert "@article{Bloomfield1925" in html and "no known format" in html  # the line stays in the output
+    stored = [json.loads(line) for line in (Path(app.config["DATA_DIR"]) / "logs" / "txt2bib-unconverted.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [entry["text"] for entry in stored] == ["Smith J (2001) a reference in no known format"]
+    assert stored[0]["event"] == "unconverted" and set(stored[0]) == {"ts", "event", "rid", "text"}
+
+
+def test_txt2bib_stores_nothing_if_every_line_is_converted(client, app):
+    client.post("/txt2bib", data={"bibinput": REFERENCE})
+    assert not (Path(app.config["DATA_DIR"]) / "logs" / "txt2bib-unconverted.jsonl").exists()
+
+
+def test_the_unconverted_lines_are_not_stored_if_the_file_is_switched_off(tmp_path):
+    app = create_app({"DATA_DIR": str(tmp_path), "UNCONVERTED_FILE": ""})
+    app.test_client().post("/txt2bib", data={"bibinput": "no known format"})
+    assert not (tmp_path / "logs" / "txt2bib-unconverted.jsonl").exists()
+
+
 def test_normalizebib_normalizes_and_keeps_the_comment_on_top(client):
     html = page(client.post("/normalizebib", data={"bibinput": "%a comment\n@book{smith2000,\n author = {John Smith},\n year = {2000},\n title = {A Grammar},\n publisher = {OUP}\n}\n"}))
     assert "address = {Oxford}" in html and "%a comment" in html and "@@" not in html

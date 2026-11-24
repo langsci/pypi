@@ -108,7 +108,11 @@ def txt2bib(job: Path, params: dict, config: dict) -> dict:
     from langsci.bib.bibtools import Record
 
     lines = [line for line in params["text"].splitlines() if line.strip()]
-    return {"output": "\n\n".join(Record(line).bibstring for line in lines)}
+    records = [Record(line) for line in lines]
+    return {
+        "output": "\n\n".join(record.bibstring for record in records),
+        "unconverted": [line for line, record in zip(lines, records) if not record.converted],  # kept by the view for later inspection
+    }
 
 
 def normalizebib(job: Path, params: dict, config: dict) -> dict:
