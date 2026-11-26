@@ -2,7 +2,7 @@
 
     python -m langsci_web.deploy [--prefix /opt/langsci-web] [--data-dir /var/lib/langsci-web] [--conf-dir /etc/langsci-web]
                                  [--apache-dir /etc/apache2] [--cron-dir /etc/cron.d] [--logrotate-dir /etc/logrotate.d]
-                                 [--user langsciweb] [--mail ADDRESS] [--public-url https://tools.example.org] [--mount /doc2tex]
+                                 [--user langsciweb] [--mail ADDRESS] [--public-url https://tools.example.org] [--mount /services] [--alias-mount /doc2tex]
                                  [--auth-file /etc/apache2/langsci-web.htpasswd] [--otc-mount /otcapp] [--otc-site-url http://otc.example.org]
                                  [--server-name langsci.press [--tls [--hsts]]]
 
@@ -40,7 +40,8 @@ class Settings:
     user: str = "langsciweb"
     mail: str = "info@langsci-press.org"
     public_url: str = ""
-    mount: str = "/doc2tex"
+    mount: str = "/services"  # https://langsci.press/services/
+    alias_mount: str = "/doc2tex"  # a second path of the same application (the old address of doc2tex keeps working, forms and Overleaf links included); empty or equal to the mount: none
     venv: str = ""  # the virtual environment that runs this code
     sandbox: bool = True  # run the workers in bubblewrap (see langsci_web.config.BWRAP_PREFIX)
     w2l: bool = True  # the form offers Writer2LaTeX (Java) as well as pandoc; False: pandoc only (the settings say so; install.sh then leaves Java out)
@@ -50,6 +51,7 @@ class Settings:
     server_name: str = ""  # the host name of the site (langsci.press): the Apache virtual hosts for it are written; empty: no virtual host (the service answers on every host)
     tls: bool = False  # https: a virtual host on port 443 with the Let's Encrypt certificate of the server name, and http redirected to it (the certificate must exist)
     hsts: bool = False  # with tls: the header Strict-Transport-Security (browsers then use only https for a year: switch it on when https works)
+    www_dir: str = "/var/www/langsci-press"  # with a server name: the document root of the site, with the index.html that links to the books and to the services
     acme_dir: str = "/var/www/letsencrypt"  # where certbot --webroot puts its token files
     letsencrypt_dir: str = "/etc/letsencrypt"  # certbot's directory; the certificate is in live/SERVER_NAME/
 
@@ -65,7 +67,9 @@ class Settings:
         if not re.fullmatch(r"(https?://[A-Za-z0-9.-]+(:[0-9]+)?)?", self.public_url):
             raise DeployError(f"public-url: {self.public_url!r} must be scheme and host only, e.g. https://tools.example.org (or empty)")
         if not re.fullmatch(r"/[A-Za-z0-9_-]+", self.mount):
-            raise DeployError(f"mount: {self.mount!r} must be one path segment such as /doc2tex")
+            raise DeployError(f"mount: {self.mount!r} must be one path segment such as /services")
+        if self.alias_mount and (not re.fullmatch(r"/[A-Za-z0-9_-]+", self.alias_mount) or self.alias_mount == self.otc_mount):
+            raise DeployError(f"alias-mount: {self.alias_mount!r} must be one path segment such as /doc2tex, other than the second mount point (or empty)")
         if self.auth_file and not _PATH.fullmatch(self.auth_file):
             raise DeployError(f"auth-file: {self.auth_file!r} is not an absolute path of plain characters")
         if self.otc_mount and (not re.fullmatch(r"/[A-Za-z0-9_-]+", self.otc_mount) or self.otc_mount == self.mount):
@@ -88,8 +92,25 @@ class Settings:
                 "Use another directory (--prefix), or --no-sandbox for a trial."
             )
 
+    def alias(self) -> str:
+        """The alias mount point, or "" (none given, or the same as the mount: an installation that still has the old mount keeps working)"""
+        return "" if self.alias_mount == self.mount else self.alias_mount
+
     def mounts(self) -> list[str]:
-        return [self.mount, *([self.otc_mount] if self.otc_mount else [])]
+        return [self.mount, *([self.alias()] if self.alias() else []), *([self.otc_mount] if self.otc_mount else [])]
+
+    def alias_block(self) -> str:
+        """The Apache lines of the alias: the same application at a second path (one application group: it is the one application)"""
+        if not self.alias():
+            return "# No alias mount point (no --alias-mount).\n"
+        return (
+            f"# The same application at {self.alias()} as well (the address of the old doc2tex: its links, forms and Overleaf zips keep working).\n"
+            f"Alias {self.alias()}/static/ {Path(__file__).parent / 'static'}/\n"
+            f"WSGIScriptAlias {self.alias()} {self.prefix}/langsci_web.wsgi process-group=langsciweb application-group=%{{GLOBAL}}\n"
+            f"<Location {self.alias()}>\n"
+            "    LimitRequestBody 27262976\n"
+            "</Location>\n"
+        )
 
     def auth_block(self) -> str:
         """The Apache lines for HTTP basic authentication of the whole service (every mount), or a comment saying that there is none.
@@ -136,9 +157,12 @@ class Settings:
             "</Location>\n"
         )
 
+    def document_root(self) -> str:
+        return f"    DocumentRoot {self.www_dir.rstrip('/')}\n"
+
     def http_redirect(self) -> str:
         if not self.tls:
-            return "    # No https yet (no --tls): the service answers over http.\n"
+            return "    # No https yet (no --tls): the site answers over http.\n"
         return (
             "    # Everything but the certbot token files goes to https\n"
             "    RewriteEngine on\n"
@@ -155,6 +179,7 @@ class Settings:
             "\n<VirtualHost *:443>\n"
             f"    ServerName {self.server_name}\n"
             f"    ServerAdmin {self.mail}\n"
+            f"{self.document_root()}"
             "    SSLEngine on\n"
             f"    SSLCertificateFile {live}/fullchain.pem\n"
             f"    SSLCertificateKeyFile {live}/privkey.pem\n"
@@ -171,12 +196,13 @@ class Settings:
         return {
             "PREFIX": self.prefix, "DATA_DIR": self.data_dir, "CONF_DIR": self.conf_dir, "APACHE_DIR": self.apache_dir,
             "CRON_DIR": self.cron_dir, "LOGROTATE_DIR": self.logrotate_dir, "USER": self.user, "MAILTO": self.mail,
-            "PUBLIC_URL": self.effective_public_url().rstrip("/"), "MOUNT": self.mount, "VENV": venv, "PYTHON": f"{venv}/bin/python3",
+            "PUBLIC_URL": self.effective_public_url().rstrip("/"), "MOUNT": self.mount, "ALIAS": self.alias_block(), "VENV": venv, "PYTHON": f"{venv}/bin/python3",
             "SANDBOX": "" if self.sandbox else "#",  # the sandbox lines of the settings are commented out without it
             "PANDOC_ONLY": "#" if self.w2l else "",  # the lines that make pandoc the only converter are commented out with w2l
             "STATIC_DIR": str(Path(__file__).parent / "static"), "AUTH": self.auth_block(), "OTC": self.otc_block(),
             "OTC_SITE_URL": self.otc_site_url.rstrip("/"), "OTC_MOUNT": self.otc_mount,
             "SERVER_NAME": self.server_name, "ACME_DIR": self.acme_dir.rstrip("/"), "HTTP_REDIRECT": self.http_redirect(), "SSL_VHOST": self.ssl_vhost(),
+            "WWW_DIR": self.www_dir.rstrip("/"), "DOCUMENT_ROOT": self.document_root(),
         }  # fmt: skip
 
 
