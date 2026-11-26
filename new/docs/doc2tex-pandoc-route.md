@@ -38,6 +38,7 @@ person who converts, `media` the directory of the pictures, `key` the author key
 |---|---|
 | `src/langsci/conversion/pandoc.py` | the backend: routing, LibreOffice and pandoc runs with their fences, `styles_of`, `derive_key`, `run`, the report notes |
 | `src/langsci/conversion/charts.py` | charts of a docx (DrawingML) or odt (ODF) as pgfplots code; `extract` puts a marker word in the place of every chart drawing before pandoc reads the docx |
+| `src/langsci/conversion/svm.py`, `svmplot.py` | StarView metafiles (`.svm`, `ObjectReplacements/Object N`) of an odt as TikZ code (`svm.extract` puts a marker word in the place of the frame, as `charts` does); `svmplot` reads a chart back from the drawing as data (pgfplots) |
 | `src/langsci/conversion/data/langsci.lua` | the filter: formatting, tables, captions and floats, pictures, examples, lists, sections |
 | `src/langsci/conversion/data/styles.csv`, `styles.py` | the table of known word-processor styles and its reader |
 | `src/langsci/conversion/markup.py` | the shared LangSci layer (text patterns), also used by w2l |
@@ -148,6 +149,15 @@ skeleton); `RawConversion.packages` adds `\usepackage{langsci-plot}` to a docume
   a convenience, not a conversion that can be trusted blindly. (Decision of the maintainer: it is fine if only plain charts work, as long as the note is there.)
 - **Tests.** `tests/test_charts.py` (synthetic chart parts and docx) and `test_a_chart_of_a_docx_is_a_figure_with_pgfplots_code_and_its_caption` in `tests/test_pandoc_backend.py`. The generated code was compiled
   with lualatex and `langsci-plot.sty` on two real charts of the corpus (2026-11-18).
+
+## 8b. Metafiles (svm) of an odt
+
+LibreOffice keeps the drawing of shapes (`Pictures/*.svm`; pandoc does not read such a drawing from the docx at all) and the replacement picture of an embedded object (`ObjectReplacements/Object N`) as a VCL metafile: a list of lines, polygons and texts. `svm.extract(odt, directory)` replaces every frame that shows one by `LSPCHART<n>ENDLSP` (n from 1001, the charts of the docx from 1) and writes `chart-<n>.tex`; the filter does the rest as for a chart. Charts and formulas (own routes) are left alone; so is a metafile with bitmaps, gradients, hatches or arcs (named in the report; the picture of the docx stays).
+
+- **Version a, the drawing:** TikZ, `x=0.01mm` (the unit of the metafile), colours, widths, dashes and fonts as in the file, every text centred on its middle (the metafile stores the advance of each character) so that another font does not move it, scaled by `\resizebox` to the width of the frame but never beyond `\linewidth`.
+- **Version b, the chart as data:** if the picture is a line or a single-series column chart, `svmplot.chart_of` reads the axis labels, grid lines, series, legend and categories back and `charts.render` writes pgfplots (`langsci plot`, with the original axis range and ticks). Values are as exact as the drawing; names of categories that were not printed (every second year) are counted on; other categories are numbered. Scatter, pie, stacked, clustered and horizontal charts are not recognised: they get version a only.
+- Both come in one file, named `<metafile>a` and `<metafile>b` in comments (`svm1a` when LibreOffice has replaced the name by a hash), each with a `%% NOTE:`; the person who finishes the text keeps one and deletes the other (`%% Two versions of this picture`).
+- Tests: `tests/test_svm.py` with three charts saved by LibreOffice (`tests/data/svm/`). Compared with LibreOffice's own rendering of the same nine charts, the TikZ is near-identical, the data of b agree with the drawing to four digits.
 
 ## 9. Not done yet (milestone M4 of the plan)
 

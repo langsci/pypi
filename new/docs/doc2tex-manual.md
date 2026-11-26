@@ -147,6 +147,7 @@ After converting, search the text for these markers:
 | `%% drawing missing: there is no picture next to this caption`, `%% table missing: …` | a numbered caption whose picture or table the converter could not find (a drawing or text box) | put the figure or table there; the label already exists |
 | `%% NOTE: this table has N rows …` | a long table | split it |
 | `%% NOTE: this chart was extracted from the word-processor file by a program …` | a chart (plain bar, line, scatter or pie chart) that the converter rebuilt as pgfplots code from the data of the document, with title and axis labels, no colours or scales | **check every chart against the original**: the extraction can be faulty. The code uses the style `langsci plot` of the package `langsci-plot`, which the converter adds to the preamble |
+| `%% Two versions of this picture follow: …a … and …b`, `%% NOTE: this picture was drawn by a program …` / `… this chart was rebuilt by a program …` | a drawing or chart pasted into an odt that the converter redrew (a: lines and text as TikZ) and, for charts, rebuilt as data (b: pgfplots, numbers read off the drawing) | compare both with the original, keep one, delete the other and its comment |
 | `%% NOTE: row spans were not converted: please check.` | merged rows | rebuild them |
 | `%%please move \begin{table} …` | a caption was found without its table | move the float |
 | `%% author:`, `%% title:`, `%% subtitle:`, `%% affiliation:` | front matter | use it in the skeleton |

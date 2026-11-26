@@ -20,10 +20,12 @@ import subprocess
 import tempfile
 import time
 import unicodedata
+import xml.etree.ElementTree as ET
+import zipfile
 from importlib.resources import as_file, files
 from pathlib import Path
 
-from langsci.conversion import charts
+from langsci.conversion import charts, svm
 from langsci.conversion.converter import RawConversion
 from langsci.conversion.styles import UnknownStyles, classify
 
@@ -72,6 +74,12 @@ def _text_notes(tex: str) -> list[str]:
     extracted = tex.count(charts.REVIEW_NOTE)
     if extracted:
         notes.append(f"{extracted} chart{'s were' if extracted > 1 else ' was'} extracted from the document by a program (plain bar, line, scatter and pie charts; data, titles and axis labels only): it can be faulty, check {'each against its' if extracted > 1 else 'it against the'} original; search for '%% NOTE: this chart'")
+    drawn = tex.count(svm.NOTE)
+    if drawn:
+        notes.append(f"{drawn} drawing{'s were' if drawn > 1 else ' was'} converted to TikZ by a program from the picture the word processor keeps of it (lines, shapes and text): check {'each against its' if drawn > 1 else 'it against the'} original; search for '%% NOTE: this picture was drawn by a program'")
+    rebuilt = tex.count(svm.PLOT_NOTE)
+    if rebuilt:
+        notes.append(f"{rebuilt} of them {'are charts' if rebuilt > 1 else 'is a chart'}, also given as data (pgfplots, version b, read off the drawing): keep version a (the drawing) or b and delete the other; search for '%% Two versions of this picture'")
     footnotes = tex.count(FOOTNOTE_NOTE)
     if footnotes:
         notes.append(f"{footnotes} footnote{'s' if footnotes > 1 else ''} in captions or section titles left out (the guidelines do not allow them): the text is in a comment after the figure, table or title; search for '{FOOTNOTE_NOTE[:24]}'")
@@ -202,8 +210,16 @@ def run(fn, wd=None, tmpdir=False, key=None) -> RawConversion:
     with tempfile.TemporaryDirectory(prefix="langsci-pandoc-") as scratch:
         scratch_dir = Path(scratch)
         document, reader, options = source, "docx+styles", ["--track-changes=accept"]
+        picture_count = plot_count = 0
         if source.suffix != ".docx":
-            document = to_docx(source, scratch_dir)
+            to_convert = source
+            if source.suffix == ".odt":  # drawings and OLE pictures that LibreOffice keeps as metafiles (svm): TikZ code at the place of a marker (langsci.conversion.svm)
+                try:
+                    to_convert, picture_count, plot_count, picture_problems = svm.extract(source, scratch_dir / "charts")
+                    report += picture_problems
+                except (ET.ParseError, zipfile.BadZipFile, KeyError):
+                    pass  # an odt that cannot be read here is left to LibreOffice
+            document = to_docx(to_convert, scratch_dir)
             if document is None:
                 if source.suffix == ".doc":
                     raise ProgramMissing("LibreOffice (soffice) is needed to read a .doc file")
@@ -229,7 +245,7 @@ def run(fn, wd=None, tmpdir=False, key=None) -> RawConversion:
         figures.mkdir(exist_ok=True)
         author_key = key or derive_key(blocks, source)
         env = {**os.environ, "LSP_STYLE_TSV": str(styles_file), "LSP_KEY": author_key, "LSP_FIGURES": str(figures), "LSP_PLACEHOLDER": PLACEHOLDER_CAPTION, "LSP_FOOTNOTE_NOTE": FOOTNOTE_NOTE}
-        if chart_count:
+        if chart_count or picture_count:
             env["LSP_CHARTS"] = str(scratch_dir / "charts")
         with as_file(files("langsci.conversion").joinpath("data", "langsci.lua")) as lua:
             result = _run([pandoc_program(), "-f", reader, *WRITER, *options, f"--lua-filter={lua}", str(document)], env=env)
@@ -238,7 +254,7 @@ def run(fn, wd=None, tmpdir=False, key=None) -> RawConversion:
     report += unknown.lines()
     report += _text_notes(result.stdout)
     report += [line for line in result.stderr.splitlines() if line.strip()]
-    return RawConversion("", "", charts.PACKAGES if chart_count else "", "", result.stdout.rstrip() + "\n", tuple(report), figures if figures.exists() else None, author_key)
+    return RawConversion("", "", charts.PACKAGES if chart_count or plot_count else "", "", result.stdout.rstrip() + "\n", tuple(report), figures if figures.exists() else None, author_key)
 
 
 class PandocConverter:

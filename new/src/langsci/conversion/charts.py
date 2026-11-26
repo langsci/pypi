@@ -69,6 +69,7 @@ class Chart:
     y_title: str = ""
     horizontal: bool = False
     stacked: bool = False
+    extra: list[str] = field(default_factory=list)  # more axis options, as they are written (`ymin=0`)
 
 
 def _tex(text: str) -> str:
@@ -97,7 +98,7 @@ def render(chart: Chart) -> str:
     if chart.kind == PIE:
         slices = [f"{v:g}/{_coordinate(categories[i]) if i < len(categories) else i + 1}" for i, v in enumerate(series[0].values) if v is not None]
         return REVIEW_NOTE + "\n\\lspPie{" + ", ".join(slices) + "}"
-    options = [STYLE]
+    options = [STYLE, *chart.extra]
     if chart.kind == BAR:
         options.append(("xbar" if chart.horizontal else "ybar") + (" stacked" if chart.stacked else ""))
     if len(series) > 1:
