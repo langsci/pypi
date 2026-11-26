@@ -70,6 +70,7 @@ pandoc runs the filter in **passes**, the list at the end of the file:
 - Every figure has a caption and a label: without a caption it gets `PLACEHOLDER` ("please provide a caption") and the next number that no caption uses.
   A table without a caption is **not** a float: it is a bare `tabularx` (the old route and the editors do the same; a float around a tabular in an example breaks it).
   A caption without a number has no label.
+  The label is cut off with or without a number and with `.`, `:` or a dash as separator (`keyword_caption`: `Figure: text`, `Table 3 - text`); `caption_from` does this for every caption, also for the caption that a pandoc reader gives to a table (`b.caption.long`), so that every caption is written with `latex()` and its `%`, `&`, `_` are escaped.
 - A numbered caption with no table or picture next to it (the picture is a drawing) becomes a float with a note (`%% drawing missing: …`,
   `%% table missing: …`) so that its label and text survive; any other caption-style paragraph is kept as a paragraph.
 

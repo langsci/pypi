@@ -75,6 +75,26 @@ def postprocess(text, layers=W2L_LAYERS):
     return text
 
 
+# The LangSci packages that the text may need and what in the text asks for them. The lines go into chapter.tex commented out: the project
+# (`localpackages.tex`) loads them for the whole volume, and a person who compiles the chapter alone removes the `%`.
+PACKAGE_TRIGGERS = (
+    ("langsci-optional", r"\\(?:lsptoprule|lspbottomrule|REF|uline|sout|biberror|ulp|ule|soutp|soute|oneline|centerfit|fittable|fitpagewidth|shadecell|longrule|tablevspace|largerpage)\b|\\begin\{(?:tabularx|fitverb|widetabular)\}"),
+    ("langsci-gb4e", r"\\(?:ea|ex|z|gll|glll|glt)\b|\\begin\{exe\}"),
+    ("langsci-plot", r"\\lspPie\b|\\begin\{axis\}"),
+    ("langsci-textipa", r"\\textipa\b|\\begin\{IPA\}"),
+    ("langsci-forest-setup", r"\\begin\{forest\}"),
+    ("langsci-avm", r"\\begin\{avm\}|\\avm\b"),
+)
+_COMMENT = re.compile(r"(?<!\\)%.*")
+_VERBATIM = re.compile(r"\\begin\{verbatim\}.*?\\end\{verbatim\}", re.DOTALL)
+
+
+def required_packages(text):
+    """The names of the packages of `PACKAGE_TRIGGERS` that `text` uses, in that order. Comments and verbatim blocks (the bibliography) do not count."""
+    code = _COMMENT.sub("", _VERBATIM.sub("", text))
+    return [name for name, trigger in PACKAGE_TRIGGERS if re.search(trigger, code)]
+
+
 PAPER_PREAMBLE = r"""\documentclass[output=paper]{langscibook}
 \author{Authorname\orcid{}\affiliation{}}
 \title{Title}
@@ -99,9 +119,12 @@ PAPER_POSTAMBLE = """
 def paper(text, title="Title", bibliography=True):
     """`text` as a chapter of an edited volume: a document of its own, `\\documentclass[output=paper]{langscibook}`, that finds
     the commands and packages of the project in the directory above (`\\IfFileExists{../localcommands.tex}`). `title` must be
-    LaTeX (escaped). `bibliography=False` leaves out `\\printbibliography` (a text without citations needs no biber run)."""
+    LaTeX (escaped). `bibliography=False` leaves out `\\printbibliography` (a text without citations needs no biber run).
+    The packages that the text needs (`required_packages`) are listed as `%\\usepackage{...}` after the document class."""
     postamble = PAPER_POSTAMBLE if bibliography else "\n\\end{document}"
-    return PAPER_PREAMBLE.replace("\\title{Title}", "\\title{%s}" % title, 1) + text + postamble
+    documentclass, rest = PAPER_PREAMBLE.split("\n", 1)
+    packages = "".join(f"%\\usepackage{{{name}}}\n" for name in required_packages(text))
+    return documentclass + "\n" + packages + rest.replace("\\title{Title}", "\\title{%s}" % title, 1) + text + postamble
 
 
 def write_project_zip(chapter, skeletondir, outdir, workdir, original="", commands="", packages="", counters="", paper_chapter=False, media=None):

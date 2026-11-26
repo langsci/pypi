@@ -83,7 +83,7 @@ An example is a **numbered list item** in Word or LibreOffice whose paragraphs h
 
 | Style | Line in the example |
 |---|---|
-| `ls_Langinfo` | the language line, `Language (Family; source)` → `\langinfo{Language}{Family}{source}`; a one-line example is just this paragraph |
+| `ls_Langinfo` | the language line, `Language (Family; source)` → the line as typed, `{Language (Family; source)}\\` (the macro `\langinfo` is deprecated and is not written any more); a one-line example is just this paragraph |
 | `ls_Sourceline` | the text line → `\gll` |
 | `ls_IMT` | the gloss line |
 | `ls_Translation` | the free translation → `\glt` |
@@ -100,7 +100,7 @@ A table of more than 40 rows gets a comment that it must be split by hand. A tab
 
 **Captions.** A paragraph that starts with `Table 3:`, `Table 3.` or `Table 3` followed by the text, directly above or below the table, is its caption
 (also `Tabelle`, `Tabla`, `Tableau`, `Tabela`, `Tabella`, `Tabel`, `Tab.`). The caption goes *inside* the float, the number becomes the label
-(`\label{tab:smith:3}`), and a reference such as `Table 3` in the text becomes `\tabref{tab:smith:3}`. A caption wholly in italics or bold is made plain.
+(`\label{tab:smith:3}`), and a reference such as `Table 3` in the text becomes `\tabref{tab:smith:3}`. A caption wholly in italics or bold is made plain. The label is cut off in all its forms: `Table 3:`, `Table 3 -`, `Table 3 –`, and `Table:` without a number (such a caption gets no label). Percent signs and other TeX characters in captions are escaped (`50\%`).
 A **table without a caption is a bare `tabularx`, not a float** (many tables are only layout; a float around a table that sits in an example would break it).
 
 ### Figures
@@ -127,7 +127,7 @@ Tracked changes are **accepted** (the text as it would be after accepting all). 
 | File or tab | Content |
 |---|---|
 | `temp.tex` / **book** | the text with LangSci macros, the bib block at the end; the document title and authors are comments |
-| `chapter.tex` / **chapter** | the same in a `langscibook` chapter (for an edited volume) |
+| `chapter.tex` / **chapter** | the same in a `langscibook` chapter (for an edited volume). If the text needs `langsci-optional` (tables, `\REF`, underline), `langsci-gb4e` (examples), `langsci-plot` (charts) or another LangSci package, the matching `%\usepackage{…}` lines follow the document class, commented out: remove the `%` when the chapter is compiled alone (the project's `localpackages.tex` loads them otherwise) |
 | **preamble** | the packages and commands to copy into `localcommands.tex` |
 | `temporig.tex` / **expert** | the converter's output before the shared repairs |
 | `figures/` | the pictures, named `KEY-N.png` or `KEY-words.png` |

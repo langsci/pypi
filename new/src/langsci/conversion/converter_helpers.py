@@ -102,7 +102,7 @@ explicitreplacements = (
  change \\ea\\label{...} to \\ea\\label{...}\\ea;\
  remove \\z  \n\
 %%further subexamples: change \\ea to \\ex; remove \\z  \n%%\
-last subexample: change \\z to \\z\\z \n\\langinfo{}{}{",
+last subexample: change \\z to \\z\\z \n{",
             ),  # MSii langsci
             (
                 """\\begin{listWWNumiileveli}
@@ -111,7 +111,7 @@ last subexample: change \\z to \\z\\z \n\\langinfo{}{}{",
                 "\\ea\\label{ex:key:}\n\
 %%\1st subexample: change \\ea\\label{...} to \\ea\\label{...}\\ea; remove \\z\n\
 %%further subexamples: change \\ea to \\ex; remove \\z  \n\
-%%last subexample: change \\z to \\z\\z \n\\langinfo{}{}{",
+%%last subexample: change \\z to \\z\\z \n{",
             ),  # MSii ls
             (
                 """\\begin{listLangSciLanginfoiileveli}
@@ -167,8 +167,8 @@ last subexample: change \\z to \\z\\z \n\\langinfo{}{}{",
 \\end{listWWNumiileveli}""",
                 "\\end{stylelsLanginfo}",
             ),  # ls
-            ("\\begin{styleLangSciLanginfo}\n", "\\ea\\label{ex:key:}\n\\langinfo{}{}{"),
-            ("\\begin{stylelsLanginfo}\n", "\\ea\\label{ex:key:}\n\\langinfo{}{}{"),
+            ("\\begin{styleLangSciLanginfo}\n", "\\ea\\label{ex:key:}\n{"),
+            ("\\begin{stylelsLanginfo}\n", "\\ea\\label{ex:key:}\n{"),
             ("\\begin{listWWNumiilevelii}\n\\item \n\\ea\\label{ex:key:}\n", ""),
             ("\n\\end{styleLangSciLanginfo}\n", "}\\\\\n"),
             ("\\begin{styleLangSciExample}\n", "\n\\gll "),

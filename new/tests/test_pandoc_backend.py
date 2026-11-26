@@ -1,9 +1,11 @@
 """The pandoc backend (langsci.conversion.pandoc and data/langsci.lua) on documents built by pandoc itself from markdown (custom styles, tables, notes, pictures)."""
 
 import base64
+import re
 import shutil
 import subprocess
 import sys
+from importlib.resources import as_file, files
 from pathlib import Path
 
 import pytest
@@ -177,7 +179,7 @@ def test_a_numbered_example_takes_its_number_and_the_paragraphs_after_its_empty_
         + "Next.\n",
         key="abc",
     )
-    assert "\\ea\\label{ex:abc:3}\n\\langinfo{Quechua}{Quechuan}{Smith 2000: 5}\\\\\n\\gll wasi\\\\\n     house\\\\\n\\glt ‘house’\n\\z" in doc.text
+    assert "\\ea\\label{ex:abc:3}\n{Quechua (Quechuan; Smith 2000: 5)}\\\\\n\\gll wasi\\\\\n     house\\\\\n\\glt ‘house’\n\\z" in doc.text
     assert "enumerate" not in doc.text
 
 
@@ -275,6 +277,39 @@ def test_the_number_of_a_float_without_a_caption_is_not_one_that_a_caption_has(t
 def test_a_caption_with_a_number_and_no_text_gets_the_placeholder(tmp_path):
     doc = tex_of(tmp_path, "![](pic.png)\n\n" + style("caption", "Figure 3:"), key="abc")
     assert r"\caption{please provide a caption}" in doc.text and r"\label{fig:abc:3}" in doc.text
+
+
+@pytest.mark.parametrize("caption", ["Figure: A map", "Figure. A map", "FIGURE: A map", "Abbildung: A map", "Fig.: A map", "Figure 2 - A map", "Figure 2 \u2013 A map"])
+def test_the_label_of_a_figure_caption_is_cut_off_with_or_without_number(tmp_path, caption):
+    doc = tex_of(tmp_path, "![](pic.png)\n\n" + style("caption", caption), key="abc")
+    assert r"\caption{A map}" in doc.text
+    assert (r"\label{fig:abc:2}" in doc.text) == ("2" in caption)  # no number, no label
+
+
+def test_the_label_of_a_table_caption_without_number_is_cut_off(tmp_path):
+    doc = tex_of(tmp_path, "Table: Strategies\n\n| a | b |\n|---|---|\n| 1 | 2 |\n", key="abc")
+    assert r"\caption{Strategies}" in doc.text and r"\begin{table}" in doc.text and r"\label{" not in doc.text
+
+
+def test_a_word_that_only_starts_like_a_caption_label_stays_text(tmp_path):
+    doc = tex_of(tmp_path, "![](pic.png)\n\n" + style("caption", "Figures of speech"), key="abc")
+    assert r"\caption{Figures of speech}" in doc.text
+
+
+def test_percent_signs_in_captions_are_escaped(tmp_path):
+    doc = tex_of(tmp_path, "![](pic.png)\n\nFigure 1: *Share* of 50% (10 %)[^1]\n\n[^1]: Note 5% more.\n\nTable 2: Rates of 5% & 30%\n\n| a | b |\n|---|---|\n| 5% | 2 |\n", key="abc")
+    assert r"\caption{\textit{Share} of 50\% (10 \%)}" in doc.text and r"\caption{Rates of 5\% \& 30\%}" in doc.text
+    assert "%% footnote left out (the guidelines do not allow footnotes in captions or section titles): Note 5\\% more." in doc.text
+    assert not re.search(r"(?<!\\)%[^% ]", doc.text.replace("  % media/", ""))
+
+
+def test_a_caption_that_the_reader_found_is_escaped_and_loses_its_label(tmp_path):
+    # pandoc's own readers (not the docx reader with styles) give a table a caption: the same cut and escaping as for any caption
+    source = tmp_path / "t.md"
+    source.write_text("| a | b |\n|---|---|\n| 1 | 2 |\n\n: Table 3: Rates of 50% & more\n", encoding="utf-8")
+    with as_file(files("langsci.conversion").joinpath("data", "langsci.lua")) as lua:
+        tex = subprocess.run(["pandoc", "-f", "markdown", "-t", "latex-smart", f"--lua-filter={lua}", str(source)], check=True, capture_output=True, text=True).stdout
+    assert r"\caption{Rates of 50\% \& more}" in tex and r"\label{tab:key:3}" in tex
 
 
 @pytest.mark.parametrize(
@@ -406,3 +441,18 @@ def test_a_chart_anchored_inside_its_caption_paragraph_is_lifted_out_of_it(tmp_p
     doc = convert(docx, tmpdir=tmp_path, converter="pandoc", key="abc")
     assert "LSPCHART" not in doc.text and "ENDLSP" not in doc.text and "drawing missing" not in doc.text
     assert doc.text.index(r"\begin{tikzpicture}") < doc.text.index(r"\caption{Speakers per region}") and r"\label{fig:abc:2}" in doc.text
+
+
+def test_chapter_tex_lists_the_packages_that_the_text_needs_commented_out(tmp_path):
+    examples = "\n\n".join(["Text.", style("ls_Langinfo", "Swahili (Bantu)") + style("ls_Sourceline", "ni-na-soma") + style("ls_IMT", "1SG-PRS-read") + style("ls_Translation", "I read.")])
+    doc = tex_of(tmp_path, examples + "\n\n| a | b |\n|---|---|\n| 1 | 2 |\n", key="abc")
+    assert r"\gll" in doc.modtext, doc.modtext
+    lines = doc.papertext.splitlines()
+    assert lines[0].startswith(r"\documentclass")
+    assert lines[1:3] == [r"%\usepackage{langsci-optional}", r"%\usepackage{langsci-gb4e}"]
+    assert "langsci-plot" not in doc.papertext and "langsci-lgr" not in doc.papertext and "langinfo" not in doc.papertext
+
+
+def test_chapter_tex_without_special_markup_lists_no_package(tmp_path):
+    doc = tex_of(tmp_path, "Just *text*.\n")
+    assert r"\usepackage" not in doc.papertext

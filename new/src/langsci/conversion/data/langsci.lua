@@ -174,21 +174,31 @@ end
 
 -- captions: "Table 3. Text" -> number 3 and the text; the caption goes INSIDE the float -------------------------------------------------------
 -- A caption is a paragraph of the caption style, or any paragraph that starts with "Table N" / "Figure N" in one of the languages of the press.
+-- The label ("Table 3.", "Figure 2:", "Table 3 -", also "Figure:" without a number) is cut off: LaTeX writes it by itself.
 local WORDS = {
   table = {"Table", "Tabelle", "Tabla", "Tableau", "Tabela", "Tabella", "Tabel", "Tab."},
   figure = {"Figure", "Figura", "Figuur", "Figur", "Abbildung", "Abb.", "Fig."},
 }
-local function keyword_caption(text)       -- kind, number, text without "Table N."
+local function strip_dash(rest)             -- "Table 3 - Text": the dash after the number belongs to the label (a dash is a separator only before a space)
+  for _, dash in ipairs({"\u{2013}", "\u{2014}", "-"}) do
+    if rest:sub(1, #dash) == dash and rest:sub(#dash + 1):match("^%s") then return (rest:sub(#dash + 1):gsub("^%s+", "")) end
+  end
+  return rest
+end
+local function keyword_caption(text)       -- kind, number (nil: "Figure: text" has none), text without the label, whether a separator ("." or ":") followed the label
   for kind, words in pairs(WORDS) do
     for _, word in ipairs(words) do
-      if text:sub(1, #word) == word then
+      if text:sub(1, #word):lower() == word:lower() then
         local after = text:sub(#word + 1)
         local number, tail = after:match("^%s*(%d+%.%d+)(.*)$")          -- 4.1
         if not number then number, tail = after:match("^%s*(%d+)(.*)$") end
         if number then
           local separator, rest = tail:match("^%s*([%.:]?)%s*(.*)$")
+          if separator == "" then rest = strip_dash(rest) end
           return kind, number, rest, separator ~= ""
         end
+        local separator, rest = after:match("^%s*([%.:])%s*(.*)$")        -- "Figure: text": the separator is required, "Figures show" is text
+        if separator then return kind, nil, rest, true end
       end
     end
   end
@@ -243,9 +253,8 @@ local function caption_latex(inlines)         -- the caption as LaTeX, or {text 
   return {text = text, after = table.concat(comments, "\n")}
 end
 
-local function caption_of(b, kind)         -- (number, caption as LaTeX, caption as plain text) of a block, if it is a caption of that kind; "Figure 3:" alone has the placeholder
-  if not (b and b.t == "Div" and action_of(b) == "caption") then return nil end
-  local inlines = unwrap_emphasis(pandoc.utils.blocks_to_inlines(b.content))
+local function caption_from(inlines, kind)   -- (number, caption as LaTeX, caption as plain text) of the inlines of a caption of that kind (or of no kind); "Figure 3:" alone has the placeholder
+  inlines = unwrap_emphasis(inlines)
   local text = pandoc.utils.stringify(inlines)
   local k, number, rest = keyword_caption(text)
   if k ~= nil and k ~= kind then return nil end
@@ -272,6 +281,11 @@ local function caption_of(b, kind)         -- (number, caption as LaTeX, caption
     return number, PLACEHOLDER, PLACEHOLDER
   end
   return number or "", body and caption_latex(body) or latex({pandoc.Str(plain)}), plain   -- a label that ends inside a word or a format: the text as it is, but with the TeX characters escaped
+end
+
+local function caption_of(b, kind)         -- the same for a block: only a div of the caption style is a caption
+  if not (b and b.t == "Div" and action_of(b) == "caption") then return nil end
+  return caption_from(pandoc.utils.blocks_to_inlines(b.content), kind)
 end
 
 local function float(env, prefix, body, number, caption)   -- every float has a caption (the placeholder if the document has none) and a label; a caption without a number has no label
@@ -687,14 +701,6 @@ local function part_text(p)
   return latex(marked.content)
 end
 
-local function langinfo_line(text)             -- "Language (Family; source)" -> \langinfo{Language}{Family}{source}
-  local lang, family, source = text:match("^([^%(%)]+)%s+%(([^;%(%)]*);%s*(.+)%)$")
-  if lang then return "\\langinfo{" .. lang .. "}{" .. family .. "}{" .. source .. "}\\\\" end
-  lang, source = text:match("^([^%(%)]+)%s+%((.+)%)$")
-  if lang then return "\\langinfo{" .. lang .. "}{}{" .. source .. "}\\\\" end
-  return "{" .. text .. "}\\\\"
-end
-
 local function render_parts(parts, more)       -- the lines of an example; `more`: sub-examples follow
   local lines, n = {}, #parts
   local i = 1
@@ -715,7 +721,7 @@ local function render_parts(parts, more)       -- the lines of an example; `more
     elseif p.kind == "translation" then
       lines[#lines + 1] = "\\glt " .. text .. (last and "" or "\\\\")
     elseif text ~= "" then                     -- ls_Langinfo, or an unstyled paragraph in the example
-      lines[#lines + 1] = last and ("{" .. text .. "}") or langinfo_line(text)
+      lines[#lines + 1] = "{" .. text .. "}" .. (last and "" or "\\\\")   -- the line "Language (Family; source)" as it is typed: \langinfo is deprecated and not written any more
     end
     i = i + 1
   end
@@ -820,7 +826,7 @@ function top_level(doc)
     if b.t == "Table" then
       local number, text = caption_of(pending, "table")
       if text then pending = nil else number, text = caption_of(nxt, "table"); if text then i = i + 1 end end
-      if not text and b.caption.long and #b.caption.long > 0 and pandoc.utils.stringify(b.caption.long):match("%S") then number, text = "", pandoc.utils.stringify(b.caption.long) end
+      if not text and b.caption.long and #b.caption.long > 0 then number, text = caption_from(pandoc.utils.blocks_to_inlines(b.caption.long), "table") end   -- a caption that the reader found: the same label cut and escaping as any caption
       if text then      -- a table without a caption is no float: a bare tabularx, as the old route and the editors have it (32% of the tables of the edited chapters)
         out[#out + 1] = pandoc.RawBlock("latex", float("table", "tab", table_body(b), number, text))
       else
