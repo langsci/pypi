@@ -12,7 +12,7 @@ document is prepared (styles, see below), the less there is to finish.
 
 ### In the web application
 
-Open the service (the address of your installation; for the office it is `…/doc2tex/`), choose the file (`.docx` or `.odt`), optionally pick the converter and write an
+Open the service (the address of your installation; for the office it is `https://langsci.press/services/`; `…/doc2tex/` works too), choose the file (`.docx` or `.odt`), optionally pick the converter and write an
 author key, and press **Convert**. The result page shows
 
 - **Notes on the conversion**: what the converter could not decide or convert (section 5 explains each note);

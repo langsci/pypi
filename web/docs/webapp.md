@@ -112,7 +112,7 @@ command `cldflex corpus FILE`, whose conventions `langsci.flex` follows (see `ne
 
 ## Layouts of `/eaf2cldf` and `/flex2cldf`; the LaTeX project and the PDF
 
-The addresses are the same in every deployment and under every mount point (`/doc2tex/eaf2cldf`, `/otcapp/eaf2cldf`, ...). The setting **`EXAMPLES_LAYOUT`** picks the pages: `langsci` (default: a form for each kind of file, the
+The addresses are the same in every deployment and under every mount point (`/services/eaf2cldf`, `/doc2tex/eaf2cldf`, `/otcapp/eaf2cldf`, ...). The setting **`EXAMPLES_LAYOUT`** picks the pages: `langsci` (default: a form for each kind of file, the
 layout of the other pages) or `otc`, the pages of the Open Text Collections site (its header, menu and footer, the stylesheet from that site). In the `otc` layout both addresses show **the same form**, as in the HTML the site supplied: `input_file` (`.eaf`;
 `.flextext` or `.xml` are FLEx exports; **the converter is picked by the suffix of the file**, whichever address the form was sent to), the checkboxes `spanish` and `portuguese` (English is always allowed; they add `es` and `pt` to the languages
 of the translations), and `tier-type-transcription`, `-translation`, `-gloss`, `-comment` (the linguistic type of the tier, `auto` or nothing: the known types, comma separated if there are several). Output is the numbered gb4e examples with the

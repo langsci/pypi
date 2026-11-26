@@ -24,6 +24,19 @@ def test_before_the_certificate_the_site_serves_the_token_files_of_certbot_over_
     assert "RewriteRule" not in text and "SSLEngine" not in text
 
 
+def test_the_site_has_an_index_page_with_links_to_the_books_and_the_services(tmp_path):
+    text = site(tmp_path, tls=True)
+    index = (tmp_path / "www" / "index.html").read_text(encoding="utf-8")
+    assert re.findall(r'href="([^"]+)"', index) == ["https://langsci-press.org/", "/services/"]
+    assert text.count(f"DocumentRoot {tmp_path}/www") == 2  # http and https
+    assert f"<Directory {tmp_path}/www>" in text
+
+
+def test_without_a_server_name_there_is_no_index_page(tmp_path):
+    deployed(tmp_path)
+    assert not (tmp_path / "www").exists()
+
+
 def test_with_tls_http_goes_to_https_except_the_token_files_and_https_has_the_certificate_of_the_server_name(tmp_path):
     text = site(tmp_path, tls=True)
     assert re.search(r"RewriteCond %\{REQUEST_URI\} !\^/\\\.well-known/acme-challenge/\n\s+RewriteRule \^ https://langsci\.press%\{REQUEST_URI\} \[R=301,L,NE\]", text)

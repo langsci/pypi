@@ -941,7 +941,7 @@ def deployed(tmp_path, **overrides):
     settings = deploy.Settings(
         prefix=str(tmp_path / "opt"), data_dir=str(tmp_path / "data"), conf_dir=str(tmp_path / "etc"), apache_dir=str(tmp_path / "apache"),
         cron_dir=str(tmp_path / "cron"), logrotate_dir=str(tmp_path / "logrotate"), user="langsciweb", mail="info@langsci-press.org",
-        public_url="https://tools.example.org", venv="/opt/langsci-venv",  # a path that need not exist: only text goes into the files
+        public_url="https://tools.example.org", venv="/opt/langsci-venv", www_dir=str(tmp_path / "www"),  # a path that need not exist: only text goes into the files
     )  # fmt: skip
     for name, value in overrides.items():
         setattr(settings, name, value)
@@ -956,10 +956,10 @@ def test_deploy_writes_every_file_without_leftover_placeholders(tmp_path):
     for path in files:
         assert not re.findall(r"@[A-Z_]+@", path.read_text()), path  # every placeholder was replaced
     apache = (tmp_path / "apache" / "conf-available" / "langsci-web.conf").read_text()
-    assert "python-home=/opt/langsci-venv" in apache and f"home={tmp_path}/data" in apache and f"WSGIScriptAlias /doc2tex {tmp_path}/opt/langsci_web.wsgi" in apache
+    assert "python-home=/opt/langsci-venv" in apache and f"home={tmp_path}/data" in apache and f"WSGIScriptAlias /services {tmp_path}/opt/langsci_web.wsgi" in apache
     from langsci_web import deploy  # (the static directory is the one of the installed package)
 
-    assert "Alias /doc2tex/static/ " in apache and str(Path(deploy.__file__).parent / "static") in apache
+    assert "Alias /services/static/ " in apache and str(Path(deploy.__file__).parent / "static") in apache
     cron = (tmp_path / "cron" / "langsci-web").read_text()
     assert "MAILTO=info@langsci-press.org" in cron and f"/opt/langsci-venv/bin/python3 -m langsci_web.report {tmp_path}/data/logs/events.jsonl" in cron
     assert f"{tmp_path}/data/logs/events.jsonl {{" in (tmp_path / "logrotate" / "langsci-web").read_text()
@@ -1013,8 +1013,8 @@ def test_deploy_with_an_auth_file_protects_the_service_but_not_the_zip_for_overl
     assert "AuthType Basic" in conf and f"AuthUserFile {htpasswd}" in conf and "Require valid-user" in conf
     zip_rule = re.search(r'<LocationMatch "([^"]+)">\s*Require all granted', conf)
     assert zip_rule  # a pattern in Apache's regular expression syntax, here Python's is the same for this one
-    assert re.search(zip_rule.group(1), "/doc2tex/download/" + "A" * 22 + ".zip")
-    for address in ("/doc2tex/download/" + "A" * 22 + "/examples.csv", "/doc2tex/", "/doc2tex/result/" + "A" * 22, "/doc2tex/download/short.zip"):
+    assert re.search(zip_rule.group(1), "/services/download/" + "A" * 22 + ".zip") and re.search(zip_rule.group(1), "/doc2tex/download/" + "A" * 22 + ".zip")
+    for address in ("/services/download/" + "A" * 22 + "/examples.csv", "/services/", "/services/result/" + "A" * 22, "/services/download/short.zip"):
         assert not re.search(zip_rule.group(1), address), address
 
 
@@ -1039,7 +1039,7 @@ def test_the_second_mount_runs_the_same_application_with_the_layout_of_the_otc_s
     assert len(report) == 7 and (tmp_path / "opt" / "langsci_otc.wsgi").is_file() and (tmp_path / "etc" / "langsci_otc.cfg").is_file()
     conf = (tmp_path / "apache" / "conf-available" / "langsci-web.conf").read_text()
     assert f"WSGIScriptAlias /otcapp {tmp_path}/opt/langsci_otc.wsgi process-group=langsciweb application-group=otc" in conf
-    assert "Alias /otcapp/static/ " in conf and "WSGIScriptAlias /doc2tex " in conf
+    assert "Alias /otcapp/static/ " in conf and "WSGIScriptAlias /services " in conf
     for path in tmp_path.rglob("*"):
         assert not path.is_file() or not re.findall(r"@[A-Z_]+@", path.read_text()), path
     first, second = {}, {}
@@ -1056,9 +1056,9 @@ def test_the_second_mount_runs_the_same_application_with_the_layout_of_the_otc_s
 def test_the_login_covers_both_mounts_and_the_zip_stays_open_at_both(tmp_path):
     deployed(tmp_path, auth_file="/etc/apache2/x.htpasswd", otc_mount="/otcapp")
     conf = (tmp_path / "apache" / "conf-available" / "langsci-web.conf").read_text()
-    assert "<Location /doc2tex>\n    AuthType Basic" in conf and "<Location /otcapp>\n    AuthType Basic" in conf
+    assert "<Location /services>\n    AuthType Basic" in conf and "<Location /doc2tex>\n    AuthType Basic" in conf and "<Location /otcapp>\n    AuthType Basic" in conf
     rule = re.search(r'<LocationMatch "([^"]+)">\s*Require all granted', conf).group(1)
-    for mount in ("doc2tex", "otcapp"):
+    for mount in ("services", "doc2tex", "otcapp"):
         assert re.search(rule, f"/{mount}/download/" + "A" * 22 + ".zip")
     assert not re.search(rule, "/other/download/" + "A" * 22 + ".zip") and not re.search(rule, "/otcapp/eaf2cldf")
 
@@ -1067,6 +1067,30 @@ def test_the_second_mount_is_refused_when_it_cannot_be_one(tmp_path):
     from langsci_web import deploy
 
     for bad in ({"otc_mount": "/doc2tex"}, {"otc_mount": "otcapp"}, {"otc_mount": "/a/b"}, {"otc_mount": "/otcapp", "otc_site_url": "http://x/\nEvil"}):
+        with pytest.raises(deploy.DeployError):
+            deployed(tmp_path / "x", **bad)
+    assert not (tmp_path / "x").exists()
+
+
+def test_the_old_address_of_doc2tex_is_an_alias_of_the_same_application(tmp_path):
+    deployed(tmp_path)
+    conf = (tmp_path / "apache" / "conf-available" / "langsci-web.conf").read_text()
+    assert conf.count(f"{tmp_path}/opt/langsci_web.wsgi") == 2  # one application at two paths
+    assert f"WSGIScriptAlias /services {tmp_path}/opt/langsci_web.wsgi process-group=langsciweb" in conf
+    assert f"WSGIScriptAlias /doc2tex {tmp_path}/opt/langsci_web.wsgi process-group=langsciweb" in conf and "Alias /doc2tex/static/ " in conf
+
+
+def test_no_alias_when_it_is_empty_or_the_mount_itself(tmp_path):
+    for index, overrides in enumerate(({"alias_mount": ""}, {"mount": "/doc2tex"})):  # the second: an installation that still has the old mount
+        deployed(tmp_path / str(index), **overrides)
+        conf = (tmp_path / str(index) / "apache" / "conf-available" / "langsci-web.conf").read_text()
+        assert conf.count("WSGIScriptAlias") == 1 and "No alias mount point" in conf
+
+
+def test_the_alias_is_refused_when_it_cannot_be_one(tmp_path):
+    from langsci_web import deploy
+
+    for bad in ({"alias_mount": "doc2tex"}, {"alias_mount": "/a/b"}, {"alias_mount": "/otcapp", "otc_mount": "/otcapp"}):
         with pytest.raises(deploy.DeployError):
             deployed(tmp_path / "x", **bad)
     assert not (tmp_path / "x").exists()

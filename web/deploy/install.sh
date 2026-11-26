@@ -25,7 +25,8 @@ LOGROTATE_DIR=/etc/logrotate.d
 SERVICE_USER=langsciweb
 MAIL=info@langsci-press.org
 PUBLIC_URL=""
-MOUNT=/doc2tex
+MOUNT=/services
+ALIAS_MOUNT=/doc2tex  # remembered: a second path of the same application, the old address of doc2tex (empty: none)
 PYTHON=python3
 LANGSCI_SOURCE="" # remembered: pypi | path (the source of the package langsci)
 LANGSCI_PATH=""   # remembered: with path, the directory with its pyproject.toml
@@ -58,7 +59,9 @@ Options (defaults in brackets):
   --langsci-path DIR   install langsci from this directory on the server (the one with its pyproject.toml, i.e. new/ of a checkout)
   --public-url URL     scheme and host as seen from outside, e.g. https://tools.langsci-press.org (Overleaf fetches zips from there) [taken from the request]
   --mail ADDRESS       who gets the cron reports [info@langsci-press.org]
-  --mount PATH         where the service lives in the web server [/doc2tex]
+  --mount PATH         where the services live in the web server, e.g. https://langsci.press/services/ [/services]
+  --alias-mount PATH   the same application at a second path: the old address of doc2tex keeps working [/doc2tex]; ignored when it is the mount
+  --no-alias-mount     no alias
   --prefix DIR         program directory: virtual environment, wsgi file [/opt/langsci-web]
   --data-dir DIR       jobs, repository checkouts, event log [/var/lib/langsci-web]
   --conf-dir DIR       settings file [/etc/langsci-web]
@@ -74,7 +77,7 @@ Options (defaults in brackets):
   --otc-mount PATH     a second mount point with the pages of the Open Text Collections site (layout "otc"), e.g. /otcapp [none]; kept on updates
   --otc-site-url URL   scheme and host of that site: its stylesheet and menu links, e.g. http://otc.example.org [the same host]
   --no-otc             remove the second mount point again
-  --server-name NAME   the host name of the site, e.g. langsci.press: writes the Apache virtual hosts for it (the service is then at https://NAME$MOUNT/)
+  --server-name NAME   the host name of the site, e.g. langsci.press: writes the Apache virtual hosts for it, and an index.html at / with links to the books (langsci-press.org) and to the services (https://NAME$MOUNT/)
   --tls                get a Let's Encrypt certificate for NAME (certbot, http-01 over port 80; NAME must already point at this server), serve https,
                        redirect http to it, renew automatically; also sets --public-url to https://NAME
   --tls-email ADDRESS  the address Let's Encrypt writes to about expiry [--mail]
@@ -105,6 +108,8 @@ while [ $# -gt 0 ]; do
         --public-url) PUBLIC_URL=${2?}; shift 2 ;;
         --mail) MAIL=${2:?}; shift 2 ;;
         --mount) MOUNT=${2:?}; shift 2 ;;
+        --alias-mount) ALIAS_MOUNT=${2:?}; shift 2 ;;
+        --no-alias-mount) ALIAS_MOUNT=""; shift ;;
         --prefix) PREFIX=${2:?}; shift 2 ;;
         --data-dir) DATA_DIR=${2:?}; shift 2 ;;
         --conf-dir) CONF_DIR=${2:?}; shift 2 ;;
@@ -182,7 +187,8 @@ fi
 [ "$SKIP_SYSTEM" = 1 ] || [ "$(id -u)" = 0 ] || die "run as root (sudo), or use --skip-system for a trial in your own directories"
 
 echo "LangSci web services: web application from $WEB_SOURCE; langsci from $([ "$LANGSCI_SOURCE" = path ] && echo "$LANGSCI_PATH" || echo "PyPI${LANGSCI_VERSION:+ ($LANGSCI_VERSION)}")"
-echo "program $PREFIX, data $DATA_DIR, settings $CONF_DIR, mounted at $MOUNT"
+echo "program $PREFIX, data $DATA_DIR, settings $CONF_DIR, mounted at $MOUNT${ALIAS_MOUNT:+ (alias $ALIAS_MOUNT)}"
+if [ "$MOUNT" = /doc2tex ]; then echo "note: the services are still mounted at /doc2tex (an earlier run); new installations use /services: add --mount /services (the old address stays as the alias)"; fi
 
 # --- the system ------------------------------------------------------------------------------------------------------------
 "$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null \
@@ -287,7 +293,7 @@ if [ -n "$AUTH_USER" ]; then
 fi
 run_deploy() {   # $@: --tls [--hsts] once the certificate exists
     "$PREFIX/venv/bin/python3" -m langsci_web.deploy --prefix "$PREFIX" --data-dir "$DATA_DIR" --conf-dir "$CONF_DIR" --apache-dir "$APACHE_DIR" \
-        --cron-dir "$CRON_DIR" --logrotate-dir "$LOGROTATE_DIR" --user "$SERVICE_USER" --mail "$MAIL" --public-url "$PUBLIC_URL" --mount "$MOUNT" $NO_SANDBOX $NO_W2L \
+        --cron-dir "$CRON_DIR" --logrotate-dir "$LOGROTATE_DIR" --user "$SERVICE_USER" --mail "$MAIL" --public-url "$PUBLIC_URL" --mount "$MOUNT" --alias-mount "$ALIAS_MOUNT" $NO_SANDBOX $NO_W2L \
         ${AUTH_FILE:+--auth-file "$AUTH_FILE"} ${OTC_MOUNT:+--otc-mount "$OTC_MOUNT" --otc-site-url "$OTC_SITE_URL"} \
         ${SERVER_NAME:+--server-name "$SERVER_NAME"} "$@"
 }
@@ -354,7 +360,7 @@ fi
 # itself is copied to PREFIX/install.sh, so that a later run needs no checkout: PREFIX/install.sh [--langsci-pypi | --langsci-path DIR]
 {
     echo "# options of the last run of install.sh; edit or delete freely"
-    for name in PREFIX DATA_DIR CONF_DIR APACHE_DIR CRON_DIR LOGROTATE_DIR SERVICE_USER MAIL NO_MTA PUBLIC_URL MOUNT PYTHON NO_SANDBOX NO_W2L AUTH_FILE OTC_MOUNT OTC_SITE_URL LANGSCI_SOURCE LANGSCI_PATH LANGSCI_VERSION SERVER_NAME TLS HSTS TLS_EMAIL; do
+    for name in PREFIX DATA_DIR CONF_DIR APACHE_DIR CRON_DIR LOGROTATE_DIR SERVICE_USER MAIL NO_MTA PUBLIC_URL MOUNT ALIAS_MOUNT PYTHON NO_SANDBOX NO_W2L AUTH_FILE OTC_MOUNT OTC_SITE_URL LANGSCI_SOURCE LANGSCI_PATH LANGSCI_VERSION SERVER_NAME TLS HSTS TLS_EMAIL; do
         printf '%s=%q\n' "$name" "${!name}"
     done
 } > "$CONF_DIR/install.env"
@@ -379,6 +385,6 @@ cat <<EOF
 Done. Still to do by hand (web/docs/install.md):
   - $TLS_TODO
   - optional: the Overleaf token in $CONF_DIR/overleaf.token (mode 0400, owner $SERVICE_USER) and OVERLEAF_TOKEN_FILE in the settings
-  - open $MOUNT/ in a browser${AUTH_FILE:+ (it asks for a login: the users are in $AUTH_FILE)} and try an odt file${OTC_MOUNT:+; the Open Text Collections pages are at $OTC_MOUNT/ (settings: $CONF_DIR/langsci_otc.cfg)}
+  - open $MOUNT/ in a browser${ALIAS_MOUNT:+ (also $ALIAS_MOUNT/)}${AUTH_FILE:+ (it asks for a login: the users are in $AUTH_FILE)} and try an odt file${OTC_MOUNT:+; the Open Text Collections pages are at $OTC_MOUNT/ (settings: $CONF_DIR/langsci_otc.cfg)}
 Update later:  $PREFIX/install.sh --langsci-pypi        (or --langsci-path DIR; a newer web application: run web/deploy/install.sh of a newer checkout)
 EOF

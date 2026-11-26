@@ -61,10 +61,13 @@ On any other system, install a Python 3.11+ next to the system one and pass it w
    | https (with `--tls`) | `certbot` from apt, the certificate, `a2enmod ssl rewrite`, the virtual host on 443, the renewal hook: see "HTTPS" |
    | check | starts the application as `langsciweb` and calls `/health`: proves the settings are readable and the data directory writable |
 
-4. By hand: open `https://langsci.press/doc2tex/` (with a login, if you gave `--auth-user`) and convert an odt file; optionally the Overleaf token (below). Reports go to `info@langsci-press.org`
+4. By hand: open `https://langsci.press/services/` (with a login, if you gave `--auth-user`) and convert an odt file; optionally the Overleaf token (below). Reports go to `info@langsci-press.org`
    (`--mail` to change; `logging.md`).
 
-The service lives at `/doc2tex` (so `https://langsci.press/doc2tex/`; the old address of the old service, so old links keep working); `--mount` changes it.
+The services live at `/services` (so `https://langsci.press/services/`); `--mount` changes it. The same application also answers at `/doc2tex` (`--alias-mount`, the address of the old doc2tex: its links, forms and Overleaf zips keep working; `--no-alias-mount` removes it; it is ignored when it is the mount).
+An installation that was made with `--mount /doc2tex` (its `install.env` remembers it) moves with one run of `--mount /services`; `/doc2tex` then stays as the alias.
+
+With `--server-name` the installer also writes `/var/www/langsci-press/index.html` (`--www-dir` in `langsci_web.deploy`) and makes that directory the document root of the site: a page with two links, the books (`https://langsci-press.org/`) and the services (`/services/`).
 
 ### Overleaf checks (optional)
 
@@ -79,7 +82,7 @@ through `GIT_ASKPASS`; the sandbox gets the directory of that helper (`/var/lib/
 sudo LANGSCI_AUTH_PASSWORD='the password' web/deploy/install.sh --auth-user langsci
 ```
 
-writes the bcrypt hash into `/etc/apache2/langsci-web.htpasswd` (`root:www-data`, mode 0640) and puts HTTP basic authentication around the whole service (`<Location /doc2tex>`); the file name is remembered in `install.env`, so
+writes the bcrypt hash into `/etc/apache2/langsci-web.htpasswd` (`root:www-data`, mode 0640) and puts HTTP basic authentication around the whole service (`<Location /services>`, the alias and the second mount point too); the file name is remembered in `install.env`, so
 updates keep the login. `--no-auth` removes it. **Use TLS**: basic authentication sends the password in clear text. The only open address is that of the zip of a doc2tex result
 (`/download/<22 random characters>.zip`): Overleaf fetches it from outside and cannot log in. `--auth-password` exists too, but a command line is visible to every user of the machine.
 
@@ -116,7 +119,7 @@ What the installer does with `--server-name NAME --tls` (in this order; every st
 2. Checks that NAME resolves; tells you if it resolves to an address that is not one of this machine's (fine behind NAT or a proxy that passes port 80 through, else the request fails), and **stops if Apache already has another virtual host for NAME**
    (`apachectl -S`): two would clash; put the `Alias /.well-known/acme-challenge/` of `langsci-web-site.conf` into that one instead.
 3. Writes `conf-available/langsci-web-site.conf` with the virtual host on **port 80** (`ServerName NAME`; serves the certbot token files; no redirect yet), enables it, reloads Apache. The application itself (`langsci-web.conf`) applies to every
-   virtual host, so `/doc2tex` answers on both ports.
+   virtual host, so `/services` (and the alias `/doc2tex`) answers on both ports. The same file gives the site its `DocumentRoot` with the `index.html`.
 4. `certbot certonly --webroot -w /var/www/letsencrypt -d NAME` (non-interactive; certificate in `/etc/letsencrypt/live/NAME/`). With `--tls-dry-run` this step runs against Let's Encrypt's **test server** (`--dry-run`: no certificate is stored, no
    rate limit is used) and the installer stops there, having changed nothing else: the way to find out about DNS and firewall problems first.
 5. Writes the final `langsci-web-site.conf`: port 80 redirects everything except the token files to `https://NAME` (301), port 443 has the certificate (`fullchain.pem`, `privkey.pem`), `PUBLIC_BASE_URL` in `langsci_web.cfg` is `https://NAME`
@@ -155,10 +158,10 @@ too. Plan it as a cutover, not as two services side by side:
 2. **A current system**: either upgrade the server (the release upgrades go 18.04 -> 20.04 -> 22.04 -> 24.04 -> ..., one at a time) or, since nothing else runs on it, reinstall it with a release that
    satisfies "Supported systems" below. A fresh installation is the simpler of the two. Keep the Let's Encrypt certificates (`/etc/letsencrypt`) or request new ones: the new Apache file is a
    `conf-enabled` file, so it applies to the TLS virtual host as well.
-3. **Install the new service** at the new address: `sudo web/deploy/install.sh --server-name langsci.press --tls` (see "HTTPS"). It lives at `/doc2tex`, like the old one, and the old addresses
+3. **Install the new service** at the new address: `sudo web/deploy/install.sh --server-name langsci.press --tls` (see "HTTPS"). It lives at `/services`, and `/doc2tex` is its alias, so the old addresses
    (`/doc2tex/doc2bib`, `/githubsanity?githuburl=...`, `/overleafsanity?...`) redirect to the new pages. Copy the Overleaf token to `/etc/langsci-web/overleaf.token` (see above).
-4. **To compare old and new before the switch**, put the new service on another machine (any Debian 13 container or VM), or install it on the upgraded server with `--mount /doc2tex-new` first and
-   re-run the script with `--mount /doc2tex` when you are satisfied.
+4. **To compare old and new before the switch**, put the new service on another machine (any Debian 13 container or VM), or install it on the upgraded server with `--mount /services-new` first and
+   re-run the script with `--mount /services` when you are satisfied.
 
 ## Trial run without root
 

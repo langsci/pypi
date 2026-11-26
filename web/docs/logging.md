@@ -107,7 +107,7 @@ Expected load is about a dozen requests a day, so the aim is *noticing breakage*
 |---|---|---|---|---|
 | 1 | **Weekly report mail** (`report --since 7d`, cron, already provided) | none | who used what, how long it took, refusals | nothing arrives if the whole server is down |
 | 2 | **Daily alert mail only on problems** (`report --alerts-only`, provided) | none | crashes and time-outs with the reference to look up | same blind spot |
-| 3 | **Dead-man's switch**: cron runs `curl -fsS https://…/doc2tex/health && curl -fsS https://hc-ping.com/<uuid>` every 10 minutes; healthchecks.io (or a self-hosted Healthchecks) mails when the pings *stop* | 10 min | covers "server or Apache down", the blind spot of 1 and 2 | uses an external service (only a ping, no data) or one more small service |
+| 3 | **Dead-man's switch**: cron runs `curl -fsS https://…/services/health && curl -fsS https://hc-ping.com/<uuid>` every 10 minutes; healthchecks.io (or a self-hosted Healthchecks) mails when the pings *stop* | 10 min | covers "server or Apache down", the blind spot of 1 and 2 | uses an external service (only a ping, no data) or one more small service |
 | 4 | Apache `mod_status` or logwatch on `error.log` | low | worker/Apache problems the application cannot see | more mail to read |
 | 5 | Prometheus/Grafana, Sentry, ELK | high | dashboards, stack traces | far more than a dozen hits a day justify; the JSON event lines can feed them later |
 
