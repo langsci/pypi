@@ -76,15 +76,43 @@ def records(text: str) -> tuple[dict[str, str], int]:
     return index, unparsed
 
 
+BIBLIOGRAPHY_NAMES = re.compile(r"\\bibliography\{([^}]*)\}|\\addbibresource(?:\[[^\]]*\])?\{([^}]*)\}")
+
+
+def bibliography_files(book_dir) -> list[Path]:
+    """The bibliography files of the book in `book_dir`: its `localbibliography.bib`, and without that the files that `main.tex` names
+    (`\\bibliography{a,b}`, `\\addbibresource{c.bib}`; the suffix may be missing, the path is relative to `book_dir`) and that exist.
+    An ID whose bibliography has another name still has one; an empty list: it has none."""
+    book_dir = Path(book_dir)
+    local = book_dir / "localbibliography.bib"
+    if local.exists():
+        return [local]
+    try:
+        tex = (book_dir / "main.tex").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    tex = "\n".join(line.split("%")[0] for line in tex.splitlines())  # a commented-out \bibliography is no bibliography
+    files = []
+    for found in BIBLIOGRAPHY_NAMES.finditer(tex):
+        for name in (found.group(1) or found.group(2)).split(","):
+            name = name.strip()
+            if name:
+                path = book_dir / (name if name.endswith(".bib") else name + ".bib")
+                if path.exists() and path not in files:
+                    files.append(path)
+    return files
+
+
 def read_bibliography(path, cache_dir=None, name=None) -> dict[str, str]:
-    """`records` of the file `path`, from `cache_dir/<name>.json` if that is valid.
+    """`records` of the file `path` (or of the files of a list, read as one bibliography), from `cache_dir/<name>.json` if that is valid.
 
     The cache is valid if the SHA-256 of the file and `code_hash()` are those it was made with; otherwise it is made again. A key is only a key
     within one bibliography (`Smith2000` is another work in every book), so every bibliography has a cache file of its own: the callers
     that know the book name it by its number (`name="98"`); without a name it is the stem of the file and a hash of its full path
     (`sources-1a2b3c4d`), so that two `sources.bib` of two datasets never share a file."""
-    path = Path(path)
-    text = path.read_text(encoding="utf-8", errors="replace")
+    paths = [Path(path)] if isinstance(path, (str, Path)) else [Path(p) for p in path]  # several files of one book are one bibliography
+    text = "\n\n".join(p.read_text(encoding="utf-8", errors="replace") for p in paths)
+    path = paths[0]
     bibliography_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
     name = name or f"{path.stem}-{hashlib.sha256(str(path.resolve()).encode('utf-8')).hexdigest()[:8]}"
     cache_file = Path(cache_dir) / f"{name}.json" if cache_dir else None

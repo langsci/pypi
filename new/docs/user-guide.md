@@ -333,7 +333,8 @@ pages. Existing files are skipped (`--overwrite`). The details are in the docstr
 
 **`bibstring` and the keys of the books.** `citation` is the key as it stands in the tex file (`\citep[12]{schrock:ed:17}`) or in `Source`; a key means something in
 **one bibliography only** (`Smith2000` is another work in every book; within a book keys are unique). `extractgll` therefore reads the bibliography of
-the book (`DIR/<ID>/localbibliography.bib`, or `NNNN.bib` in `--bibs`) and `cldf2imtvault` the one of the dataset (`--sources sources.bib`, or a directory
+the book (`DIR/<ID>/localbibliography.bib`; for a book that calls its bibliography otherwise the files that its `main.tex` names, `\bibliography{...}` or
+`\addbibresource{...}`; failing that `NNNN.bib` in `--bibs`) and `cldf2imtvault` the one of the dataset (`--sources sources.bib`, or a directory
 with one `CONTRIBUTION.bib` per contribution): the example gets the normalised BibTeX record of the cited source as `bibstring` (the same normalisation
 as `normalizebib`, so the capitals of names in titles are protected: `{English}`). **A book without bibliography, a key that is not in it and a record
 that `normalizebib` does not parse (quotation marks instead of braces, a `%` comment after the key) leave the example with the raw key and without

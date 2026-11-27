@@ -240,3 +240,12 @@ def test_the_command_takes_a_directory_with_a_bibliography_per_contribution(tmp_
     (second,) = json.loads((tmp_path / "langscijson" / "cldfexamplesinelselkup13.json").read_text(encoding="utf-8"))
     assert "bibstring" in first and "bibstring" not in second
     assert [p.name for p in (tmp_path / "bibstringcache").iterdir()] == ["inelselkup12.json"]
+
+
+def test_the_bibliography_that_main_tex_names_gives_the_bibstring(tmp_path, stubbed, entities):  # noqa: F811
+    book(tmp_path, bib=None)
+    (tmp_path / "98" / "main.tex").write_text("\\begin{document}\n\\bibliography{references}\n", encoding="utf-8")
+    (tmp_path / "98" / "references.bib").write_text(BIB, encoding="utf-8")
+    (cited,) = [e for e in extract(tmp_path, entities, cache_dir=str(tmp_path / "cache")) if e["citation"]]
+    assert cited["citation"] == "schrock:ed:17" and cited["bibstring"].startswith("@book{")
+    assert (tmp_path / "cache" / "98.json").exists()  # the cache is named after the book, not after the file

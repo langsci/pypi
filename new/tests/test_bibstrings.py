@@ -193,3 +193,44 @@ def test_without_a_cache_directory_nothing_is_written(bibfile, tmp_path):
 )
 def test_spdx_identifier_of_a_licence_url(url, identifier):
     assert spdx(url) == identifier
+
+
+# --- the bibliography under another name: main.tex says which ---------------------------------------------------------
+
+
+def book_dir(tmp_path, main_tex, **files):
+    for name, content in files.items():
+        path = tmp_path / name.replace("__", "/")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    (tmp_path / "main.tex").write_text(main_tex, encoding="utf-8")
+    return tmp_path
+
+
+def test_localbibliography_is_the_bibliography_when_the_book_has_one(tmp_path):
+    directory = book_dir(tmp_path, "\\bibliography{references}", **{"localbibliography.bib": BIB, "references.bib": BIB})
+    assert bibstrings.bibliography_files(directory) == [tmp_path / "localbibliography.bib"]
+
+
+def test_main_tex_names_the_bibliography_when_it_is_not_localbibliography(tmp_path):
+    directory = book_dir(tmp_path, "\\begin{document}\n\\bibliography{references}\n", **{"references.bib": BIB})
+    assert bibstrings.bibliography_files(directory) == [tmp_path / "references.bib"]  # the suffix may be missing
+    directory = book_dir(tmp_path / "b", "\\addbibresource[location=local]{relevant/papers.bib}", **{"relevant__papers.bib": BIB})
+    assert bibstrings.bibliography_files(directory) == [tmp_path / "b" / "relevant" / "papers.bib"]  # a path below the directory
+
+
+def test_several_named_files_are_one_bibliography_and_missing_ones_are_ignored(tmp_path):
+    directory = book_dir(tmp_path, "\\bibliography{a,b, nowhere}\n\\addbibresource{a.bib}", **{"a.bib": BIB, "b.bib": BIB.replace("Doe2003", "Doe2004")})
+    assert bibstrings.bibliography_files(directory) == [tmp_path / "a.bib", tmp_path / "b.bib"]  # a is named twice, nowhere does not exist
+    index = bibstrings.read_bibliography(bibstrings.bibliography_files(directory), name="x")
+    assert "Doe2003" in index and "Doe2004" in index
+
+
+def test_a_commented_out_bibliography_is_no_bibliography(tmp_path):
+    directory = book_dir(tmp_path, "% \\bibliography{references}\n\\section{A} text % \\addbibresource{references.bib}", **{"references.bib": BIB})
+    assert bibstrings.bibliography_files(directory) == []
+
+
+def test_no_main_tex_and_no_localbibliography_means_no_bibliography(tmp_path):
+    assert bibstrings.bibliography_files(tmp_path) == []
+    assert bibstrings.bibliography_files(tmp_path / "nonexistent") == []

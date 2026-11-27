@@ -21,7 +21,8 @@ written: a list of examples with the keys of `langsci.imtvault.schema`, e.g. `la
   `--parents` adds their ancestors from `closure.csv` in the working directory. `integrate_entities` can do the latter
   later from the output of `transitiveclosure`.
 - Categories are the capitalized parts of the gloss words (`categories="allcaps"`), as in the sample JSON.
-- `citation` is the cite key of the example. The bibliography of the book (`98/localbibliography.bib`, or `NNNN.bib` in `--bibs`) turns it into the
+- `citation` is the cite key of the example. The bibliography of the book (`98/localbibliography.bib`; without it the files that `98/main.tex` names with
+  `\bibliography{...}` or `\addbibresource{...}`; without that `NNNN.bib` in `--bibs`) turns it into the
   `bibstring`, the normalised BibTeX record of the source (`langsci.imtvault.bibstrings`), kept in `--cache` (default `bibstringcache`; `--no-cache`) so that
   the next run does not make it again. A book without bibliography, or a key that is not in it, leaves the key as it is and the example without `bibstring`.
 
@@ -35,6 +36,7 @@ import glob
 import json
 import os
 import sys
+from pathlib import Path
 
 from langsci.catalog.books import book as bookinfo
 from langsci.catalog.books import metalanguage
@@ -160,20 +162,21 @@ def get_abbreviations(lines):
 
 
 def find_bibliography(book_dir, book_ID, bibs=None):
-    """The bibliography of a book: `localbibliography.bib` in its directory, else `NNNN.bib` (or `ID.bib`) in `bibs`; None if there is none."""
-    candidates = [os.path.join(book_dir, "localbibliography.bib")]
-    if bibs:
-        candidates += [os.path.join(bibs, f"{book_ID:04d}.bib"), os.path.join(bibs, f"{book_ID}.bib")]
-    return next((path for path in candidates if os.path.exists(path)), None)
+    """The bibliography files of a book: `localbibliography.bib` in its directory, else the files that its `main.tex` names (`\\bibliography{...}`,
+    `\\addbibresource{...}`: not every book calls its bibliography `localbibliography.bib`), else `NNNN.bib` (or `ID.bib`) in `bibs`; `[]` if there are none."""
+    files = bibstrings.bibliography_files(book_dir)
+    if not files and bibs:
+        files = [Path(bibs) / name for name in (f"{book_ID:04d}.bib", f"{book_ID}.bib") if (Path(bibs) / name).exists()][:1]
+    return files
 
 
 def load_bibliography(book_dir, book_ID, bibs=None, cache_dir=None):
     """key -> BibTeX record (`langsci.imtvault.bibstrings`) of the bibliography of a book; `{}` if the book has none (not every ID has one:
     the `citation` of its examples is then the key as it stands in the tex file, without `bibstring`)."""
-    path = find_bibliography(book_dir, book_ID, bibs)
-    if path is None:
+    files = find_bibliography(book_dir, book_ID, bibs)
+    if not files:
         return {}
-    return bibstrings.read_bibliography(path, cache_dir, name=str(book_ID))
+    return bibstrings.read_bibliography(files, cache_dir, name=str(book_ID))
 
 
 def langsciextract(
