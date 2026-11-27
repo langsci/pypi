@@ -297,7 +297,7 @@ series: `Book.otc`; they are not harvested by `extractgll`). Python: `langsci.ca
 
 ### Example JSON for the Lucene/CLDF store
 
-    extractgll DIR [--out langscijson] [--rightsholders FILE] [--no-entities] [--parents]
+    extractgll DIR [--out langscijson] [--rightsholders FILE] [--bibs DIR] [--cache DIR] [--no-cache] [--no-entities] [--parents]
 
 DIR holds one directory per book ID with its tex files (and optionally `abbreviations.tex`) and a file
 `rightsholders.csv` (columns `id,rightsholder`; the citation of the book, e.g. "Schrock, Terrill (ed.) 2017. The Ik
@@ -313,7 +313,7 @@ entities. `integrate_entities.py` then adds the Wikidata ancestors from `closure
 ### Examples of other sources: `cldf2imtvault`
 
     cldf2imtvault [FILE] [--out langscijson] [--otc N] [--contributions FILE] [--cache DIR] [--glottolog-tree FILE]
-                  [--no-entities] [--no-parents] [--overwrite]
+                  [--no-entities] [--no-parents] [--overwrite] [--sources FILE_OR_DIRECTORY]
 
 The second route into IMTVault, for everything that is not a book of the press: INEL corpora, Glossa articles, CLLD datasets
 and the **Open Text Collections** (`--otc N` for volume N; their books are skipped by `extractgll`). `FILE` (default
@@ -330,6 +330,18 @@ new volume add `otcN`. The answers of Glottolog and NERD are kept in `countrycac
 `nercache.json` (`--cache`); the ancestors of a language come from the Newick tree of Glottolog (`--glottolog-tree`, or
 `ancestors.json` made by `python -m langsci.services.glottolog_tree tree_glottolog_newick.txt ancestors.json`), else from its web
 pages. Existing files are skipped (`--overwrite`). The details are in the docstring of `langsci.imtvault.fromcldf`.
+
+**`bibstring` and the keys of the books.** `citation` is the key as it stands in the tex file (`\citep[12]{schrock:ed:17}`) or in `Source`; a key means something in
+**one bibliography only** (`Smith2000` is another work in every book; within a book keys are unique). `extractgll` therefore reads the bibliography of
+the book (`DIR/<ID>/localbibliography.bib`, or `NNNN.bib` in `--bibs`) and `cldf2imtvault` the one of the dataset (`--sources sources.bib`, or a directory
+with one `CONTRIBUTION.bib` per contribution): the example gets the normalised BibTeX record of the cited source as `bibstring` (the same normalisation
+as `normalizebib`, so the capitals of names in titles are protected: `{English}`). **A book without bibliography, a key that is not in it and a record
+that `normalizebib` does not parse (quotation marks instead of braces, a `%` comment after the key) leave the example with the raw key and without
+`bibstring`**; the run reports the keys. The bibstrings of a book are kept in a JSON file (`--cache`, default `bibstringcache/<ID>.json`; `--no-cache`)
+together with the SHA-256 of the bibliography and of the code that made them (`bibtools`, `bibpatterns`, `bibnouns`, `latex.accents`): the next run reads
+the file (the 309 bibliographies of the press: 3 minutes the first time, 0.3 seconds the second) and makes it again only for a book whose bibliography was
+edited, or after a change of the code, a noun added to `bibnouns` for instance. Every example also has `licence_spdx` (`CC-BY-4.0`, `CC-BY-NC-SA-4.0`; `langsci.imtvault.providers.spdx`)
+next to the `licence` URL.
 
 ### Distributor exports (EBSCO, KU, ProQuest, Scopus, VLB, catalog table)
 

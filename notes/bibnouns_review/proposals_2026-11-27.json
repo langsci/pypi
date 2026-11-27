@@ -1,0 +1,11 @@
+{
+ "_comment": "Proposals for bibnouns.py from the corpus of all IDs (995 files), 2026-11-27. NOT added: they wait for the approval of the maintainer. When approved, append the words to the lists of bibnouns.py (and to proposals_by_category.json), rerun build_sets.py. Source: the 1,027 strings of set C that are braced in at least 5 files and are in no list.",
+ "CITIES": ["Bari", "Bolu", "Pavie", "Rochdale", "Eton", "Gatineau", "Aix-en-Provence", "Agulis"],
+ "GEOGRAPHY": ["Amazonia", "Amazonía", "Acazulco", "Asie", "Germania", "Huánuco", "Latinoamérica", "Loango", "Kwanza", "Kwanza-Sul", "Annam", "Yauyos", "Franche-Montagne", "Océanie", "Sulemaniyya"],
+ "LANGUAGENAMES": ["Baraïn", "Cora", "Dagik", "Kakua", "Ịjọ", "Kɔnni", "Ghɔmáláʼ", "Ukaji", "Ngumpin-Yapa", "Namakir", "Bâdschälânî", "Lārestānī", "Baškardī", "Kändûläî", "Auramânî", "Gûrân", "Finnic", "Serbo", "Afro", "Hispano-Romance", "Proto-Indo-European", "Símákonde"],
+ "PERSONS": ["Bourdieusian", "Greimassian", "Gottfried", "Joachim", "Stig", "Dirk", "Ramon", "Llull", "Lull", "Wolfram", "Mary", "Ruth", "Bernardo", "Baïf", "Marot", "Kindi", "Qalqašandī", "González", "Manuel", "Trevitt", "Calipari", "Ocke", "Schwen", "Bohn"],
+ "ORGANISATIONS AND SOFTWARE": ["Translog", "Inputlog", "Kicktionary", "Gigafida", "Lassy"],
+ "RELIGION": ["Yezidi"],
+ "GERMANWORDS": ["Kategorien", "Zweitsprache", "Kompetenzen", "Korpuslinguistik", "Anwendungen", "Darstellungsfunktion", "Vorfeld", "Studium", "Dokumentation", "Didaktik", "Sprachbund", "Konzepten", "Textproduktion", "Quelle", "Satzmodell", "Einschätzung", "Akzeptanz", "Verbände", "Nachfelds", "Textsorte", "Texttyp", "Kombinatorik", "Vorstudie", "Sprachstandsdiagnose", "Leben"],
+ "left out (common words or ambiguous), for the veto of the maintainer": ["Hong", "Stan", "Pampa", "Aktuell", "Sapir's", "Weaver", "Delphi", "Copiale", "Ontolex-Lemon", "Greeklish", "Lusophone"]
+}

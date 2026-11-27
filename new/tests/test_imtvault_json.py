@@ -140,7 +140,8 @@ def test_round_trip_reproduces_the_sample_apart_from_the_id_hash():
     for example in SAMPLE:
         rebuilt = rebuild(example).__dict__
         different = {k for k in set(example) | set(rebuilt) if example.get(k, "<absent>") != rebuilt.get(k, "<absent>")}
-        assert different <= {"ID"}, (example["ID"], different)
+        assert different <= {"ID", "licence_spdx"}, (example["ID"], different)  # licence_spdx is newer than the sample
+        assert rebuilt["licence_spdx"] == "CC-BY-4.0"
 
 
 def test_derived_fields_of_the_sample_are_reproduced_for_every_example():

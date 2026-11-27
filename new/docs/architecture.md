@@ -23,6 +23,7 @@ graph TD
     imtvault --> services
     imtvault --> resources
     imtvault --> latex
+    imtvault --> bib
     downloads --> catalog
 ```
 

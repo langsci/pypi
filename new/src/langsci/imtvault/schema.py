@@ -50,12 +50,17 @@ The language group, either all of these or none of them (an example whose langua
 Optional, set only when the translation has the property (heuristic text analysis, `gll.analyze`):
 `coordination` (`and`/`or`), `time` (`past`/`future`/`present`), `modality` (`volitive`), `polarity` (`negative`).
 
+Optional, set when known: `licence_spdx` (str), the SPDX identifier of `licence` (`CC-BY-4.0`, `CC-BY-NC-SA-4.0`; `langsci.imtvault.providers.spdx`),
+and `bibstring` (str), the normalised BibTeX record of the source that `citation` names, from the bibliography of the book or dataset
+(`langsci.imtvault.bibstrings`; several records, separated by a blank line, for a citation of several keys). `citation` itself stays the key as it was
+written; an example whose book has no bibliography, or whose key is not in it, has no `bibstring`.
+
 `integrate_entities` adds `book_URL`, `language`, `label` and replaces `entities`/`parententities`; see `validate_integrated`.
 """
 
 import re
 
-from langsci.imtvault.providers import doc_url, doc_urls
+from langsci.imtvault.providers import doc_url, doc_urls, spdx
 
 GLOTTOCODE = re.compile(r"^[a-z]{4}[0-9]{4}$")
 ISO6393 = re.compile(r"^[a-z]{3}$")
@@ -106,6 +111,9 @@ OPTIONAL = {
     "polarity": {"negative"},
 }
 
+# strings that are there when they are known
+OPTIONAL_TEXT = {"licence_spdx": str, "bibstring": str}
+
 # keys that `integrate_entities` adds
 INTEGRATED = {"book_URL": str, "language": (str, type(None)), "label": str}
 
@@ -139,7 +147,7 @@ def validate(example) -> list[str]:
     if not isinstance(example, dict):
         return [f"example is a {type(example).__name__}, not a dict"]
     problems = []
-    known = set(REQUIRED) | {BOOK_TITLE} | set(LANGUAGE_GROUP) | set(OPTIONAL)
+    known = set(REQUIRED) | {BOOK_TITLE} | set(LANGUAGE_GROUP) | set(OPTIONAL) | set(OPTIONAL_TEXT)
     for key, expected in REQUIRED.items():
         if key not in example:
             problems.append(f"{key}: missing")
@@ -147,6 +155,11 @@ def validate(example) -> list[str]:
             problems.append(f"{key}: {type(example[key]).__name__}, expected {expected}")
     for key in sorted(set(example) - known):
         problems.append(f"{key}: unknown key")
+    for key in OPTIONAL_TEXT:
+        if key in example and not isinstance(example[key], str):
+            problems.append(f"{key}: {type(example[key]).__name__}, expected str")
+    if not problems and "licence_spdx" in example and example["licence_spdx"] != spdx(example.get("licence")):
+        problems.append(f"licence_spdx: {example['licence_spdx']!r} is not the SPDX identifier of {example.get('licence')!r}")
     for key, allowed in OPTIONAL.items():
         if key in example and example[key] not in allowed:
             problems.append(f"{key}: {example[key]!r} is not one of {sorted(allowed)}")

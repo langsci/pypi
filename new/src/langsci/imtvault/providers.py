@@ -16,9 +16,11 @@
     'https://creativecommons.org/licenses/by-nc-sa/4.0/'
 
 A provider that is not in the file, or whose cell is empty, has no URL or licence (the functions return None): add it, do not guess.
+`spdx(url)` gives the SPDX identifier of a Creative Commons licence URL (`CC-BY-4.0`); the examples carry it as `licence_spdx` next to `licence`.
 """
 
 import csv
+import re
 from functools import cache
 from importlib.resources import files
 from typing import NamedTuple
@@ -51,3 +53,27 @@ def licence(provider: str, table: dict[str, Provider] | None = None) -> str | No
     """The licence URL of the examples of `provider`; None if it is not known."""
     found = (providers() if table is None else table).get(provider)
     return found.licence or None if found is not None else None
+
+
+_CC_LICENCE = re.compile(r"^https?://creativecommons\.org/licenses/(by|by-sa|by-nc|by-nc-sa|by-nd|by-nc-nd)/([0-9]\.[0-9])(?:/.*)?$")
+_CC_ZERO = re.compile(r"^https?://creativecommons\.org/publicdomain/zero/1\.0(?:/.*)?$")
+
+
+def spdx(licence_url: str | None) -> str | None:
+    """The SPDX identifier of a Creative Commons licence URL, whatever its form (`http`, a slash at the end, `/deed.de`); None for anything else.
+
+    >>> spdx("https://creativecommons.org/licenses/by/4.0")
+    'CC-BY-4.0'
+    >>> spdx("https://creativecommons.org/licenses/by-nc-sa/4.0/")
+    'CC-BY-NC-SA-4.0'
+    >>> spdx("https://creativecommons.org/licenses/by/4.0/deed.de")
+    'CC-BY-4.0'
+    >>> spdx("https://example.org/licence") is None
+    True
+    """
+    if not licence_url:
+        return None
+    found = _CC_LICENCE.match(licence_url)
+    if found:
+        return f"CC-{found.group(1).upper()}-{found.group(2)}"
+    return "CC0-1.0" if _CC_ZERO.match(licence_url) else None

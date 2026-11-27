@@ -21,6 +21,9 @@ written: a list of examples with the keys of `langsci.imtvault.schema`, e.g. `la
   `--parents` adds their ancestors from `closure.csv` in the working directory. `integrate_entities` can do the latter
   later from the output of `transitiveclosure`.
 - Categories are the capitalized parts of the gloss words (`categories="allcaps"`), as in the sample JSON.
+- `citation` is the cite key of the example. The bibliography of the book (`98/localbibliography.bib`, or `NNNN.bib` in `--bibs`) turns it into the
+  `bibstring`, the normalised BibTeX record of the source (`langsci.imtvault.bibstrings`), kept in `--cache` (default `bibstringcache`; `--no-cache`) so that
+  the next run does not make it again. A book without bibliography, or a key that is not in it, leaves the key as it is and the example without `bibstring`.
 
 Programmatic use: `extract_examples` and `langsciextract` take `lookups` (a `GlottologLookups`) and the entity finders as
 arguments, so they can run offline.
@@ -35,6 +38,7 @@ import sys
 
 from langsci.catalog.books import book as bookinfo
 from langsci.catalog.books import metalanguage
+from langsci.imtvault import bibstrings
 from langsci.imtvault.imtvaultconstants import GLL
 from langsci.imtvault.interlinear import ExampleError, gll, web_lookups
 
@@ -69,10 +73,14 @@ def extract_examples(
     parent_entity_finder=None,
     provider="langsci",
     categories="allcaps",
+    bibliography=None,
+    missing_keys=None,
 ):
     """The `gll` examples of the tex source `s` of `filename` (`<...>/<book ID>/<name>.tex`).
 
     `abbrkey`: abbreviations of the book; if empty, the `section*{Abbreviations}` of `s` is used.
+    `bibliography`: key -> BibTeX record (`load_bibliography`): an example whose `citation` is a key of it gets the record as `bibstring`; the keys
+    that it does not have are added to the set `missing_keys`. Without a bibliography the `citation` stays the key, as written in the tex file.
     Returns [] for a superseded book, for a book whose license is not CC-BY and for a volume of Open Text Collections.
     """
     book_ID = int(filename.split("/")[-2])
@@ -125,6 +133,7 @@ def extract_examples(
         except ExampleError as error:
             print(f"{filename}: skipped, {error}")
             continue
+        bibstrings.attach(thisgll, bibliography, missing_keys)
         examples.append(thisgll)
     return examples
 
@@ -150,16 +159,36 @@ def get_abbreviations(lines):
     return result
 
 
+def find_bibliography(book_dir, book_ID, bibs=None):
+    """The bibliography of a book: `localbibliography.bib` in its directory, else `NNNN.bib` (or `ID.bib`) in `bibs`; None if there is none."""
+    candidates = [os.path.join(book_dir, "localbibliography.bib")]
+    if bibs:
+        candidates += [os.path.join(bibs, f"{book_ID:04d}.bib"), os.path.join(bibs, f"{book_ID}.bib")]
+    return next((path for path in candidates if os.path.exists(path)), None)
+
+
+def load_bibliography(book_dir, book_ID, bibs=None, cache_dir=None):
+    """key -> BibTeX record (`langsci.imtvault.bibstrings`) of the bibliography of a book; `{}` if the book has none (not every ID has one:
+    the `citation` of its examples is then the key as it stands in the tex file, without `bibstring`)."""
+    path = find_bibliography(book_dir, book_ID, bibs)
+    if path is None:
+        return {}
+    return bibstrings.read_bibliography(path, cache_dir, name=str(book_ID))
+
+
 def langsciextract(
     directory,
     out="langscijson",
     rightsholders=None,
     provider="langsci",
+    bibs=None,
+    cache_dir=None,
     **extract_options,
 ):
     """Write `<out>/cldfexamples<provider><ID>.json` for every book directory in `directory`; returns the file names.
 
-    `rightsholders`: book ID -> rightsholder (default: `directory/rightsholders.csv`).
+    `rightsholders`: book ID -> rightsholder (default: `directory/rightsholders.csv`). `bibs`, `cache_dir`: where else to look for the bibliographies,
+    and where to keep the bibstrings (`load_bibliography`; no cache if None).
     `extract_options`: the other keyword arguments of `extract_examples`.
     """
     if rightsholders is None:
@@ -185,6 +214,8 @@ def langsciextract(
                 abbrkey = get_abbreviations(abbrin.readlines())
         except FileNotFoundError:
             pass
+        bibliography = load_bibliography(book, book_ID, bibs, cache_dir)
+        missing = set()
         examples = {}  # by ID: the same source words in two places are one example
         for filename in sorted(glob.glob(f"{book}/*tex")):
             try:
@@ -199,9 +230,13 @@ def langsciextract(
                 rightsholders[book_ID],
                 abbrkey=abbrkey,
                 provider=provider,
+                bibliography=bibliography,
+                missing_keys=missing,
                 **extract_options,
             ):
                 examples.setdefault(ex.ID, ex)
+        if missing:
+            print(f"{book_ID}: {len(missing)} cited keys are not in the bibliography, their examples keep the key only: {sorted(missing)[:8]}")
         if examples:
             jsonname = os.path.join(out, f"cldfexamples{provider}{book_ID}.json")
             print("   ", jsonname)
@@ -224,6 +259,9 @@ def main(argv=None):
     parser.add_argument("directory", help="directory with one subdirectory per book ID")
     parser.add_argument("--out", default="langscijson", help="output directory (default: langscijson)")
     parser.add_argument("--rightsholders", help="CSV file id,rightsholder (default: DIRECTORY/rightsholders.csv)")
+    parser.add_argument("--bibs", help="directory with the bibliographies NNNN.bib of books that have no localbibliography.bib in their directory")
+    parser.add_argument("--cache", default="bibstringcache", help="directory of the cache of bibstrings (default: bibstringcache)")
+    parser.add_argument("--no-cache", action="store_true", help="make the bibstrings again, keep no cache")
     parser.add_argument("--no-entities", action="store_true", help="do not call the NERD service")
     parser.add_argument("--parents", action="store_true", help="add the Wikidata ancestors from closure.csv")
     args = parser.parse_args(argv)
@@ -232,6 +270,8 @@ def main(argv=None):
         args.directory,
         out=args.out,
         rightsholders=rightsholders,
+        bibs=args.bibs,
+        cache_dir=None if args.no_cache else args.cache,
         extract_entities=not args.no_entities,
         extract_parent_entities=args.parents,
     )

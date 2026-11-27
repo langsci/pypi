@@ -1,7 +1,7 @@
 """Examples of other collections (a CLDF `examples.csv`) as JSON for the example store: the second route into IMTVault.
 
 usage: cldf2imtvault [FILE] [--out DIR] [--otc N] [--contributions FILE] [--cache DIR] [--glottolog-tree FILE]
-                     [--no-entities] [--no-parents] [--overwrite]
+                     [--no-entities] [--no-parents] [--overwrite] [--sources FILE_OR_DIRECTORY]
 
 The first route (`extractgll`) reads the tex files of the books of the press. This one reads the examples of the other
 sources, as the table `examples.csv` (default `examples.csv`) of a CLDF dataset or of the PDF extractors, and writes
@@ -35,6 +35,11 @@ sent to NERD unless `--no-entities`; their ancestors in Wikidata come from `clos
 
 A contribution whose file is already in `DIR` is skipped unless `--overwrite`. A row with different numbers of source and
 gloss words is skipped with a message. A contribution of a provider that has no URL in `data/providers.csv` stops the run.
+
+`Source` names the cited source by a key (`michaelis:maurer:etal:22[71-98]`, the pages in brackets). `--sources sources.bib` (or a directory with one
+`CONTRIBUTION.bib` per contribution, because a key means something in one bibliography only) gives the example the normalised BibTeX record of
+that source as `bibstring` (`langsci.imtvault.bibstrings`, kept in `--cache/bibstringcache`); a key that is not in the bibliography stays as it is.
+The licence also gets its SPDX identifier (`licence_spdx`: `CC-BY-4.0`, `CC-BY-NC-SA-4.0`).
 """
 
 import argparse
@@ -45,6 +50,7 @@ import re
 import sys
 from importlib.resources import files
 
+from langsci.imtvault import bibstrings
 from langsci.imtvault.interlinear import ExampleError, GlottologLookups, gll, web_lookups
 from langsci.imtvault.providers import doc_url, licence, providers
 from langsci.services import glottolog_tree
@@ -169,14 +175,17 @@ def convert(
     parent_entity_finder=None,
     overwrite=False,
     provider_table=None,
+    bibliography=None,
     on_written=None,
 ):
     """Write `<out>/cldfexamples<contribution>.json` for the contributions in `rows` (dicts with the columns above).
 
     `otc`: the number of the volume of Open Text Collections that all `rows` are. `citations`: key -> citation
     (default: `read_citations()`). `provider_table`: provider -> `Provider` (document URL and licence; default: `data/providers.csv`; a contribution of a
-    provider that has no URL or no licence there is an error). `lookups`: a `GlottologLookups` (default: the live Glottolog). `on_written(path)` is called after each
-    file. Returns the names of the files written.
+    provider that has no URL or no licence there is an error). `lookups`: a `GlottologLookups` (default: the live Glottolog). `bibliography`: key ->
+    BibTeX record (`langsci.imtvault.bibstrings`), or a function contribution -> such a mapping (the keys of one bibliography mean something in that
+    one only: `Smith2000` is another work in another dataset): a `Source` that names a key gives the example its `bibstring`; without a bibliography,
+    or for a key that it does not have, the `citation` stays the text of `Source`. `on_written(path)` is called after each file. Returns the names of the files written.
     """
     citations = read_citations() if citations is None else citations
     provider_table = providers() if provider_table is None else provider_table
@@ -185,7 +194,7 @@ def convert(
     os.makedirs(out, exist_ok=True)
     written = []
     current, examples, skipping = None, [], False
-    seen, warned = set(), set()
+    seen, warned, missing = set(), set(), {}
 
     def flush():
         if current is not None and examples and not skipping:
@@ -264,9 +273,15 @@ def convert(
             continue
         thisgll.entities += thisgll.parententities
         thisgll.doc_URL = doc_url(provider, thisgll.doc_ID, provider_table)
-        thisgll.licence = licence(provider, provider_table)
+        thisgll.set_licence(licence(provider, provider_table))
+        if otc is None:  # in a volume the citation is the volume itself, not a key
+            this_bibliography = bibliography(contribution) if callable(bibliography) else bibliography
+            bibstrings.attach(thisgll, this_bibliography, missing.setdefault(contribution, set()))
         examples.append(thisgll)
     flush()
+    for contribution, keys in sorted(missing.items()):
+        if keys:
+            print(f"{contribution}: {len(keys)} cited keys are not in the bibliography, their examples keep the text of Source only: {sorted(keys)[:8]}")
     return written
 
 
@@ -281,6 +296,11 @@ def main(argv=None):
     parser.add_argument("--no-entities", action="store_true", help="do not call the NERD service")
     parser.add_argument("--no-parents", action="store_true", help="do not add the Wikidata ancestors of the entities (closure.csv)")
     parser.add_argument("--overwrite", action="store_true", help="write the files that are already there again")
+    parser.add_argument(
+        "--sources",
+        help="the bibliography of the dataset (sources.bib; the keys in Source become the bibstring of the examples), or a directory with one "
+        "CONTRIBUTION.bib per contribution (a key means something in one bibliography only)",
+    )
     args = parser.parse_args(argv)
 
     contributions = args.contributions or ("contributions.csv" if os.path.exists("contributions.csv") else None)
@@ -292,6 +312,20 @@ def main(argv=None):
     elif os.path.exists(cached_ancestors):
         ancestors = glottolog_tree.read_json(cached_ancestors)
     caches = Caches(args.cache)
+    bibliography = {}
+    if args.sources and os.path.isdir(args.sources):  # one bibliography per contribution: its keys mean something in that one only
+        bibliographies = {}
+
+        def bibliography(contribution):
+            if contribution not in bibliographies:
+                path = os.path.join(args.sources, f"{contribution}.bib")
+                bibliographies[contribution] = (
+                    bibstrings.read_bibliography(path, os.path.join(args.cache, "bibstringcache"), name=contribution) if os.path.exists(path) else {}
+                )
+            return bibliographies[contribution]
+
+    elif args.sources:  # the answers are kept next to the other caches, so that the next run does not make them again
+        bibliography = bibstrings.read_bibliography(args.sources, os.path.join(args.cache, "bibstringcache"))
     try:
         with open(args.file, encoding="utf-8", newline="") as csvfile:
             convert(
@@ -304,6 +338,7 @@ def main(argv=None):
                 extract_entities=not args.no_entities,
                 extract_parent_entities=not args.no_parents,
                 overwrite=args.overwrite,
+                bibliography=bibliography,
                 on_written=lambda path: caches.save(),
             )
     finally:

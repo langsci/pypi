@@ -31,7 +31,7 @@ from langsci.imtvault.imtvaultconstants import (
     TEXTEXT,
 )
 from langsci.imtvault.named_entities import get_entities, get_parent_entities
-from langsci.imtvault.providers import doc_url
+from langsci.imtvault.providers import doc_url, spdx
 from langsci.latex.accents import decode_accents
 from langsci.resources.macroareas import macroarea_d
 from langsci.services import webglottolog
@@ -124,7 +124,7 @@ class gll:
         abbrkey: abbreviation -> expansion of the book; only the abbreviations of this gloss line are kept.
         categories: "smallcaps": the `\\textsc{}` arguments of the gloss line; "allcaps": the capitalized parts of the bare gloss words.
         """
-        self.licence = LICENCE_URL
+        self.set_licence(LICENCE_URL)
         self.doc_ID = int(filename.split("/")[-2])
         self.provider = provider
         url = doc_url(provider, self.doc_ID)
@@ -223,6 +223,15 @@ class gll:
             self.parententities = (parent_entity_finder or get_parent_entities)(
                 self.entities
             )
+
+    def set_licence(self, url):
+        """The licence of the example: its URL as `licence` and, for a Creative Commons licence, its SPDX identifier as `licence_spdx`."""
+        self.licence = url
+        identifier = spdx(url)
+        if identifier is None:
+            self.__dict__.pop("licence_spdx", None)
+        else:
+            self.licence_spdx = identifier
 
     def set_language(self, glottocode, lookups):
         """The language fields; they are all set or (if `glottocode` is empty) none."""

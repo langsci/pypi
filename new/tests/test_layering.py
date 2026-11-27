@@ -25,7 +25,7 @@ ALLOWED = {
     "flex": {"igt"},
     "catalog": set(),
     "services": {"latex"},
-    "imtvault": {"catalog", "latex", "resources", "services"},
+    "imtvault": {"bib", "catalog", "latex", "resources", "services"},
     "downloads": {"catalog"},
 }
 
