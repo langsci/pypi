@@ -56,7 +56,7 @@ class Settings:
     letsencrypt_dir: str = "/etc/letsencrypt"  # certbot's directory; the certificate is in live/SERVER_NAME/
 
     def check(self) -> None:
-        for name in ("prefix", "data_dir", "conf_dir", "apache_dir", "cron_dir", "logrotate_dir", "venv"):
+        for name in ("prefix", "data_dir", "conf_dir", "apache_dir", "cron_dir", "logrotate_dir", "venv", "www_dir"):
             value = getattr(self, name) or (sys.prefix if name == "venv" else "")
             if not _PATH.fullmatch(value):
                 raise DeployError(f"{name}: {value!r} is not an absolute path of plain characters")
@@ -227,7 +227,10 @@ def targets(settings: Settings) -> list[tuple[str, Path, bool]]:
         ("cfg.in", Path(settings.conf_dir) / "langsci_web.cfg", False),
     ]
     if settings.server_name:
-        files.append(("site.conf.in", Path(settings.apache_dir) / "conf-available" / "langsci-web-site.conf", True))
+        files += [
+            ("site.conf.in", Path(settings.apache_dir) / "conf-available" / "langsci-web-site.conf", True),
+            ("index.html.in", Path(settings.www_dir) / "index.html", True),
+        ]
     if settings.otc_mount:
         files += [
             ("wsgi_otc.in", Path(settings.prefix) / "langsci_otc.wsgi", True),
@@ -264,8 +267,8 @@ def deploy(settings: Settings, dry_run: bool = False) -> list[str]:
 def main(argv=None) -> int:
     defaults = Settings()
     parser = argparse.ArgumentParser(description="Write the Apache, WSGI, settings, cron and logrotate files of the LangSci web services")
-    for field in ("prefix", "data_dir", "conf_dir", "apache_dir", "cron_dir", "logrotate_dir", "user", "mail", "public_url", "mount", "auth_file",
-                  "otc_mount", "otc_site_url", "server_name", "acme_dir", "letsencrypt_dir"):  # fmt: skip
+    for field in ("prefix", "data_dir", "conf_dir", "apache_dir", "cron_dir", "logrotate_dir", "user", "mail", "public_url", "mount", "alias_mount", "auth_file",
+                  "www_dir", "otc_mount", "otc_site_url", "server_name", "acme_dir", "letsencrypt_dir"):  # fmt: skip
         flag = "--" + field.replace("_", "-")
         parser.add_argument(flag, default=getattr(defaults, field), help="default: %(default)r")
     parser.add_argument("--venv", default="", help="the virtual environment (default: the one running this command)")
