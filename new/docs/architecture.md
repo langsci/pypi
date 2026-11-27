@@ -39,9 +39,9 @@ The core (`latex`, `bib`, `conversion`, `cli`) knows nothing of the press (`cata
 | `elan` | glossed sentences from **ELAN files** (`.eaf`): `ElanFile` (tiers recognised by the name of their linguistic type, `data/tier_types.csv`); the part of the author's package `eldpy` that the web service needs | no | `elan` (`lxml`, `langdetect`) |
 | `flex` | glossed phrases from **FLEx text exports** (`.flextext`): `read_examples`; conventions of `cldflex` (F. Matter), rewritten without Glottolog, pandas and click | no | `flex` (`lxml`) |
 | `catalog` | `books` (per-book data), `titlemapping`, `record`/`recordsources` (a book from the web or from a CSV catalog), `export/` (ONIX, KU, EBSCO, ... from the records), the crawler | the crawler and `export.pdf` | `online`, `exports`, `onix` |
-| `services` | Zenodo (`registerzenodo`), Glottolog | yes | `online` |
+| `services` | Zenodo (`registerzenodo`), Glottolog (web pages; the Newick tree in `glottolog_tree`) | yes | `online` |
 | `resources` | reference lists (LGR abbreviations, macroareas) | no | |
-| `imtvault` | the interlinear examples of the books as JSON for the Lucene/CLDF store | partly | `online`, `wikidata` |
+| `imtvault` | the interlinear examples as JSON for the Lucene/CLDF store, by two routes: the tex files of the books (`extractgll`) and CLDF tables of other sources, the Open Text Collections among them (`cldf2imtvault`) | partly | `online`, `wikidata` |
 | `downloads` | download statistics: `sources` -> `store` (SQLite state) -> `aggregate` -> `report`/`plots` | no | `stats` |
 
 ## Where the data are

@@ -34,6 +34,7 @@ normalizebib = "langsci.cli.normalizebib:main"
 eaf2cldf = "langsci.cli.eaf2cldf:main"
 flex2cldf = "langsci.cli.flex2cldf:main"
 extractgll = "langsci.imtvault.extractgll:main"
+cldf2imtvault = "langsci.imtvault.fromcldf:main"
 wikidatagraph = "langsci.imtvault.wikidatagraph:main"
 transitiveclosure = "langsci.imtvault.transitiveclosure:main"
 

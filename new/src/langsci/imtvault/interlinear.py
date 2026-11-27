@@ -31,6 +31,7 @@ from langsci.imtvault.imtvaultconstants import (
     TEXTEXT,
 )
 from langsci.imtvault.named_entities import get_entities, get_parent_entities
+from langsci.imtvault.providers import doc_url
 from langsci.latex.accents import decode_accents
 from langsci.resources.macroareas import macroarea_d
 from langsci.services import webglottolog
@@ -126,11 +127,11 @@ class gll:
         self.licence = LICENCE_URL
         self.doc_ID = int(filename.split("/")[-2])
         self.provider = provider
+        url = doc_url(provider, self.doc_ID)
+        if url is not None:  # a provider that is not in providers.csv has none: the caller has to deal with that
+            self.doc_URL = url
         if provider == "langsci":
-            self.doc_URL = f"https://langsci-press.org/catalog/book/{self.doc_ID}"
             self.book_title = titlemapping.get(self.doc_ID)
-        elif provider == "glossa":
-            self.doc_URL = f"https://www.glossa-journal.org/article/id/{self.doc_ID}"
         if rightsholder is not None:
             self.rightsholder = rightsholder
         self.book_metalanguage = book_metalanguage

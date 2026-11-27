@@ -53,8 +53,9 @@ the old `generate_*` scripts and `ku_csv.py`. All take book IDs and `--source cr
 | `exports/generate_catalog.py [--chapters]` | Tab-separated catalog table; `--chapters` adds chapter rows | `exports` |
 | `exports/generate_distributors.py` | Scopus, ProQuest and EBSCO in one go, for the books published in a year (`--only`, `--onix`, `--template`) | `exports` |
 
-Not migrated: `omp2yaml` (stays in `old/`), `onixtemplates` (replaced by `langsci.catalog.export.onix`) and `imports/`
-(degruyter, OUP, CUP, INEL; low priority). The library modules `langsci.imtvault.{wikidatagraph,transitiveclosure,extractgll}`
+Not migrated: `omp2yaml` (stays in `old/`), `onixtemplates` (replaced by `langsci.catalog.export.onix`) and the PDF extractors of
+`imports/` (degruyter, OUP, JB; first attempts, not published). `imtvault/cldf2imtvault*.py` and `glottolog_newick.py` are ported
+(`cldf2imtvault`, `langsci.imtvault.fromcldf`, `langsci.services.glottolog_tree`). The library modules `langsci.imtvault.{wikidatagraph,transitiveclosure,extractgll}`
 run with `python -m langsci.imtvault.<name>`.
 
 `LaTexAccents.py` (third-party, by Hayk Aleksanyan, no license) is no longer a script: `langsci.latex.accents` replaces it (written anew, without its code,

@@ -8,19 +8,26 @@ Always present (in all 196 sample examples):
 
 - `ID` (str): `<provider><doc_ID>-<10 hex digits>`, e.g. `langsci98-2cfcee255e`; the digits are the start of the SHA-256
   of the bare source words joined by a blank. Unique within a book.
-- `doc_ID` (int): the number of the book in the catalog. `doc_URL` (str): `https://langsci-press.org/catalog/book/<doc_ID>`.
-  `provider` (str): `langsci` (or `glossa`, whose `doc_URL` is `https://www.glossa-journal.org/article/id/<doc_ID>`).
+- `doc_ID` (int): the number of the book in the catalog (of the article, the corpus text, ... for other providers). `doc_URL` (str):
+  the page of the document, e.g. `https://langsci-press.org/catalog/book/<doc_ID>`. `provider` (str): `langsci`, `glossa`, an INEL
+  corpus, `wals`, ...: the providers of `data/providers.csv`, see `langsci.imtvault.providers`. Some providers have a `doc_URL` per
+  document (`langsci`, `glossa`: the number is in the URL), the others one generic URL for all their records.
 - `book_title` (str): title of the book (`langsci.catalog.titlemapping`); present for provider `langsci`.
 - `book_metalanguage` (str): **glottocode** of the language of glosses and translation, e.g. `stan1293` for English.
-- `licence` (str): URL of the license, `https://creativecommons.org/licenses/by/4.0`.
-- `rightsholder` (str): the citation string of the book, e.g. `Schrock, Terrill (ed.) 2017. The Ik language: ...
-  Berlin: Language Science Press.`; it is not derived from the tex files but delivered as metadata.
+- `licence` (str): URL of the licence of the examples (`langsci.imtvault.providers`: per provider), `https://creativecommons.org/licenses/by/4.0`
+  for the books of the press (the others are not harvested), CC BY-NC-SA 4.0 for INEL. Written without a slash at the end.
+- `rightsholder` (str): **the citation string of the document** (book, article, corpus, volume), e.g. `Schrock, Terrill (ed.) 2017. The Ik
+  language: ... Berlin: Language Science Press.`, which is the attribution that the licence asks for. Despite its name it is not a
+  legal person, and there is no separate copyright field: the copyright is with the authors (and the licence says what others may do).
+  It is not derived from the tex files but delivered as metadata; an example without one is not written.
 - `srcwordsbare`, `imtwordsbare` (lists of str, same length): source and gloss words without TeX markup; small caps in
   the gloss are upper case. `wlength` (int) is that length, `clength` (int) the number of characters of the raw source line.
 - `html` (str): `<div class="imtblocks">` with one `imtblock` (`srcblock` + `glossblock`) per word; abbreviations that
   have an expansion are marked `<span class='abbr'>XYZ<span class='abbrexpansion'>...</span></span>`.
-- `trs` (str): the free translation without quotes and TeX. `citation` (str or null): the cite key of the example
-  (`\\cite...{key}`); `null` if the example has none [INFERENCE: all sample examples have one].
+- `trs` (str): the free translation without quotes and TeX. `citation` (str or null): where the example was taken from, as a citation
+  of its own: the cite key of the example (`\\cite...{key}`) in a book of the press, the `Source` of the example in a table from another
+  provider (in a volume of Open Text Collections the volume itself, so the same string as `rightsholder`); `null` if the example has none
+  [INFERENCE: all sample examples have one].
 - `categories` (list of str, sorted, unique): the glossing abbreviations of the gloss line, split at `-=.:/()[]` and
   digits (a capitalized word like `Kaabong` contributes `K`).
 - `abbrkey` (dict str -> str or null): the abbreviations of the book that occur in the gloss line of this example
@@ -47,16 +54,13 @@ Optional, set only when the translation has the property (heuristic text analysi
 
 import re
 
+from langsci.imtvault.providers import doc_url, doc_urls
+
 GLOTTOCODE = re.compile(r"^[a-z]{4}[0-9]{4}$")
 ISO6393 = re.compile(r"^[a-z]{3}$")
 EXAMPLE_ID = re.compile(r"^([A-Za-z]+)([0-9]+)-[0-9a-f]{10}$")
 WIKIDATA_ID = re.compile(r"^Q[0-9]+$")
 URL = re.compile(r"^https?://\S+$")
-
-PROVIDER_DOC_URLS = {
-    "langsci": "https://langsci-press.org/catalog/book/{doc_ID}",
-    "glossa": "https://www.glossa-journal.org/article/id/{doc_ID}",
-}
 
 # key -> type of the value; every key listed here must be present
 REQUIRED = {
@@ -153,9 +157,10 @@ def validate(example) -> list[str]:
         problems.append(f"ID: {example['ID']!r} is not <provider><doc_ID>-<10 hex digits>")
     elif (match.group(1), int(match.group(2))) != (example["provider"], example["doc_ID"]):
         problems.append(f"ID: {example['ID']!r} does not match provider and doc_ID")
-    if example["provider"] not in PROVIDER_DOC_URLS:
-        problems.append(f"provider: {example['provider']!r} is not one of {sorted(PROVIDER_DOC_URLS)}")
-    elif example["doc_URL"] != PROVIDER_DOC_URLS[example["provider"]].format(doc_ID=example["doc_ID"]):
+    urls = doc_urls()
+    if example["provider"] not in urls:
+        problems.append(f"provider: {example['provider']!r} is not one of {sorted(urls)}")
+    elif example["doc_URL"] != doc_url(example["provider"], example["doc_ID"]):
         problems.append(f"doc_URL: {example['doc_URL']!r} does not belong to {example['provider']} {example['doc_ID']}")
     if example["provider"] == "langsci":
         if not isinstance(example.get(BOOK_TITLE), str) or not example[BOOK_TITLE]:

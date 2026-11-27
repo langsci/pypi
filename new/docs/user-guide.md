@@ -271,7 +271,8 @@ Install with `pip install -e "new/[online]"` (`wikidata` adds `wptools`). None o
 - `langsci.imtvault`: extracts all interlinear glossed examples from the books, enriches them with entities
   (Wikidata IDs from a GROBID/NERD service, ancestors from a tailored copy of the Wikidata ontology) and with
   Glottolog data, and prepares JSON for import into an external Lucene store (the store is not part of this
-  project).
+  project). Two routes lead into it, and a book takes only one: the tex files of the books of the press (`extractgll`) and the
+  tables of examples of everything else (`cldf2imtvault`).
   - `interlinear.gll`: one example (source words, glosses, translation, citation, categories, entities).
   - `named_entities`: NERD lookup. Wikidata IDs in `misextractions` are a **blacklist**: NERD
     over-extracts sitcoms, radio stations and other pop-culture items, and these IDs are never assigned to an
@@ -281,6 +282,9 @@ Install with `pip install -e "new/[online]"` (`wikidata` adds `wptools`). None o
   - `transitiveclosure` (`python -m langsci.imtvault.transitiveclosure`): `superclasses.json` -> `closure.csv`.
     The ontology has loops; the known ones are skipped (`KNOWN_LOOPS`), any other loop stops with `OntologyLoopError`.
   - `extractgll` (`extractgll DIR`): see "Example JSON" below.
+  - `fromcldf` (`cldf2imtvault FILE`): the examples of the other sources (INEL, Glossa, CLLD, **Open Text Collections**:
+    `--otc N`) from a CLDF `examples.csv`: the second route into IMTVault, see "Examples of other sources" below.
+  - `langsci.services.glottolog_tree`: the ancestors of every glottocode from the Newick tree of Glottolog, offline.
 
 ### Per-book data: metalanguage, one-language books, editions, license
 
@@ -305,6 +309,27 @@ example is the `\ili{}` name looked up in Glottolog; in a book about one languag
 language unless `\ili{}` names another language that Glottolog resolves. NERD (GROBID, localhost:8090) provides the
 entities. `integrate_entities.py` then adds the Wikidata ancestors from `closurejson/`. The shape of an example is
 `langsci.imtvault.schema` (`validate(example)`), derived from the sample `tests/data/imtvault/cldfexampleslangsci98.json`.
+
+### Examples of other sources: `cldf2imtvault`
+
+    cldf2imtvault [FILE] [--out langscijson] [--otc N] [--contributions FILE] [--cache DIR] [--glottolog-tree FILE]
+                  [--no-entities] [--no-parents] [--overwrite]
+
+The second route into IMTVault, for everything that is not a book of the press: INEL corpora, Glossa articles, CLLD datasets
+and the **Open Text Collections** (`--otc N` for volume N; their books are skipped by `extractgll`). `FILE` (default
+`examples.csv`) is a CLDF table of examples with the columns `ID`, `Contribution_ID` (`inelselkup12`, `glossa4567`, `cldf1`),
+`Language_ID` (glottocode), `Analyzed_Word`, `Gloss`, `Translated_Text`, `Meta_Language_ID`, `Abbreviations` (JSON) and
+`Source`; one JSON file `langscijson/cldfexamples<contribution>.json` per contribution, the same shape as `extractgll` writes
+(`provider` is the source). **`doc_URL` and `licence` are per provider** in `langsci/imtvault/data/providers.csv`: `langsci` and `glossa` have a URL
+per document (`{doc_ID}` in the template), the others one generic URL for all their records (INEL: the page of the corpus); a provider
+that is not in the file, or whose cell is empty, stops the run with the name of the file (the URL of the Open Text Collections is
+not entered yet). **`rightsholder` is the citation of the document**, the attribution that the licence asks for (not a legal person; there is no copyright
+field): `langsci/imtvault/data/citations.csv` (the INEL corpora, the volumes `otc1`..`otc9`) or `--contributions` (`ID,Citation`); a contribution
+without one is skipped, never written with an unknown rightsholder. `citation` is where the example comes from (`Source`). For a
+new volume add `otcN`. The answers of Glottolog and NERD are kept in `countrycache.json`, `coordscache.json` and
+`nercache.json` (`--cache`); the ancestors of a language come from the Newick tree of Glottolog (`--glottolog-tree`, or
+`ancestors.json` made by `python -m langsci.services.glottolog_tree tree_glottolog_newick.txt ancestors.json`), else from its web
+pages. Existing files are skipped (`--overwrite`). The details are in the docstring of `langsci.imtvault.fromcldf`.
 
 ### Distributor exports (EBSCO, KU, ProQuest, Scopus, VLB, catalog table)
 

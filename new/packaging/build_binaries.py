@@ -140,6 +140,7 @@ DESCRIPTIONS = {
     "assignproofreaders": "template e-mails for community proofreaders (GITHUBID AUTHOR; reads chapternames and assignments)",
     "autoindex": "adds \\ili{} / \\isi{} index markup to chapters/*.tex (reads locallanguages.txt and localsubjectterms.txt)",
     "bodxml2": "book-on-demand ordering files (MasteringOrder xml and zip) for a book ID",
+    "cldf2imtvault": "examples of a CLDF examples.csv (INEL, Glossa, CLLD, Open Text Collections: --otc N) into JSON for the example store (FILE [--out DIR])",
     "cleanse_eaf": "removes the text, names and paths from ELAN files so that they can be shared: masks or salt-hashes the annotations (INPUT_DIR OUTPUT_DIR [--salt S | --empty] [--keep-metadata])",
     "deduplicate_bib": "prints a bib file with duplicate records merged (FILE.bib)",
     "dezoterorize": "turns Zotero keys into LangSci keys (FILE.bib)",
