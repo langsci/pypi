@@ -25,7 +25,8 @@
   "Yauyos",
   "Franche-Montagne",
   "Océanie",
-  "Sulemaniyya"
+  "Sulemaniyya",
+  "Hong"
  ],
  "LANGUAGENAMES": [
   "Baraïn",
@@ -83,7 +84,8 @@
   "Gigafida",
   "Lassy",
   "Stan",
-  "Ontolex-Lemon"
+  "Ontolex-Lemon",
+  "Delphi"
  ],
  "RELIGION": [
   "Yezidi"
@@ -268,14 +270,5 @@
    "Queyras"
   ]
  },
- "left out (common words or ambiguous), for the veto of the maintainer": [
-  "Hong",
-  "Pampa",
-  "Aktuell",
-  "Weaver",
-  "Delphi",
-  "Copiale",
-  "Greeklish",
-  "Lusophone"
- ]
+ "dropped by the maintainer (not proposed again)": ["Aktuell", "Greeklish", "Lusophone", "Pampa", "Weaver", "Copiale"]
 }
