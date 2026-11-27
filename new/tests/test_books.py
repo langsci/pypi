@@ -58,6 +58,8 @@ def test_the_volumes_of_open_text_collections_are_marked_by_their_series():
     assert [b.id for b in listed_books().values() if b.otc] == [480, 521, 531, 537, 541, 542, 544, 562, 586, 594, 624]
     assert {b.series for b in listed_books().values()} == {"", books.OTC_SERIES}
     assert not book(212).otc and not book(517).otc  # the grammars of Komnzo and Hewramî are LangSci books
+    # 594 is the Portuguese translation of the Jarawara texts (537)
+    assert book(594).metalanguage == "por" and book(594).object_language == book(537).object_language
 
 
 def test_edition_chains_are_made_from_superseded_by():
