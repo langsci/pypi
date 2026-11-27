@@ -52,6 +52,13 @@ def test_successive_editions_of_a_one_language_book_treat_the_same_language():
     assert book(295).superseded_by == 549 and book(295).superseded
 
 
+def test_the_volumes_of_open_text_collections_are_marked_by_their_series():
+    # Komnzo, Muyu, Hewramî, Jarawara, Ende, Modole, Kilmeri, Even texts and the forthcoming Karas volume
+    assert [b.id for b in listed_books().values() if b.otc] == [480, 521, 531, 537, 541, 542, 544, 562, 586]
+    assert {b.series for b in listed_books().values()} == {"", books.OTC_SERIES}
+    assert not book(212).otc and not book(517).otc  # the grammars of Komnzo and Hewramî are LangSci books
+
+
 def test_edition_chains_are_made_from_superseded_by():
     assert edition_chains() == [
         (22, 157), (25, 195, 255, 287, 380), (46, 101, 224), (109, 513), (141, 297), (144, 231, 359), (149, 234), (251, 410), (295, 549),

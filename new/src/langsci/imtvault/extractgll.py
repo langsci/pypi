@@ -8,6 +8,8 @@ For every book one file `DIR/cldfexamples<provider><ID>.json` (default `DIR` is 
 written: a list of examples with the keys of `langsci.imtvault.schema`, e.g. `langscijson/cldfexampleslangsci98.json`.
 
 - Books that are superseded or whose license is not plain CC-BY are skipped (`langsci.catalog.books`).
+- The volumes of Open Text Collections (series `Open Text Collections` in the book data) are skipped:
+  they reach IMTVault through the OTC route only, so that no example is in the store twice.
 - The metalanguage of the book (`book_metalanguage`, a glottocode) comes from the catalog data.
 - Language of an example: the name in `\\ili{}`/`\\langinfo{}` is looked up in Glottolog. In a book about exactly one
   language (`object_language` in the catalog data) every example is assumed to be in that language, unless `\\ili{}`
@@ -71,11 +73,11 @@ def extract_examples(
     """The `gll` examples of the tex source `s` of `filename` (`<...>/<book ID>/<name>.tex`).
 
     `abbrkey`: abbreviations of the book; if empty, the `section*{Abbreviations}` of `s` is used.
-    Returns [] for a superseded book and for a book whose license is not CC-BY.
+    Returns [] for a superseded book, for a book whose license is not CC-BY and for a volume of Open Text Collections.
     """
     book_ID = int(filename.split("/")[-2])
     info = bookinfo(book_ID)
-    if info.superseded or not info.cc_by:
+    if info.superseded or not info.cc_by or info.otc:
         return []
     lookups = lookups or web_lookups()
     book_metalanguage = metalanguage(info.metalanguage).glottocode
@@ -170,6 +172,9 @@ def langsciextract(
         book_ID = int(os.path.basename(book))
         info = bookinfo(book_ID)
         if info.superseded or not info.cc_by:
+            continue
+        if info.otc:
+            print(f"{book_ID}: Open Text Collections, book skipped (its examples come through the OTC route)")
             continue
         if book_ID not in rightsholders:
             print(f"{book_ID}: no rightsholder, book skipped")

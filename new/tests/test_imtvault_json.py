@@ -357,6 +357,7 @@ def test_abbreviations_section_of_the_chapter_is_used_without_a_table(stubbed):
 def test_superseded_and_non_cc_by_books_are_skipped(stubbed):
     for book_ID in (22, 148):  # superseded; CC-BY-SA
         assert extract_examples(CHAPTER_TEX, f"x/{book_ID}/chapter.tex", "R", extract_entities=False) == []
+    assert extract_examples(CHAPTER_TEX, "x/544/chapter.tex", "R", extract_entities=False) == []  # Open Text Collections
 
 
 def make_books(tmp_path):
@@ -386,6 +387,16 @@ def test_book_without_rightsholder_is_skipped(tmp_path, stubbed, entities, capsy
     (tmp_path / "rightsholders.csv").write_text("id,rightsholder\n", encoding="utf-8")
     assert langsciextract(str(tmp_path), out=str(tmp_path / "out"), entity_finder=entities) == []
     assert "98: no rightsholder, book skipped" in capsys.readouterr().out
+
+
+def test_open_text_collections_take_the_otc_route_only(tmp_path, stubbed, entities, capsys):
+    make_books(tmp_path)
+    (tmp_path / "544").mkdir()  # Kilmeri texts: series Open Text Collections in the book data
+    (tmp_path / "544" / "chapter.tex").write_text(CHAPTER_TEX, encoding="utf-8")
+    (tmp_path / "rightsholders.csv").write_text(f'id,rightsholder\n98,"{RIGHTSHOLDER}"\n544,x\n', encoding="utf-8")
+    written = langsciextract(str(tmp_path), out=str(tmp_path / "out"), entity_finder=entities)
+    assert [Path(w).name for w in written] == ["cldfexampleslangsci98.json"]
+    assert "544: Open Text Collections, book skipped" in capsys.readouterr().out
 
 
 def test_command_line_runs_with_stubs(tmp_path, stubbed, monkeypatch):

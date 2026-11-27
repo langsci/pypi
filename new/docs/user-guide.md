@@ -288,7 +288,8 @@ Install with `pip install -e "new/[online]"` (`wikidata` adds `wptools`). None o
 (English, no single object language, not superseded, CC-BY 4.0); `metalanguages.csv` gives glottocode and name of each
 metalanguage. Columns: `metalanguage` (ISO 639-3), `object_iso`/`object_glottocode`/`object_name` (**only** for books
 that treat exactly one language, e.g. "A grammar of Turkish": all examples are assumed to be in that language),
-`superseded` / `superseded_by` (second editions), `license`, `note`. Python: `langsci.catalog.books.book(ID)`.
+`superseded` / `superseded_by` (second editions), `license`, `note`, `series` (only "Open Text Collections", for the volumes of that
+series: `Book.otc`; they are not harvested by `extractgll`). Python: `langsci.catalog.books.book(ID)`.
 
 ### Example JSON for the Lucene/CLDF store
 
@@ -297,7 +298,9 @@ that treat exactly one language, e.g. "A grammar of Turkish": all examples are a
 DIR holds one directory per book ID with its tex files (and optionally `abbreviations.tex`) and a file
 `rightsholders.csv` (columns `id,rightsholder`; the citation of the book, e.g. "Schrock, Terrill (ed.) 2017. The Ik
 language: ... Berlin: Language Science Press."). Writes `langscijson/cldfexamples<provider><ID>.json` per book.
-Superseded and non-CC-BY books are skipped. `book_metalanguage` is a glottocode from the book data. The language of an
+Which books are skipped is persisted in `books.csv`, not checked on the fly: superseded books (`superseded`, `superseded_by`),
+books whose `license` is not CC-BY and the volumes of **Open Text Collections** (`series`) are skipped; IMTVault gets the
+examples of the latter through the OTC route only, never also from the TeX sources. `book_metalanguage` is a glottocode from the book data. The language of an
 example is the `\ili{}` name looked up in Glottolog; in a book about one language every example is assumed to be in that
 language unless `\ili{}` names another language that Glottolog resolves. NERD (GROBID, localhost:8090) provides the
 entities. `integrate_entities.py` then adds the Wikidata ancestors from `closurejson/`. The shape of an example is

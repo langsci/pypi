@@ -15,6 +15,8 @@ superseded, CC-BY 4.0). Empty cells mean "default".
     superseded_by      ID of the next edition (implies superseded)
     license            e.g. "CC-BY-SA 4.0" (default: CC-BY 4.0)
     note               free text
+    series             "Open Text Collections" for the volumes of that series (their examples are not harvested from the TeX
+                       sources, see `Book.otc`); empty for all other books
 
 `metalanguages.csv`: the metalanguages in use, ISO 639-3 -> glottocode and name.
 
@@ -32,6 +34,7 @@ from importlib.resources import files
 
 DEFAULT_METALANGUAGE = "eng"
 DEFAULT_LICENSE = "CC-BY 4.0"
+OTC_SERIES = "Open Text Collections"  # the series that has its own route into IMTVault (the OTC route, not the LangSci route)
 
 _BOOK_COLUMNS = [
     "id",
@@ -43,6 +46,7 @@ _BOOK_COLUMNS = [
     "superseded_by",
     "license",
     "note",
+    "series",
 ]
 _METALANGUAGE_COLUMNS = ["iso", "glottocode", "name"]
 
@@ -62,6 +66,7 @@ class Book:
     superseded: bool = False
     superseded_by: int | None = None
     license: str = DEFAULT_LICENSE
+    series: str = ""  # only the series that matter for the processing are recorded here, see `OTC_SERIES`
 
     @property
     def one_language(self) -> bool:
@@ -71,6 +76,11 @@ class Book:
     def cc_by(self) -> bool:
         """Whether the license is plain CC-BY (the only one that permits harvesting the examples)"""
         return self.license == DEFAULT_LICENSE
+
+    @property
+    def otc(self) -> bool:
+        """Whether the book is a volume of Open Text Collections: its examples reach IMTVault through the OTC route only"""
+        return self.series == OTC_SERIES
 
 
 def _rows(lines, columns: list[str], name: str) -> list[dict[str, str]]:
@@ -104,6 +114,7 @@ def _parse_books(rows: list[dict[str, str]]) -> dict[int, Book]:
             superseded=bool(row["superseded"]) or superseded_by is not None,
             superseded_by=superseded_by,
             license=row["license"] or DEFAULT_LICENSE,
+            series=row["series"],
         )
     return books
 
