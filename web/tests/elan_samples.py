@@ -1,4 +1,4 @@
-"""Small synthetic ELAN files for the tests of /eaf2cldf (the same builder as new/tests/test_elan.py)."""
+"""Small synthetic ELAN files for the tests of /eaf2cldf (the same builder as tests/test_elan.py of the package)."""
 
 HEAD = """<?xml version="1.0" encoding="UTF-8"?>
 <ANNOTATION_DOCUMENT AUTHOR="" DATE="2020-01-01T00:00:00+00:00" FORMAT="3.0" VERSION="3.0">

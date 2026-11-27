@@ -1,0 +1,74 @@
+name,kind,action,note
+# name: the style name as a word processor shows it, compared without case, spaces, underscores, hyphens and dots (LangSci_Section1 = ls_Section1 = lsSection1). "re:" starts a regular expression on that compared form.
+# kind: paragraph or character. action: what the converter does; a style that is not listed is UNKNOWN and is printed in the conversion report (it is converted as a plain paragraph).
+# paragraph actions: drop (known useless: a plain paragraph), omit (not part of the text: table of contents, headers, index), section1-section5, unnumbered-section, title, subtitle, author, affiliation, abstract, quote,
+#   caption, example-langinfo, example-source, example-gloss, example-translation, example-subtranslation, example-line, itemize, enumerate, table-cell, table-head, reference-heading, reference, verbatim, comment.
+# character actions: drop, italic, bold, smallcaps.
+re:^(ls|langsci)section([1-5])$,paragraph,section,"level is the number: ls_Section1 is \section"
+re:^(ls|langsci)(unnumbered|unnumberedsection)$,paragraph,unnumbered-section,
+re:^(ls|langsci)abstract$,paragraph,abstract,
+re:^(ls|langsci)(author(s)?)$,paragraph,author,
+re:^(ls|langsci)langinfo$,paragraph,example-langinfo,
+re:^(ls|langsci)sourceline$,paragraph,example-source,
+re:^(ls|langsci)imt$,paragraph,example-gloss,
+re:^(ls|langsci)translation$,paragraph,example-translation,
+re:^(ls|langsci)translationsubexample$,paragraph,example-subtranslation,
+re:^(ls|langsci)bulletlist$,paragraph,itemize,
+re:^(ls|langsci)enumerated$,paragraph,enumerate,
+re:^(ls|langsci)table$,paragraph,table-cell,
+re:^(ls|langsci)tableheading$,paragraph,table-head,
+re:^(ls|langsci)tablecaption$,paragraph,caption,
+re:^(ls|langsci)conversationtranscript$,paragraph,verbatim,
+re:^(ls|langsci)text(no)?indent$,paragraph,drop,
+re:^(ls|langsci)heading([1-5])$,paragraph,section,"level is the number"
+re:^(ls|langsci)subtitle$,paragraph,subtitle,
+example,paragraph,example-source,
+exampleeng,paragraph,example-source,
+gloss,paragraph,example-gloss,
+glossstyle1,paragraph,example-gloss,
+examplegloss,paragraph,example-gloss,
+exampletranslation,paragraph,example-translation,
+translation,paragraph,example-translation,
+freetranslationfrench,paragraph,example-translation,
+englishgloss,paragraph,example-gloss,
+kagayanenlinguisticexample,paragraph,example-source,
+linguisticexample,paragraph,example-source,
+beispiel,paragraph,example-source,
+beispiel33,paragraph,example-source,
+exemplos,paragraph,example-source,
+exemplethese,paragraph,example-source,
+traduction,paragraph,example-translation,
+re:^heading([1-6])$,paragraph,section,"Word heading: level is the number (the old route made Heading 1 a \chapter: see history/notes/pandoc_strategy.md)"
+re:^titre([1-3])article$,paragraph,section,"French template"
+re:^(titel|title|titulo|titre|titregeneralarticle|articletitle|standardtitle|ueberschrifttitel)$,paragraph,title,
+subtitle,paragraph,subtitle,
+author,paragraph,author,
+affiliation,paragraph,affiliation,
+contributors,paragraph,author,
+abstract,paragraph,abstract,
+quote,paragraph,quote,
+re:^(quotations|blocktext|blockquote|zitate|zitat|citazione|indentedquote|zitatmaster|bjoafquote)$,paragraph,quote,
+re:^(caption[1-9]?|legend|legende|légende|légendearticle|bildunterschrift|bijschrift|imagecaption|figure|tablecaption|tabletitle)$,paragraph,caption,
+re:^(bibliography|bibliographie|bibliografia|bibliografia1|bibliography1|references|references1|reference|literaturverzeichnis|literaturverzeichnis1|endnotebibliography|citavibibliographyentry|literatur|literaturangabe|biblio|1bib|wpreferences|moodreferences|ref|jbreferencelist|areferenzenliste|adbibliografi|mdpi71references|esvgrundschriftliteraturverzeichnis|referentieregel)$,paragraph,reference,
+re:^(endnotebibliographytitle|citavibibliographyheading)$,paragraph,reference-heading,
+listbullet,paragraph,itemize,
+re:^(bulletarticle|bullettedlist|bulletedlist|ul1|list1|list2|list)$,paragraph,itemize,
+re:^(numberedlist|ol1|ol2|listnumber)$,paragraph,enumerate,
+listparagraph,paragraph,drop,"a list item: the list structure decides"
+re:^(tablecontents|tabletext|tableparagraph|contenudetableau|tabelcelle|tabellelunga|tabellalunga|tabellafitta|tlayout|rahmeninhalt)$,paragraph,table-cell,
+re:^(tabelcellefed|tableheading|tabelhoved|tableheading1)$,paragraph,table-head,
+re:^(htmlpreformatted|preformattedtext|sourcetext)$,paragraph,verbatim,
+re:^(contents[1-9]|contentsheading|toc[1-9]|tableofcontents|toc|index[1-9]|indexheading|figureindex1|tableoffigures|tableofauthorities)$,paragraph,omit,
+re:^(footnote|footnotetext|footnotetextstyle|fußnote|fußnotemaster1|voetnoottekst|notedebasdepage|textonotapie|lábjegyzet|bjoaffootnotes|footnotewww|footnotetlc|endnote|fußnotemaster)$,paragraph,drop,"footnote text: the note itself is made from the note"
+re:^(standard|standaard|standaard1|standarduser|standardoe|default|defaultdrawingstyle|parde?faut|predeterminado|normal|normal1|normalweb|losnormal|lonormal|absatznormal|absatzuneingerueckt|grundschrift|grundschriftez|body|bodya|corpsa|bodytext|bodytext1|bodytext2|bodytext3|bodytextindent|bodytextindent2|bodytextindent3|bodytextfirstindent2|textbody|textbodyindent|textkoerpermaster|textkörpermaster|texte|textcentury|tacubabody|bjoafmaintext|western|frameinhalt|framecontents|plaintext|paragraph|paragrapharticle|paragraphearticle|premierparagrapharticle|premierparagraphearticle|pardéfaut|absatzuneingerückt|firstparagraph|firstpar|firstnormal|1stparagraph|textafterex|nospacing|mystyle|newtimesroman|estilo[1-3]|estilo1|paragraphindented|bodytextwithindent|absatznormal|pa[0-9]+|p[0-9]+|pf0|gridmedium21|grademédia21|text|rigbass|post|dxdoi)$,paragraph,drop,"harmless: the style carries no meaning for the LangSci class"
+re:^(textindent|textnoindent|textbodynoindent|captionedfigure)$,paragraph,drop,
+emphasis,character,italic,
+re:^(italique|italiquescaracterearticle|italic|htmlcite|specialterm|subtleemphasis)$,character,italic,
+re:^(strong|strongemphasis|bold)$,character,bold,
+re:^(lscategory|langscicategory|grammaticalgloss|grammaticalglosses|partofspeech|category|smallcaps)$,character,smallcaps,
+re:^(internetlink|internetlinkuser|visitedinternetlink|hyperlink[1-4]?|indexlink|footnotesymbol|footnotecharacters|footnotecharactersuser|footnotetextchar|fußnotentextzchn|fotnotetekstteg|voetnootmarkering|footnotereference|footnoteanchor|annotationreference|normaltextrun|applyconvertedspace|appleconvertedspace|eop|cf0[0-9]|cf[0-9]+|fontstyle[0-9]+|heading[0-9]char|titlechar|defaultparagraphfont|pagenumber|fuentedepárrafopredeter|defaultparagraphfont|markedcontent|aucun|tlidtranslation|rynqvb|y2iqfc|hwtze|jlqj4b|st|text|pagefirst|pagelast|name|pubyear|chaptertitle|editor|editors|booktitle|publisherlocation|publisherlocation|vol|maintitle|printpublicationdate|onlineedition|referencetext|author|contributors|zitatzchn|grundschriftezzchn|grundschriftzzchn|definitionn)$,character,drop,"harmless direct or technical character style"
+re:^(gmail.*|.*char|.*zchn|.*car)$,character,drop,"technical character styles of the word processors (linked paragraph style, mail clients, LibreOffice/Word)"
+re:^(footnotecharacters|footnotereference|fussnotenzeichen|fotnotetekstteg|fotnoteteksttegn|caratteredellanota)[0-9]?$,character,drop,"footnote marks and texts under other names and with a number (the word processor numbers a style that it made twice)"
+re:^(htmlitalic|fontitalic|italiquescaractèrearticle|.+\+italic)$,character,italic,"italic under the names of web pages, French Word and Word's `X + Italic` (direct formatting that was turned into a style)"
+re:^petitesmajarticle$,character,smallcaps,
+re:^(footnotetext|bodytextindent)[1-9]$,paragraph,drop,"the same styles with the number that a second definition got"

@@ -1,4 +1,4 @@
-"""The pages: one function per entry point of the old application (see notes/webapp_review.md)."""
+"""The pages: one function per entry point of the old application (see history/notes/webapp_review.md)."""
 
 import contextlib
 import csv

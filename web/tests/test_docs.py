@@ -20,7 +20,7 @@ def test_links_between_documents_resolve(document):
 
 @pytest.mark.parametrize("document", MARKDOWN, ids=lambda p: str(p.relative_to(WEB)))
 def test_paths_named_in_a_document_exist(document):
-    for path in re.findall(r"`((?:new|web|eldpy|notes)/[A-Za-z0-9_./-]+?)[`:]", document.read_text(encoding="utf-8")):
+    for path in re.findall(r"`((?:web|eldpy|history)/[A-Za-z0-9_./-]+?)[`:]", document.read_text(encoding="utf-8")):
         path = path.rstrip(".,").rstrip("/")
         if "<" in path or "*" in path:
             continue

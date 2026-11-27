@@ -10,8 +10,8 @@ Background, security and settings: `webapp.md`; logs and reports: `logging.md`.
 
 | `langsci` from | Option | When |
 |---|---|---|
-| **PyPI** | `--langsci-pypi` (the newest release; `--langsci-version 0.1.2` a fixed one) | the usual case, once the release is published (`new/docs/publishing.md`) |
-| **a path on the server** | `--langsci-path DIR` (the `new/` directory of a checkout, the one with `pyproject.toml`) | before the first release, or to run unreleased code |
+| **PyPI** | `--langsci-pypi` (the newest release; `--langsci-version 0.1.2` a fixed one) | the usual case, once the release is published ([docs/publishing.md](../../docs/publishing.md)) |
+| **a path on the server** | `--langsci-path DIR` (the top directory of a checkout, the one with `pyproject.toml` and `src/langsci`) | before the first release, or to run unreleased code |
 
 The choice is remembered (`/etc/langsci-web/install.env`); the script copies itself to `/opt/langsci-web/install.sh`, and a copy of the web application is kept in `/opt/langsci-web/web-src`, so later runs need no checkout:
 

@@ -4,7 +4,7 @@ The web services of Language Science Press for Apache + mod_wsgi, and the instal
 Overleaf project), `txt2bib` and `normalizebib`, the guideline checks of LaTeX projects (GitHub and Overleaf repositories), and the ELAN/FLEx examples
 (`/eaf2cldf`, `/flex2cldf`). Flask, no JavaScript, every request that does real work runs in a sandboxed worker process.
 
-This project is the **web part only**. The tools it runs (TeX, BibTeX, ELAN, FLEx: the package `langsci`) are a separate project, `new/`, published on PyPI.
+This project is the **web part only**. The tools it runs (TeX, BibTeX, ELAN, FLEx: the package `langsci`) are a separate project, the top directory of this repository, published on PyPI.
 It is itself not published: the installer, `deploy/install.sh`, puts it on the server and selects where `langsci` comes from.
 
 ```sh
@@ -23,6 +23,6 @@ Directory layout: `src/langsci_web/` (application, worker, templates, the templa
 ## Tests
 
 ```sh
-.venv/bin/pip install -e new/ -e "web/[test]"
+.venv/bin/pip install -e . -e "web/[test]"          # from the top directory of the repository
 .venv/bin/python -m pytest web/tests -q      # offline; w2l, bwrap and git make a few more tests run
 ```

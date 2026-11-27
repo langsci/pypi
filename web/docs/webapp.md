@@ -1,6 +1,6 @@
 # LangSci web services (`langsci_web`)
 
-A lean replacement of the old Pyramid application (inventory and security review of the old code: `notes/webapp_review.md`).
+A lean replacement of the old Pyramid application (inventory and security review of the old code: `history/notes/webapp_review.md`).
 Python only (Flask, Jinja2), **no JavaScript**, one 3 KB stylesheet, no CDN, no web fonts. It wraps the converters of this
 package: `doc2tex`, `txt2bib` (references to BibTeX), `normalizebib` and the guideline checks (`sanitylocal`/`sanitygit`).
 
@@ -36,7 +36,7 @@ browser --POST--> Flask view --checks--> job directory --subprocess--> worker --
 - The zip is served by the application (`Cache-Control: no-store`), not from a public directory. Overleaf fetches it from the address in
   `PUBLIC_BASE_URL`; the id in that address is the only secret, so use https.
 
-## Security measures (details and reasons: `notes/webapp_review.md`)
+## Security measures (details and reasons: `history/notes/webapp_review.md`)
 
 - Upload limits at three levels: Apache `LimitRequestBody`, Flask `MAX_CONTENT_LENGTH` (25 MB), and per text (`MAX_TEXT_BYTES`, 8 MB; the old page allowed 1 MB).
 - An odt must be a zip with the `mimetype` entry `application/vnd.oasis.opendocument.text` and must not be password-protected (no encrypted entries in its manifest); a docx must be a zip with `[Content_Types].xml` and `word/document.xml`
@@ -101,14 +101,14 @@ the cells of the csv do not survive a copy from a text area). If no glossed sent
 Typical time: below one second for a 3 MB file (`TIMEOUTS["eaf2cldf"]` is 120 s).
 
 The work is the task function `eaf2cldf` in `worker.py` (own process, limits and sandbox like `doc2tex`; no network). `langsci.elan` reads the XML without entities and without network access
-(an upload is untrusted) and imports only `lxml` and `langdetect`; the code is described in `new/docs/user-guide.md` ("ELAN files"). The uploaded file is deleted when the job is finished; the result is kept for a day.
+(an upload is untrusted) and imports only `lxml` and `langdetect`; the code is described in [docs/user-guide.md](../../docs/user-guide.md) ("ELAN files"). The uploaded file is deleted when the job is finished; the result is kept for a day.
 
 ## `flex2cldf`: FLEx text exports to glossed examples
 
 `POST /flex2cldf` takes one `.flextext` file (`flexfile`) and the same LaTeX options as `eaf2cldf` (`output_type`, `orthographic_line`, `standalone`, `title`); `object_language` and `gloss_language` (the `lang` of the FLEx
 items, for example `nv` and `en`) are optional: by default they are the most frequent language of the words and of the glosses in the file. The result page is the same: `examples.csv` and the LaTeX, one row per phrase.
 The task function is `flex2cldf` in `worker.py`; the reader is `langsci.flex` (`lxml` only). Samples are in the maintainer's `test_input/flextext/` (nine Navajo texts, 1,429 phrases); the old application called the external
-command `cldflex corpus FILE`, whose conventions `langsci.flex` follows (see `new/docs/user-guide.md`, "FLEx text exports").
+command `cldflex corpus FILE`, whose conventions `langsci.flex` follows (see [docs/user-guide.md](../../docs/user-guide.md), "FLEx text exports").
 
 ## Layouts of `/eaf2cldf` and `/flex2cldf`; the LaTeX project and the PDF
 
@@ -171,7 +171,7 @@ the deployment files (including the login), the examples services, the real conv
 `doc2tex` has two converters. **`w2l`** (Writer2LaTeX, Java; the converter so far) reads an odt directly, and a docx or doc through LibreOffice. **`pandoc`** reads a docx directly and an odt after LibreOffice has made a docx of it;
 it keeps the styles of the document and writes the LangSci markup (examples, captions, tables, notes) with a Lua filter (`langsci.conversion.pandoc`, `data/langsci.lua`). The form offers both when `DOC2TEX_CONVERTERS` lists both,
 the field `converter` picks one (the default is `DOC2TEX_CONVERTER`, `pandoc`; the form shows radio buttons, pandoc first; Writer2LaTeX reads odt only, so a docx with `w2l` is refused: pandoc is the converter that is developed further, the future of w2l is uncertain), the optional field `key` is the author key of the labels and picture names
-(lower case letters and digits; without it the key is derived from the document). How to prepare a document, and what each note and marker in the result means: `new/docs/doc2tex-manual.md`; how the pandoc converter is built: `new/docs/doc2tex-pandoc-route.md`.
+(lower case letters and digits; without it the key is derived from the document). How to prepare a document, and what each note and marker in the result means: [docs/doc2tex-manual.md](../../docs/doc2tex-manual.md); how the pandoc converter is built: [docs/doc2tex-pandoc-route.md](../../docs/doc2tex-pandoc-route.md).
 
 The worker interface did not change (`request.json` -> `result.json`): the views check the upload and the options, `worker.doc2tex` calls `convert(..., converter=, key=)` and returns the texts, the **report** of the converter
 (shown on the result page) and the converter used. What is new for the sandbox and the limits:

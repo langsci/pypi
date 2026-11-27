@@ -1,4 +1,4 @@
-"""Small synthetic FLEx text exports for the tests of /flex2cldf (the same builder as new/tests/test_flex.py)."""
+"""Small synthetic FLEx text exports for the tests of /flex2cldf (the same builder as tests/test_flex.py of the package)."""
 
 def item(kind, lang, text):
     return f'<item type="{kind}" lang="{lang}">{text}</item>'

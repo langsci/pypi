@@ -5,7 +5,7 @@
 # modules of the tools (TeX, BibTeX, ELAN, FLEx: the package `langsci`) come from:
 #
 #   sudo web/deploy/install.sh --langsci-pypi                      the package langsci from PyPI (the newest; --langsci-version X: a fixed release)
-#   sudo web/deploy/install.sh --langsci-path DIR                  a directory on this server: the `new/` directory of a checkout (unreleased code)
+#   sudo web/deploy/install.sh --langsci-path DIR                  a directory on this server: the top directory of a checkout (unreleased code)
 #   sudo /opt/langsci-web/install.sh [--langsci-pypi | --langsci-path DIR]    later, from the copy of this script: the choice is remembered
 #
 # The web application itself (the project web/, `langsci-web`) is never on PyPI: it comes with this script (the checkout it is in; a copy is kept in
@@ -56,7 +56,7 @@ usage() {
 Options (defaults in brackets):
   --langsci-pypi       install the package langsci (the tools: TeX, BibTeX, ELAN, FLEx) from PyPI [the default on a first run]
   --langsci-version X  with --langsci-pypi: this release instead of the newest
-  --langsci-path DIR   install langsci from this directory on the server (the one with its pyproject.toml, i.e. new/ of a checkout)
+  --langsci-path DIR   install langsci from this directory on the server (the one with its pyproject.toml, i.e. the top directory of a checkout)
   --public-url URL     scheme and host as seen from outside, e.g. https://tools.langsci-press.org (Overleaf fetches zips from there) [taken from the request]
   --mail ADDRESS       who gets the cron reports [info@langsci-press.org]
   --mount PATH         where the services live in the web server, e.g. https://langsci.press/services/ [/services]
@@ -173,7 +173,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 [ -n "$LANGSCI_SOURCE" ] || LANGSCI_SOURCE=pypi
 if [ "$LANGSCI_SOURCE" = path ]; then
     [ -f "$LANGSCI_PATH/pyproject.toml" ] && grep -q '^name = "langsci"' "$LANGSCI_PATH/pyproject.toml" \
-        || die "$LANGSCI_PATH is not the directory of the package langsci (the one with pyproject.toml: new/ of the checkout)"
+        || die "$LANGSCI_PATH is not the directory of the package langsci (the one with pyproject.toml, the top directory of the checkout)"
     LANGSCI_PATH=$(cd "$LANGSCI_PATH" && pwd)
 fi
 # the web application: the checkout this script is in (and then a copy in PREFIX/web-src), or that copy
@@ -258,8 +258,8 @@ EXTRAS=elan,flex,sanity     # what the tools of the web services need besides th
 BUILD=$(mktemp -d)
 trap 'rm -rf "$BUILD"' EXIT
 if [ "$LANGSCI_SOURCE" = path ]; then
-    # a clean copy: pip builds in place and would leave build/ and egg-info in your checkout
-    tar -C "$LANGSCI_PATH" --exclude=build --exclude='*.egg-info' --exclude=__pycache__ --exclude=dist -cf - . | tar -C "$BUILD" -xf -
+    # a clean copy of what the wheel is built from (the top directory of a checkout also has web/, eldpy/, history/ and tests): pip builds in place and would leave build/ and egg-info in your checkout
+    tar -C "$LANGSCI_PATH" --exclude=build --exclude='*.egg-info' --exclude=__pycache__ --exclude=dist -cf - pyproject.toml README.md LICENSE src | tar -C "$BUILD" -xf -
     $PIP install --quiet --upgrade "$BUILD[$EXTRAS]"                       # the dependencies
     $PIP install --quiet --force-reinstall --no-deps "$BUILD"              # the modules as they are, whatever the version number says
 else

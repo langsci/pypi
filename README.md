@@ -1,15 +1,53 @@
 # langsci
 
-Tools of Language Science Press for authoring and publishing open access books.
+Tools for Language Science Press: converting Word/OpenDocument manuscripts to LaTeX, cleaning BibTeX, checking LaTeX sources against the
+LangSci guidelines, and the press's own code (catalog and distributor exports, example extraction for CLDF, download statistics).
 
-| Directory | What | PyPI |
+```sh
+python -m venv .venv
+.venv/bin/pip install -e ".[sanity,git]"     # from this directory; extras: see below
+.venv/bin/doc2tex manuscript.docx             # pandoc (no Java); soffice only for odt/doc
+.venv/bin/doc2tex --converter w2l manuscript.odt   # the former converter: w2l (Writer2LaTeX, Java), odt only
+.venv/bin/normalizebib localbibliography.bib
+```
+
+Python 3.11 or newer. Without extras only the commands `doc2tex` and `normalizebib` and the BibTeX/LaTeX libraries work.
+
+## What is where
+
+| Part | Contents | Extra |
 |---|---|---|
-| [`new/`](new/) | the package `langsci`: Word/OpenDocument to LaTeX (`doc2tex`), BibTeX normalising (`normalizebib`), the guideline checker, ELAN and FLEx readers, the catalog and distributor exports, download statistics, about 30 small scripts | `langsci` |
-| [`eldpy/`](eldpy/) | `eldpy`, a thin distribution on top of `langsci[elan,flex]` under the old name | `eldpy` |
-| [`web/`](web/) | the web services (`langsci-web`: doc2tex, sanity check, normalizebib, ELAN/FLEx to CLDF) with the installer for a server | not published |
-| [`notes/`](notes/), [`instructions/`](instructions/) | working notes of the refactoring (start with `notes/handover.md`) and the original task | |
-| [`old/`](old/) | the code as it was before the refactoring; the characterization tests in `new/tests` run against it (`new/tests/characterization/conftest.py`), plus the scripts of `old/wrapperscripts/imtvault` that are not ported yet | |
+| `langsci.bib`, `langsci.latex`, `langsci.conversion`, `langsci.cli` | the core: BibTeX normalising, plain references to BibTeX, LaTeX helpers, the guideline checker, the docx/odt converter, the commands | `sanity` (Pillow) for the checker |
+| `langsci.catalog` | the catalog of the press: books, per-book data (CSV), crawler, distributor exports (ONIX, KU, EBSCO, ...), title mapping | `online`, `exports`, `onix` |
+| `langsci.services`, `langsci.imtvault`, `langsci.resources` | Zenodo and Glottolog, the interlinear examples for the Lucene/CLDF store, reference lists | `online`, `wikidata` |
+| `langsci.downloads` | download statistics: add up the reports (OMP, OAPEN, Zenodo), plots and tables | `stats` |
+| `scripts/` | about 30 small scripts of the press, one binary each (`packaging/build_binaries.py`) | see `scripts/README.md` |
 
-Start with [`new/README.md`](new/README.md). Publishing on PyPI: [`new/docs/publishing.md`](new/docs/publishing.md).
+## Documentation
 
-The layout of this repository before the refactoring (`langsci/langsci` for the library, `langsci/wrapperscripts` for the command line scripts) is in the git history up to commit `6e9adc8`.
+| For | Read |
+|---|---|
+| using the commands, the library, the scripts | [docs/user-guide.md](docs/user-guide.md) |
+| converting a manuscript with `doc2tex` (preparing the document, the markers, what is left to do) | [docs/doc2tex-manual.md](docs/doc2tex-manual.md) |
+| how the pandoc converter is built (pipeline, filter, limits, tests) | [docs/doc2tex-pandoc-route.md](docs/doc2tex-pandoc-route.md) |
+| how the package is organised, where data live, the rules for changing it | [docs/architecture.md](docs/architecture.md) |
+| the download statistics (monthly report) | [docs/downloadstats.md](docs/downloadstats.md) |
+| the web services (a separate project, `langsci-web`: what they do, installing them on a server, logs) | [web/README.md](web/README.md) |
+| the ELAN/FLEx part under the name `eldpy` | [eldpy/README.md](eldpy/README.md) |
+| the scripts and their extras | [scripts/README.md](scripts/README.md) |
+
+The top directory is the package `langsci` (`pyproject.toml`, `src/`, `tests/`, `docs/`, `scripts/`, `packaging/`, `tex/`). `eldpy/` and `web/` are two more projects with their own `pyproject.toml` next to it. `history/` is the record of how the code got here (the old code, the findings and decisions of the refactoring): you do not need it to use or change the package; `history/notes/handover.md` is the start if you want it.
+
+## Tests
+
+```sh
+.venv/bin/pip install -e ".[test]"
+.venv/bin/python -m pytest tests -q          # offline, about a minute; real documents and the network are not needed
+```
+
+`w2l`, `bwrap` and `git` make a few more tests run; without them those tests are skipped. The ONIX validity tests need the EDItEUR schemas
+(`LANGSCI_ONIX_SCHEMAS=/path`, or `validate_onix --fetch`).
+
+## License
+
+MIT, see `LICENSE`. Publishing on PyPI (`langsci` and `eldpy`, with hatch): [docs/publishing.md](docs/publishing.md).
