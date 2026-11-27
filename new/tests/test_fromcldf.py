@@ -14,7 +14,7 @@ from langsci.imtvault.schema import validate
 from langsci.services import glottolog_tree
 
 CC_BY = "https://creativecommons.org/licenses/by/4.0"
-CC_BY_NC_SA = "https://creativecommons.org/licenses/by-nc-sa/4.0"
+CC_BY_NC_SA = "https://creativecommons.org/licenses/by-nc-sa/4.0/"
 
 # --- glottolog_tree ---------------------------------------------------------------------------------------
 
@@ -74,7 +74,8 @@ def test_the_provider_table_is_complete_for_the_providers_that_fromcldf_can_make
     assert made - datasets_by_title - set(table) <= not_checked_yet  # a provider is in the table with URL and licence, or it is not in it
     for provider in sorted(made & set(table)):
         assert table[provider].doc_url.startswith("https://") and table[provider].licence.startswith("https://creativecommons.org/licenses/"), provider
-    assert not any(url.endswith("/") for url in (p.licence for p in table.values()))  # written as in the sample JSON
+    # the front end of imtvault.org chooses the licence icon by string equality with exactly these two URLs
+    assert {v.licence for v in table.values()} == {CC_BY, CC_BY_NC_SA}
     assert {p for p, v in table.items() if v.licence != CC_BY} == {f"inel{corpus}" for corpus in fromcldf.INEL_CORPORA}
 
 

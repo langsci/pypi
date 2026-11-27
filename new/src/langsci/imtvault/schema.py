@@ -15,7 +15,8 @@ Always present (in all 196 sample examples):
 - `book_title` (str): title of the book (`langsci.catalog.titlemapping`); present for provider `langsci`.
 - `book_metalanguage` (str): **glottocode** of the language of glosses and translation, e.g. `stan1293` for English.
 - `licence` (str): URL of the licence of the examples (`langsci.imtvault.providers`: per provider), `https://creativecommons.org/licenses/by/4.0`
-  for the books of the press (the others are not harvested), CC BY-NC-SA 4.0 for INEL. Written without a slash at the end.
+  for the books of the press (the others are not harvested), `https://creativecommons.org/licenses/by-nc-sa/4.0/` for INEL. The two strings are
+  written exactly so (no slash for CC BY, a slash for CC BY-NC-SA) because the front end of imtvault.org picks the licence icon by string equality.
 - `rightsholder` (str): **the citation string of the document** (book, article, corpus, volume), e.g. `Schrock, Terrill (ed.) 2017. The Ik
   language: ... Berlin: Language Science Press.`, which is the attribution that the licence asks for. Despite its name it is not a
   legal person, and there is no separate copyright field: the copyright is with the authors (and the licence says what others may do).

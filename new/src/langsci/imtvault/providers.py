@@ -4,15 +4,16 @@
 
 - `doc_url`: the page of the document an example comes from. Some providers have one page per document, the number of the book or article is in
   the URL: a template with `{doc_ID}` (`langsci`, `glossa`). The others have one generic URL, the same for all their records. Empty: not known yet.
-- `licence`: the URL of the licence the examples are published under (`https://creativecommons.org/licenses/by/4.0`, no slash at the end, as in the
-  sample JSON). Empty: not known yet.
+- `licence`: the URL of the licence the examples are published under. **Written exactly as the front end of imtvault.org compares it** (the icon is
+  chosen by string equality): `https://creativecommons.org/licenses/by/4.0` for CC BY (no slash at the end) and
+  `https://creativecommons.org/licenses/by-nc-sa/4.0/` for CC BY-NC-SA (with a slash). Empty: not known yet.
 
     >>> doc_url("langsci", 98)
     'https://langsci-press.org/catalog/book/98'
     >>> doc_url("wals", 0)
     'https://wals.info/'
     >>> licence("inelselkup")
-    'https://creativecommons.org/licenses/by-nc-sa/4.0'
+    'https://creativecommons.org/licenses/by-nc-sa/4.0/'
 
 A provider that is not in the file, or whose cell is empty, has no URL or licence (the functions return None): add it, do not guess.
 """
