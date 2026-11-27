@@ -1,19 +1,19 @@
 # Braced strings in title and booktitle of the bib corpus
 
-995 files (different content), 438286 title/booktitle values, 28270 different braced strings of three or more letters.
+1017 files (different content), 461384 title/booktitle values, 28634 different braced strings of three or more letters.
 
 | set | what | different strings | occurrences |
 |---|---|---|---|
-| A | known in bibnouns | 5938 | 124725 |
-| P | capital after the first letter: rule `bibtools.protect` | 4007 | 25725 |
-| B | common words falsely braced | 4199 | 127316 |
-| C | remainder | 13938 | 32854 |
-| F | fragments of the old inner-capital rule | 88 | 158 |
-| D | dropped on purpose (bibnouns.EXCLUDES) | 100 | 3193 |
+| A | known in bibnouns | 5942 | 126496 |
+| P | capital after the first letter: rule `bibtools.protect` | 4278 | 27339 |
+| B | common words falsely braced | 4266 | 128647 |
+| C | remainder | 13959 | 32863 |
+| F | fragments of the old inner-capital rule | 89 | 159 |
+| D | dropped on purpose (bibnouns.EXCLUDES) | 100 | 3214 |
 
 ## Set B: most frequent
 
-The (4772), Translation (4039), Language (3971), Conference (2348), Linguistics (2170), International (1678), Studies (1402), Languages (1174), Linguistic (1016), Evidence (1009), Workshop (1002), Grammar (821), Evaluation (761), Theory (741), Corpus (736), Research (732), Speech (694), Computational (686), New (685), Association (670), Processing (660), Resources (642), Proceedings (604), Analysis (604), Study (579), Annual (556), Discourse (534), Meeting (534), Handbook (533), Papers (509), Syntax (506), Interpreting (483), Corpora (441), Multilingual (440), Society (433), Text (426), From (414), Expressions (407), Cross (388), Volume (384), Case (377), Multiword (363), Semantics (358), Methods (354), Word (345), Technology (344), How (342), Human (340), Models (338), Congress (336), Lexical (335), Perspectives (335), Based (332), Data (329), Structure (324), Semantic (320), Natural (320), Modern (318), Bilingual (318), Learning (318), Contact (317), World (314), Some (305), Phonology (303), Process (299), Web (298), Cognitive (297), Phonetic (297), Variation (292), Sciences (290), What (276), Information (271), Social (271), Interaction (268), Towards (266), Communication (264), Acquisition (261), Empirical (259), Introduction (259), History (258), Typology (257), Dictionary (255), Selected (254), Morphology (253), Systems (251), Old (250), Approaches (248), Computer (247), Theoretical (245), Second (240), Essays (230), Statistical (227), Science (226), Grammatical (223), Applications (223), System (219), Using (217), Development (214), Middle (214), Ein (213), Functional (211), Reference (210), Resource (209), Implications (208), Knowledge (207), Proto (204), Change (202), Sign (202), Model (199), With (199), Translating (198), Insights (197), Neural (197), Education (192), Approach (192), Comparative (188), Syntactic (188), Survey (187), Technologies (187), Die (185)
+The (4913), Translation (4045), Language (3986), Conference (2358), Linguistics (2177), International (1679), Studies (1419), Languages (1174), Evidence (1042), Linguistic (1030), Workshop (1004), Grammar (826), Evaluation (762), Theory (754), Corpus (739), Research (736), Speech (694), Computational (688), New (687), Association (678), Processing (662), Proceedings (655), Resources (642), Analysis (608), Study (579), Annual (556), Handbook (535), Meeting (535), Discourse (534), Syntax (523), Papers (523), Interpreting (483), Corpora (441), Multilingual (440), From (435), Society (434), Text (426), Expressions (407), Cross (388), Volume (386), Case (385), Multiword (363), Semantics (359), Methods (359), How (349), Word (346), Technology (344), Human (340), Perspectives (339), Models (338), Congress (337), Lexical (335), Based (332), Data (329), Structure (326), Some (325), Natural (322), Semantic (320), Modern (319), Bilingual (318), Learning (318), Contact (317), World (315), Cognitive (305), Phonology (303), Web (301), Process (299), Phonetic (297), Variation (292), What (291), Sciences (290), Towards (279), Information (273), Social (271), Interaction (269), Communication (266), Selected (262), Introduction (262), Acquisition (261), Empirical (260), Theoretical (260), History (258), Typology (257), Dictionary (255), Old (255), Morphology (253), Essays (252), Systems (251), Approaches (250), Computer (247), Second (240), Statistical (227), Science (226), Applications (224), Grammatical (223), System (221), Using (217), Development (216), Middle (215), Ein (214), Functional (211), Reference (210), Resource (209), Implications (208), Syntactic (207), Knowledge (207), Proto (204), With (202), Change (202), Sign (202), Model (199), Insights (198), Translating (198), Neural (197), Education (192), Approach (192), Formal (189), Comparative (188), Die (188), Survey (187)
 
 ## Set C: proposals for bibnouns (not added)
 
