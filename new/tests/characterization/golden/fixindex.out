@@ -1,0 +1,9 @@
+rc=0
+--stdout--
+Reading main.ldx
+Found 6 lines
+{\'E}mile => {E}mile
+Čepló, Slavomír => Ceplo, Slavomir
+M{\"u}ller => M{u}ller
+Müller => Muller
+WARNING: 'this line is garbage\n' could not be parsed, left unchanged

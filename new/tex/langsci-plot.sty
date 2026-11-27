@@ -1,0 +1,29 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{langsci-plot}[2026/11/17 minimal token style for converted charts]
+
+% Placeholder: the real style of the press replaces this file. doc2tex only
+% refers to the pgfplots style `langsci plot' (axis option) and to \lspPie.
+
+\RequirePackage{pgfplots}
+\RequirePackage{pgf-pie}
+\pgfplotsset{compat=1.16}
+
+\pgfplotsset{
+  langsci plot/.style={
+    width=0.9\textwidth,
+    height=0.5\textwidth,
+    axis lines=left,
+    xmajorgrids=false, ymajorgrids=false,
+    nodes near coords,
+    every node near coord/.append style={font=\sffamily\scriptsize},
+    tick label style={font=\sffamily\footnotesize},
+    label style={font=\sffamily\small},
+    legend style={draw=none,font=\sffamily\footnotesize},
+  },
+}
+
+% \lspPie{30/A, 70/B}: sizes shown as percentages of their sum
+\newcommand{\lspPie}[2][]{%
+  \begin{tikzpicture}\pie[sum=auto,after number=\,\%,#1]{#2}\end{tikzpicture}}
+
+\endinput

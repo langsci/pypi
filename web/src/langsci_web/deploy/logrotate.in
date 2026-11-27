@@ -1,0 +1,22 @@
+# @LOGROTATE_DIR@/langsci-web -- the event log of the web services (no personal data); strategy: web/docs/logging.md
+# No copytruncate and no postrotate signal: the application opens the file for every line.
+@DATA_DIR@/logs/events.jsonl {
+    weekly
+    rotate 52
+    missingok
+    notifempty
+    compress
+    delaycompress
+    create 0600 @USER@ @USER@
+}
+
+# The lines that txt2bib could not convert (pasted text of users: the directory is closed to others, the file is kept for a year at most)
+@DATA_DIR@/logs/txt2bib-unconverted.jsonl {
+    monthly
+    rotate 12
+    missingok
+    notifempty
+    compress
+    delaycompress
+    create 0600 @USER@ @USER@
+}

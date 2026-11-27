@@ -1,0 +1,48 @@
+WORKFLOW
+========
+
+Order of work:
+1. Inspect old/: `find old -type l -ls` (list ALL symlinks), and if
+   wrapperscripts/langsci is a copy rather than a symlink, diff it against
+   old/langsci and report differences BEFORE continuing.
+2. Write notes/inventory.txt with:
+   - every relative import in old/langsci (`grep -rn "^\s*from \."`),
+     grouped by source subpackage -> target subpackage (a dependency table);
+   - circular dependencies between subpackages, if any;
+   - every `sys.path` / PYTHONPATH hack and every `import langsci` in scripts;
+   - scripts that import other scripts;
+   - third-party imports (for pyproject dependencies);
+   - modules with `if __name__ == "__main__":` blocks;
+   - tag EVERY module and script as LATEX, PRESS or CLDF (tentative mapping in
+     02_structure.txt) and give the group-to-group import table (counts and
+     the exact offending imports for any LATEX -> PRESS/CLDF or PRESS <-> CLDF);
+   - third-party packages imported per group (e.g. wikidata/graph libs, HTTP
+     and HTML libs, lxml, bibtex parsers), to see if footprints differ;
+   STOP after writing notes/inventory.txt and wait for the user to confirm
+   the one-vs-several decision (04_behavior_changes.txt) before step 3.
+3. Create new/pyproject.toml and src/langsci/; copy modules from old/langsci
+   (one copy only).
+4. Convert relative imports to absolute (see 02_structure.txt). Use a
+   scripted/AST-based rewrite, not hand edits, and review the diff.
+5. `.venv/bin/pip install -e new/`, then import every module from a
+   different working directory and report failures (circular imports etc.).
+6. Central tasks: read old doc2tex.py and normalizebib.py, report their
+   structure (top-level code? argparse? helper imports?), then create
+   src/langsci/cli/{doc2tex,normalizebib}.py with `main()` and register
+   them in pyproject.toml. Compare old and new behavior on the same input
+   files (output must be identical) and confirm `--help` matches.
+7. Move secondary scripts to new/scripts/ (layout per 04_behavior_changes.txt),
+   remove sys.path hacks, add scripts/README.md (one line per script), and
+   smoke-test each (`--help` or import). Report which could not be run
+   because they need network/credentials/data.
+8. Move langsci_tests.py to new/tests/ and run
+   `.venv/bin/python -m pytest new/tests`.
+9. Final checks: `find new -type l` empty; no `sys.path.insert` in new/;
+   no `from \.` left in new/src/langsci (unless the same-package option
+   was chosen); `doc2tex --help` and `normalizebib --help` work from /tmp.
+
+Constraints:
+- Ask me before deleting anything in old/.
+- Ask me before adding a new dependency.
+- Commit after each numbered step with a short message.
+- Report any behavior you could not preserve.

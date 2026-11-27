@@ -1,0 +1,11 @@
+rc=0
+--stdout--
+found 4 language names for autoindexing
+found 4 subject terms for autoindexing
+indexing chapters/ch1.tex
+Found excluder keyword section:\section{Intro}
+ ch1.tex now contains 2 indexed languages and 2 indexed subject terms
+indexing chapters/ch2.tex
+Found excluder keyword chapter:\chapter{Second}
+ ch2.tex now contains 2 indexed languages and 2 indexed subject terms
+indexed files are in the folder 'indexed/'

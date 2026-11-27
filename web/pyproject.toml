@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "langsci-web"
+version = "0.1.0"
+description = "The LangSci web services (doc2tex, txt2bib, normalizebib, guideline checks, ELAN/FLEx examples) for Apache + mod_wsgi, and their installer"
+readme = "README.md"
+authors = [{ name = "Sebastian Nordhoff", email = "sebastian.nordhoff@glottotopia.de" }]
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+# the tools themselves (TeX, BibTeX, ELAN, FLEx) are the package langsci; deploy/install.sh installs it from a path on the server or from PyPI before this
+dependencies = ["Flask", "langsci[elan,flex,sanity]>=0.1.0,<0.2"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/langsci_web"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,38 @@
+[
+ {
+  "key": "SmithDoe2001",
+  "bibtex": "@@book{SmithDoe2001,\n\taddress = {Cambridge},\n\tauthor = {Smith, John and Doe, Jane},\n\tids = {Smith2001},\n\tpublisher = {CUP},\n\ttitle = {the grammar of english},\n\tyear = {2001}\n}",
+  "fields": {
+   "author": "{Smith, John and Doe, Jane}",
+   "title": "{the grammar of english}",
+   "year": "{2001}",
+   "publisher": "{CUP}",
+   "address": "{Cambridge}",
+   "ids": "{Smith2001}"
+  }
+ },
+ {
+  "key": "x1",
+  "bibtex": "@@article{x1,\n\tauthor = {M{\\\"u}ller, Hans},\n\tjournal = {JAL},\n\tpages = {45--67},\n\ttitle = {{Swahili} in {Africa}},\n\tyear = {2005}\n}",
+  "fields": {
+   "author": "{M{\\\"u}ller, Hans}",
+   "title": "{{Swahili} in {Africa}}",
+   "journal": "{JAL}",
+   "pages": "{45--67}",
+   "year": "{2005}"
+  }
+ },
+ {
+  "key": "yEtAl2",
+  "bibtex": "@@incollection{yEtAl2,\n\tauthor = {A, B and C, D and E, F},\n\tbooktitle = {Handbook of {Pacific Ocean} Studies},\n\teditor = {Brown, Peter},\n\tids = {y2},\n\tpages = {1--2},\n\ttitle = {{Tagalog}},\n\tyear = {2010}\n}",
+  "fields": {
+   "author": "{A, B and C, D and E, F}",
+   "title": "{{Tagalog}}",
+   "booktitle": "{Handbook of {Pacific Ocean} Studies}",
+   "editor": "{Brown, Peter}",
+   "pages": "{1--2}",
+   "year": "{2010}",
+   "ids": "{y2}"
+  }
+ }
+]

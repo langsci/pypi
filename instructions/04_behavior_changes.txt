@@ -1,0 +1,40 @@
+INTENTIONAL BEHAVIOR CHANGES
+============================
+
+Default: runtime behavior of library and scripts stays identical.
+
+Intended changes:
+1. Symlinks removed. wrapperscripts/langsci (symlink to the library) is
+   deleted in new/. Scripts get `langsci` from the editable install instead.
+2. All relative imports in the library become absolute (`from langsci.x import y`).
+3. Scripts no longer depend on the current working directory.
+4. Layout: old/langsci -> new/src/langsci, old/wrapperscripts -> new/scripts,
+   old/langsci/langsci_tests.py -> new/tests/.
+
+Choices (tick one per line; OMP uses the default if nothing is ticked):
+- Central tasks (doc2tex, normalizebib):
+    [x] installed console commands via [project.scripts] (default)
+    [ ] stay plain scripts like the others
+- Secondary script layout:
+    [x] A. grouped (default)   [ ] B. flat
+- Relative imports in the library:
+    [x] convert all to absolute (default)
+    [ ] keep same-package relative imports (`from .x import y`), convert only
+        cross-subpackage ones (`from ..x import y`)
+- One package or several (see 02_structure.txt):
+    [x] 1. one distribution, layered, optional extras (default)
+    [ ] 2. several distributions in one repo (namespace package `langsci`)
+    [ ] 3. separate repos
+    [ ] decide after OMP's dependency report (OMP stops after step 2)
+- Rename `imtvault` to `cldf`?                            [ ] yes  [x] no
+  (you described it as CLDF; the name is part of the import path)
+- Rename the package or subpackages?                      [ ] yes  [x] no
+- Merge near-duplicate scripts/modules (see 00, item 3)?  [ ] yes  [x] no
+- Delete scripts that are unused?                         [ ] yes  [x] no
+  (list them here: ...)
+
+Out of scope (do NOT touch):
+- Data file formats
+- CLI flags and arguments of existing scripts
+- Algorithms and output of the library functions
+- (add more)

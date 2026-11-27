@@ -1,0 +1,22 @@
+# The virtual hosts of @SERVER_NAME@ (Apache 2.4: @APACHE_DIR@/conf-available/langsci-web-site.conf; a2enconf langsci-web-site).
+# Written by `python -m langsci_web.deploy --server-name @SERVER_NAME@` (web/docs/install.md, "HTTPS"); overwritten by every update.
+# The application itself is in langsci-web.conf, which applies to every virtual host: @MOUNT@ (and the alias) answers on both ports.
+
+<VirtualHost *:80>
+    ServerName @SERVER_NAME@
+    ServerAdmin @MAILTO@
+@DOCUMENT_ROOT@
+    # Let's Encrypt (HTTP-01): `certbot certonly --webroot -w @ACME_DIR@` puts its token files here; they must be served over plain http
+    Alias /.well-known/acme-challenge/ @ACME_DIR@/.well-known/acme-challenge/
+    <Directory @ACME_DIR@/.well-known/acme-challenge/>
+        Require all granted
+    </Directory>
+@HTTP_REDIRECT@
+</VirtualHost>
+@SSL_VHOST@
+# The site itself: a page with links to the books (langsci-press.org) and to the services (@MOUNT@/)
+<Directory @WWW_DIR@>
+    Require all granted
+    Options None
+    DirectoryIndex index.html
+</Directory>

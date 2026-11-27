@@ -1,0 +1,11 @@
+{
+ "": true,
+ "plain": true,
+ "Čepló, Slavomír": false,
+ "Müller Straße": false,
+ "Þórr and Ðorðe": false,
+ "œuvre Œ ç é": false,
+ "{\\'e}t{\\'{e}} \\\"o \\v{C}a \\=a \\d{s} \\k{a} \\u{g} \\H{o}": true,
+ "M{\\\"u}ller \\'E": true,
+ "\\textbf{x} {\\~n}": true
+}

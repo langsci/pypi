@@ -1,0 +1,58 @@
+{% extends "otc_base.html" %}
+{% block content %}
+{% if data.count %}
+<h1>Conversion result</h1>
+
+<h3> Download</h3>
+<ul id="downloadlinks">
+  <li><a href="{{ url_for('main.download_examples', job_id=job_id, name='examples.csv') }}">{{ title }}: examples.csv</a></li>
+  <li><a href="{{ url_for('main.download_examples', job_id=job_id, name='examples.tex') }}">{{ title }}: examples.tex</a></li>
+  {% if data.pdf %}<li><a href="{{ url_for('main.download_examples', job_id=job_id, name='examples.pdf') }}">{{ title }}: examples.pdf</a></li>{% endif %}
+  {% if overleaf %}<li><a href="{{ download_path }}">the LaTeX project as a zip</a></li>
+  <li><a href="{{ overleaf }}" target="_blank" rel="noopener noreferrer"> Open in Overleaf </a></li>{% endif %}
+</ul>
+{% if data.pdf_log %}<details><summary>The PDF could not be compiled</summary><pre>{{ data.pdf_log }}</pre></details>{% endif %}
+{% if data.without_translation %}<p>{{ data.without_translation }} of {{ data.count }} have no translation.</p>{% endif %}
+
+<div class="output" id="output_table">
+  <h3> tabular format</h3>
+  <table>
+    <colgroup>
+      <col width="8%">
+      <col width="20%">
+      <col width="20%">
+      <col width="20%">
+      <col width="20%">
+      <col width="6%">
+      <col width="6%">
+    </colgroup>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Primary_Text</th>
+        <th>Analyzed_Word</th>
+        <th>Glosses</th>
+        <th>Translation</th>
+        <th>Comment</th>
+        <th>LGR Conformance</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}<tr>{% for cell in row %}<td class="cldf">{{ cell }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="output" id="output_text">
+  <h3>plain text</h3>
+  <textarea readonly rows="20" cols="100" aria-label="csv">{{ data.csv }}</textarea>
+</div>
+{% else %}
+<h1>Conversion result</h1>
+<p>No glossed sentences were found in {{ title }}.</p>
+<p>A glossed sentence needs a gloss tier of a known linguistic type (ELAN) or a FLEx text export with an interlinear text. In ELAN files, give the type of the tiers on the
+<a href="{{ url_for('main.eaf2cldf') }}">form</a> if "auto" does not find them.</p>
+{% endif %}
+<p><a href="{{ url_for('main.eaf2cldf') }}">Convert another file</a></p>
+{% endblock %}

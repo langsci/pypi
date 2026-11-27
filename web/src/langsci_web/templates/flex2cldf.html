@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}FLEx to CLDF and LaTeX{% endblock %}
+{% block content %}
+<h1>FLEx text export to glossed examples</h1>
+<p>Upload a FLEx text export (<code>.flextext</code>: in FLEx <em>File &gt; Export</em>, <em>Interlinear (flextext)</em>). Every phrase of every text is returned as a row of
+a CLDF table (<code>examples.csv</code>: ID, primary text, analyzed words, glosses, translation, comment) and as LaTeX for the <code>langsci-gb4e</code> package.
+The morphs of a word are joined as FLEx shows them (<code>sha-da-yiłkaah</code>), the glosses of affixes get their hyphens, clitics are attached with <code>=</code>.</p>
+<form action="{{ url_for('main.flex2cldf') }}" method="post" enctype="multipart/form-data">
+<p><label for="flexfile">Choose a file (.flextext)</label><br>
+<input id="flexfile" name="flexfile" type="file" accept=".flextext" required></p>
+<p><label for="output_type">LaTeX output</label><br>
+<select id="output_type" name="output_type">
+{% for value, label in output_types.items() %}<option value="{{ value }}">{{ label }}</option>
+{% endfor %}</select></p>
+<p><label><input type="checkbox" name="orthographic_line" checked> a line with the primary text above the glossed line</label><br>
+<label><input type="checkbox" name="standalone"> a preamble and <code>\end{document}</code>, so that the file compiles on its own</label></p>
+<p><label for="title">Title (for the preamble)</label><br>
+<input id="title" name="title" type="text" size="40"></p>
+<details>
+<summary>Languages</summary>
+<p>The languages are found in the file (the most frequent language of the words, and of the glosses). Give the codes that FLEx uses (for example <code>nv</code> and <code>en</code>)
+if the result is wrong.</p>
+<p><label for="object_language">Language of the words</label><br>
+<input id="object_language" name="object_language" type="text" size="10"></p>
+<p><label for="gloss_language">Language of the glosses and translations</label><br>
+<input id="gloss_language" name="gloss_language" type="text" size="10"></p>
+</details>
+<p><button type="submit">Convert</button></p>
+</form>
+{% endblock %}

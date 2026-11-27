@@ -1,0 +1,39 @@
+# Apache 2.4 (Debian: @APACHE_DIR@/conf-available/langsci-web.conf; a2enmod wsgi headers; a2enconf langsci-web).
+# Written by `python -m langsci_web.deploy` (web/docs/install.md); it is overwritten by every update: change the settings in
+# @CONF_DIR@/langsci_web.cfg, not here.
+# The Python of libapache2-mod-wsgi-py3 must be the one the virtual environment was made with (the script checks it).
+# The services live under @MOUNT@ (https://langsci.press/services/); the alias below keeps the addresses of the old application (/doc2tex/doc2bib, ...) working.
+
+WSGIDaemonProcess langsciweb user=@USER@ group=@USER@ processes=2 threads=4 umask=0077 \
+    python-home=@VENV@ home=@DATA_DIR@ display-name=%{GROUP} \
+    lang=C.UTF-8 locale=C.UTF-8 maximum-requests=1000 \
+    request-timeout=360 queue-timeout=60 socket-timeout=60 inactivity-timeout=900
+
+# Static files straight from Apache (more specific: before the application)
+Alias @MOUNT@/static/ @STATIC_DIR@/
+<Directory @STATIC_DIR@>
+    Require all granted
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Cache-Control "public, max-age=3600"
+</Directory>
+
+WSGIScriptAlias @MOUNT@ @PREFIX@/langsci_web.wsgi process-group=langsciweb application-group=%{GLOBAL}
+<Directory @PREFIX@>
+    <Files langsci_web.wsgi>
+        Require all granted
+    </Files>
+</Directory>
+
+<Location @MOUNT@>
+    # 25 MB upload limit of the application plus the multipart overhead; Apache refuses larger requests early
+    LimitRequestBody 27262976
+</Location>
+
+@ALIAS@
+@OTC@
+
+# Login: HTTP basic authentication when the installer was given --auth-user and a password (install.sh writes the htpasswd file).
+@AUTH@
+# Recommended in the global configuration: ServerTokens Prod, ServerSignature Off, TLS only (Overleaf needs https; basic authentication
+# sends the password in clear text without it). There is no per-client rate limit (decided by the LangSci office). The application
+# limits the jobs that run at the same time (MAX_JOBS) and the size of everything it keeps (job TTL, repository cache cap).

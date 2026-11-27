@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Open Text Collections</title>
+    <link href="{{ config.OTC_SITE_URL }}/assets/css/style.css" rel="stylesheet">
+    <style>
+      /* a tab in a cell of the CLDF table is one space in HTML: pre-wrap shows it as a tab stop and wraps long lines */
+      .cldf { white-space: pre-wrap; tab-size: 4; }
+      #output_table table { table-layout: fixed; width: 100%; }
+      #output_table td, #output_table th { vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+    </style>
+  </head>
+
+  <body>
+    <!-- HEADER -->
+    <div id="header_wrap" class="outer">
+        <header class="inner">
+          <h1 id="project_title">Open Text Collections</h1>
+          <h2 id="project_tagline">The DFG funded project Open Text Collections at the BBAW</h2>
+        </header>
+    </div>
+    <!-- MAIN CONTENT -->
+    <div id="main_content_wrap" class="outer">
+      <section id="main_content" class="inner">
+        <div id="tabs">
+          <div><a href="{{ config.OTC_SITE_URL }}/index">Home</a></div>
+          <div><a href="{{ config.OTC_SITE_URL }}/regionalboards">Boards</a></div>
+          <div><a href="{{ config.OTC_SITE_URL }}/collections">Collections</a></div>
+          <div><a href="{{ config.OTC_SITE_URL }}/submit">Submit a collection</a></div>
+          <div><a href="{{ config.OTC_SITE_URL }}/events">Events</a></div>
+          <div><a href="{{ config.OTC_SITE_URL }}/publications">Documents</a></div>
+          <div><a href="{{ config.OTC_SITE_URL }}/faq">FAQ</a></div>
+        </div>
+
+{% block content %}{% endblock %}
+      </section>
+    </div>
+
+    <!-- FOOTER  -->
+    <div id="footer_wrap" class="outer">
+      <footer class="inner">
+        <span id="mastodon"><a href="https://fedihum.org/@otc"><img src="{{ config.OTC_SITE_URL }}/imgs/fedihum.png" alt="Mastodon" style="border:none;box-shadow:none;margin:0px" height="24px"/></a></span>
+        <span id="twitter"><a href="https://twitter.com/opentextcoll"><img src="{{ config.OTC_SITE_URL }}/imgs/twitter.png" alt="Twitter" style="border:none;box-shadow:none;margin:0px;" height="24px" /></a></span>
+        <span id="github"><a href="https://github.com/opentextcollection"><img src="{{ config.OTC_SITE_URL }}/imgs/github.png" alt="GitHub" style="border:none;box-shadow:none;margin:0px;" height="24px" /></a></span>
+        <p>Published with <a href="https://pages.github.com">GitHub Pages</a></p>
+      </footer>
+    </div>
+  </body>
+</html>

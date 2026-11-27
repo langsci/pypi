@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Check: {{ title }}{% endblock %}
+{% macro link(query, text, anchor=None) %}<a href="{{ url_for('main.result', job_id=job_id, _anchor=anchor, **query) }}">{{ text }}</a>{% endmacro %}
+{% macro issue(e, grouped) %}
+<div class="issue c{{ e.color }}" id="{{ e.id }}">
+<div class="context">{% if e.line %}<span class="line">@{{ e.line }}</span>{% endif %}
+<span class="pre">{{ e.pre }}</span><span class="offending">{{ e.offending }}</span><span class="post">{{ e.post }}</span></div>
+{% if not grouped %}<div class="msg">{{ e.msg }}</div>{% endif %}
+<div class="actions">{{ link(e.item_query, "dismiss this message", e.item_next) }}{% if not grouped %} · {{ link(e.class_query, "dismiss all messages like this", e.class_next) }}{% endif %}</div>
+</div>
+{% endmacro %}
+{% macro report(file) %}
+<details id="{{ file.anchor }}"{% if file.open %} open{% endif %}>
+<summary>{{ file.name }} <span class="count">– {{ file.count }} possible error{{ "" if file.count == 1 else "s" }}{% if file.total != file.count %} ({{ file.total - file.count }} dismissed){% endif %}</span></summary>
+{% for section in file.sections %}
+{% if section.cls %}
+<div class="group c{{ section.color }}" id="{{ section.id }}">
+<div class="grouphead"><b>{{ section.msg }}</b> <span class="count">({{ section.count }})</span> · {{ link(section.query, "dismiss all messages like this", section.next) }}</div>
+{% for error in section.errors %}{{ issue(error, true) }}{% endfor %}
+</div>
+{% else %}{% for error in section.errors %}{{ issue(error, false) }}{% endfor %}{% endif %}
+{% endfor %}
+</details>
+{% endmacro %}
+{% block content %}
+<h1>Check: {{ title }}</h1>
+<p class="toolbar">
+{% if page.grouped %}grouped by kind of message · {{ link(page.links.by_line, "list by line") }}
+{% else %}{{ link(page.links.by_class, "group messages by kind") }} · listed by line{% endif %}
+ | {{ link(page.links.fold, "collapse all files") }} · {{ link(page.links.unfold, "expand all files") }}</p>
+{% if page.hidden %}
+<p class="notice">{{ page.hidden }} message{{ "s are" if page.hidden != 1 else " is" }} dismissed (listed at the end, where you can restore them). Nothing is stored on the server:
+the dismissals, the grouping and the collapsed files are part of the address of this page, so bookmark or send it to keep them.</p>
+{% endif %}
+{% if again %}<p><a class="button" href="{{ again }}">Check this project again</a> (your dismissals are kept)</p>{% endif %}
+{% for file in page.files %}{{ report(file) }}{% endfor %}
+{% for image in page.images %}{{ report(image) }}{% endfor %}
+{% if not page.files and not page.images %}<p>Nothing to check: the file is empty.</p>{% endif %}
+{% if page.dismissed_classes or page.dismissed_items %}
+<section class="dismissed">
+<h2>Dismissed</h2>
+<ul>
+{% for c in page.dismissed_classes %}<li>All messages <q>{{ c.msg }}</q> ({{ c.count }}) – {{ link(c.query, "restore") }}</li>
+{% endfor %}
+{% for i in page.dismissed_items %}<li>{{ i.file }}{% if i.line %} @{{ i.line }}{% endif %}: <code>{{ i.offending }}</code> <q>{{ i.msg }}</q> – {{ link(i.query, "restore") }}</li>
+{% endfor %}
+</ul>
+<p>{{ link(page.links.restore_all, "Restore everything") }}</p>
+</section>
+{% endif %}
+{% endblock %}

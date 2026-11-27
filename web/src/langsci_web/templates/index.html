@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Web services</h1>
+<p>These services help you with the manuscript you prepare for Language Science Press.</p>
+
+<section id="doc2tex">
+<h2>Convert a Word or LibreOffice file to LaTeX</h2>
+<form action="{{ url_for('main.doc2tex') }}" method="post" enctype="multipart/form-data">
+<p><label for="docfile">Choose a file ({{ suffixes }}): a Word file (<code>.docx</code>) or a LibreOffice file (<code>.odt</code>). Password-protected and damaged files are not supported.</label><br>
+<input id="docfile" name="docfile" type="file" accept="{{ suffixes }}" required></p>
+{% if converters|length > 1 %}
+<fieldset class="converters"><legend>Converter</legend>
+{% for name in converters %}<label><input type="radio" name="converter" value="{{ name }}"{% if name == default_converter %} checked{% endif %}> {{ converter_names.get(name, name) }}</label><br>
+{% endfor %}</fieldset>
+{% endif %}
+<p><label for="key">Author key (optional)</label>
+<input id="key" name="key" type="text" size="14" maxlength="30" pattern="[a-z][a-z0-9]*" placeholder="smith" aria-describedby="keyhelp"><br>
+<small id="keyhelp" class="count">Letters and digits only. It is part of the labels (<code>ex:smith:1</code>) and of the names of the pictures. If you leave it empty, it is taken from the document.</small></p>
+<p><button type="submit">Convert</button></p>
+</form>
+</section>
+
+<section id="check">
+<h2>Check files for compliance with the guidelines</h2>
+<form action="{{ url_for('main.sanity') }}" method="post" enctype="multipart/form-data">
+<p><label for="texbib">Choose a tex file or a bib file</label><br>
+<input id="texbib" name="texbib" type="file" accept=".tex,.bib" required></p>
+<p><button type="submit">Check</button></p>
+</form>
+<form action="{{ url_for('main.sanity_github') }}" method="post">
+<p><label for="ghurl">URL of a <a href="https://github.com/{{ organisation }}">{{ organisation }} project on GitHub</a></label><br>
+<input id="ghurl" name="url" type="text" size="50" value="github.com/{{ organisation }}/"></p>
+<p><button type="submit">Check</button></p>
+</form>
+{% if overleaf %}
+<form action="{{ url_for('main.sanity_overleaf') }}" method="post">
+<p><label for="olurl">URL of an Overleaf project (the LangSci office must have access to it)</label><br>
+<input id="olurl" name="url" type="text" size="50" value="https://www.overleaf.com/project/"></p>
+<p><button type="submit">Check</button></p>
+</form>
+{% endif %}
+</section>
+
+<section id="bib">
+<h2>Bibliographies</h2>
+<ul>
+<li><a href="{{ url_for('main.txt2bib') }}">txt2bib</a>: turn a list of references (Unified Style Sheet) into BibTeX</li>
+<li><a href="{{ url_for('main.normalizebib') }}">normalizebib</a>: normalize a BibTeX file</li>
+</ul>
+</section>
+
+<section id="cldf">
+<h2>Linguistic examples</h2>
+<form action="{{ url_for('main.eaf2cldf') }}" method="post" enctype="multipart/form-data">
+<input type="hidden" name="orthographic_line" value="on">
+<p><label for="eaffile">ELAN file (.eaf): glossed sentences as a CLDF table and as LaTeX</label><br>
+<input id="eaffile" name="eaffile" type="file" accept=".eaf" required></p>
+<p><button type="submit">Convert</button> <a href="{{ url_for('main.eaf2cldf') }}">more options</a></p>
+</form>
+<form action="{{ url_for('main.flex2cldf') }}" method="post" enctype="multipart/form-data">
+<input type="hidden" name="orthographic_line" value="on">
+<p><label for="flexfile">FLEx text export (.flextext): the phrases as a CLDF table and as LaTeX</label><br>
+<input id="flexfile" name="flexfile" type="file" accept=".flextext" required></p>
+<p><button type="submit">Convert</button> <a href="{{ url_for('main.flex2cldf') }}">more options</a></p>
+</form>
+</section>
+{% endblock %}

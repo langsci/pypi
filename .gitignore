@@ -1,1 +1,23 @@
+__pycache__/
+*.pyc
+.venv/
+.omp/
+# dangling symlink in old/ (target does not exist); replaced by the editable install
+old/textools/langsci
+test_input/
+.venv-old/
+new/build/
+dist/
+# data in old/wrapperscripts (INEL corpus, distributor exports); the old press code itself stays untracked on purpose
+old/wrapperscripts/imports/inel/
+old/wrapperscripts/exports/proquest*/
+old/wrapperscripts/exports/scopus/
+old/wrapperscripts/exports/ebscopdfs/
+old/wrapperscripts/exports/langscijson/
+old/wrapperscripts/**/*.xlsx
+old/wrapperscripts/**/*.xslx
+old/wrapperscripts/**/*.ods
+# build output of the eldpy distribution (new/build/ and every dist/ are ignored above)
+eldpy/build/
+eldpy/src/*.egg-info/
 *.token

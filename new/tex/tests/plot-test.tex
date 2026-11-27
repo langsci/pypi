@@ -1,0 +1,58 @@
+\documentclass{article}
+\usepackage{langsci-plot}
+\begin{document}
+
+% what doc2tex writes for the charts of a document: one default style,
+% ybar/xbar for bars, \lspPie for a pie chart
+
+% vertical bars, two series
+\begin{tikzpicture}
+\begin{axis}[langsci plot,
+  legend pos=outer north east,
+  ybar,
+  xlabel={Group},
+  ylabel={Mean correct},
+  symbolic x coords={BAL,ENGdom,HEBdom,DLD},
+  xtick=data]
+\addplot+[] coordinates {(BAL,0.94) (ENGdom,0.87) (HEBdom,0.9) (DLD,0.84)};
+\addlegendentry{Subject}
+\addplot+[] coordinates {(BAL,0.8) (ENGdom,0.7) (HEBdom,0.75) (DLD,0.6)};
+\addlegendentry{Object}
+\end{axis}
+\end{tikzpicture}
+
+% horizontal bars
+\begin{tikzpicture}
+\begin{axis}[langsci plot,
+  xbar,
+  xlabel={\%},
+  symbolic y coords={Mother,Father,Siblings},
+  ytick=data]
+\addplot+[] coordinates {(100,Mother) (68.75,Father) (18.75,Siblings)};
+\end{axis}
+\end{tikzpicture}
+
+% lines
+\begin{tikzpicture}
+\begin{axis}[langsci plot,
+  legend pos=outer north east,
+  symbolic x coords={1900,1910,1920,1930},
+  xtick=data]
+\addplot+[] coordinates {(1900,1) (1910,0) (1920,1) (1930,0)};
+\addlegendentry{Abroad}
+\addplot+[] coordinates {(1900,3) (1910,1) (1920,3) (1930,2)};
+\addlegendentry{Yugoslavia}
+\end{axis}
+\end{tikzpicture}
+
+% scatter
+\begin{tikzpicture}
+\begin{axis}[langsci plot]
+\addplot+[only marks] coordinates {(1,2) (2,3.5) (3,3) (4,5)};
+\end{axis}
+\end{tikzpicture}
+
+% pie chart (the corpus has none; the maintainer expects a few)
+\lspPie{30/Yes{,} always, 50/No, 20/Maybe}
+
+\end{document}

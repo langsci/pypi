@@ -1,0 +1,22 @@
+[
+ {
+  "in": "Smith, John. 2001. The grammar of English. Cambridge: Cambridge University Press.",
+  "bibstring": "@book{Smith2001,\n\taddress = {Cambridge},\n\tauthor = {Smith, John},\n\tpublisher = {Cambridge University Press},\n\ttitle = {The grammar of {English}},\n\tyear = {2001}\n}\n"
+ },
+ {
+  "in": "Smith, John. 2005. A study of Swahili. Journal of African Languages 12(3). 45-67.",
+  "bibstring": "@article{Smith2005,\n\tauthor = {Smith, John},\n\tjournal = {Journal of African Languages},\n\tnumber = {3},\n\tpages = {45--67},\n\ttitle = {A study of {Swahili}},\n\tvolume = {12},\n\tyear = {2005}\n}\n"
+ },
+ {
+  "in": "Jones, Mary. 2010. Verb agreement in Tagalog. In Brown, Peter (eds.), Handbook of Linguistics, 100-120. Oxford: OUP.",
+  "bibstring": "@incollection{Jones2010,\n\taddress = {Oxford},\n\tauthor = {Jones, Mary},\n\tbooktitle = {Handbook of Linguistics},\n\teditor = {Brown, Peter},\n\tpages = {100--120},\n\tpublisher = {OUP},\n\ttitle = {Verb agreement in {Tagalog}},\n\tyear = {2010}\n}\n"
+ },
+ {
+  "in": "this is not a reference",
+  "bibstring": "this is not a reference"
+ },
+ {
+  "in": "",
+  "bibstring": ""
+ }
+]

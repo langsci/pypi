@@ -1,0 +1,17 @@
+[
+ [
+  "@book",
+  "Smith2001",
+  "author = {Smith, John and Doe, Jane},\n  title = {the grammar of english},\n  year = {2001},\n  publisher = {CUP},\n  address = {Cambridge}\n"
+ ],
+ [
+  "@article",
+  "x1",
+  "author = {M{\\\"u}ller, Hans},\n  title = {Swahili in Africa},\n  journal = {JAL},\n  pages = {45-67},\n  year = {2005}\n"
+ ],
+ [
+  "@incollection",
+  "y2",
+  "author = {A, B and C, D and E, F},\n  title = {Tagalog},\n  booktitle = {Handbook of Pacific Ocean Studies},\n  editor = {Brown, Peter},\n  pages = {1-2},\n  year = {2010}\n"
+ ]
+]

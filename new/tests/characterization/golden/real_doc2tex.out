@@ -1,0 +1,9 @@
+rc=0
+--stdout--
+
+This is Writer2LaTeX, Version 1.4 (2014-02-16)
+
+Starting conversion...
+Reading default configuration clean.xml
+Converting test.odt
+Done!

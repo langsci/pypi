@@ -1,0 +1,12 @@
+rc=0
+--stdout--
+usage: PROG [-h] [--restrict] bibfilename
+
+Normalize input bib file and write output to sorted.bib
+
+positional arguments:
+  bibfilename  The bib file to be processed
+
+options:
+  -h, --help   show this help message and exit
+  --restrict   Restrict the output to keys found in the tex files

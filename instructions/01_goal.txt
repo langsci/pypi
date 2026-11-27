@@ -1,0 +1,40 @@
+REFACTOR GOAL
+=============
+
+Current layout of old/ is described in 00_current_structure.txt. Read it first.
+
+PROBLEM
+-------
+Python imports are confusing during development, so symlinks are used to make
+`import langsci...` work from the scripts (e.g. wrapperscripts/langsci ->
+../langsci). Symlinks are fragile: they hide which copy of the code is
+imported, break on other machines/OSes, and confuse tools.
+
+GOAL
+----
+Replace the symlink workaround with a normal, installable Python package.
+
+- `langsci` becomes a real package installed into .venv in editable mode
+  (`pip install -e .`), so `import langsci.bib.bibtools` works from anywhere,
+  with no symlinks, no PYTHONPATH tricks, and no sys.path edits.
+- Scripts in wrapperscripts/ import the installed `langsci` package.
+  They never contain a copy or symlink of it.
+- Exactly one copy of each library module exists in the repo.
+
+RULES
+-----
+- old/ is the read-only source. Do not modify it.
+- new/ is the target. All new/rewritten code goes here.
+- Preserve public behavior unless 04_behavior_changes.txt says otherwise.
+- No leftover dead code, shims, or compatibility aliases.
+
+SUCCESS CRITERIA
+----------------
+- `find new -type l` prints nothing (no symlinks).
+- Fresh venv + `pip install -e new/` -> `python -c "import langsci"` works
+  from any working directory.
+- Every script in wrapperscripts/ still runs (at least `--help` / import
+  smoke test) without any path manipulation.
+- Every module of old/langsci/ exists exactly once in new/.
+
+[DUMMY - add anything else you want here]

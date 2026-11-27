@@ -1,0 +1,33 @@
+{% extends "otc_base.html" %}
+{% block content %}
+<h1>Conversion tools</h1>
+<form action="{{ action }}" method="post" enctype="multipart/form-data" target="_blank">
+  <p>
+  <label for="inputfile">select a file to convert to CLDF (eaf/flextext):</label>
+  </p>
+  <input type="file" id="inputfile" name="input_file" accept=".eaf,.flextext,.xml" required />
+  <p>
+  <input type="checkbox" id="spanish" name="spanish"/>
+  <label for="spanish">allow Spanish translations</label>
+  <input type="checkbox" id="portuguese" name="portuguese"/>
+  <label for="portuguese">allow Portuguese translations</label>
+  </p>
+  <p>
+  <label for="tier-type-transcription">type of the tier containing the transcriptions in your ELAN file (use auto if unsure):</label>
+  <input type="text" id="tier-type-transcription" name="tier-type-transcription" value="auto" />
+  </p>
+  <p>
+  <label for="tier-type-translation">type of the tier containing the translations in your ELAN file (use auto if unsure):</label>
+  <input type="text" id="tier-type-translation" name="tier-type-translation" value="auto" />
+  </p>
+  <p>
+  <label for="tier-type-gloss">type of the tier containing the glosses in your ELAN file (use auto if unsure):</label>
+  <input type="text" id="tier-type-gloss" name="tier-type-gloss" value="auto" />
+  </p>
+  <p>
+  <label for="tier-type-comment">type of the tier containing the comments in your ELAN file (use auto if unsure):</label>
+  <input type="text" id="tier-type-comment" name="tier-type-comment" value="auto" />
+  </p>
+<input type="submit" value="Convert file"/>
+</form>
+{% endblock %}

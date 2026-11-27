@@ -1,0 +1,12 @@
+book_id,role,first_name,last_name,biosketch,orcid
+9001,author,Alice,Example,Alice Example (born 1970 & still working) studies <Toyish> verbs.,
+9002,editor,Bob,Editor,"Bob Editor edits ""toy"" volumes.",
+9002,editor,Carla,Editor-Smith,Carla Editor-Smith edits them too.,
+9003,author,Jürgen,Müller,Jürgen Müller works on tone.,0000-0002-1825-0097
+9003,author,Zoë,O'Brien,Zoë O'Brien works on intonation & prosody.,
+9003,author,Łukasz,Żółć,Łukasz Żółć works on stress.,
+9004,author,Heidi,Größe,Heidi Größe unterrichtet Spielzeugsprachen.,
+9005,author,Dora,Explorer,Dora Explorer explores Playland.,
+9006,author,Dora,Explorer,Dora Explorer explores Playland (again).,
+9007,author,Evan,Nonfree,Evan Nonfree is not free.,
+9008,author,Fiona,Softcover,,

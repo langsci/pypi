@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Language Science Press</title>
+</head>
+<body>
+<h1>Language Science Press</h1>
+<ul>
+<li><a href="https://langsci-press.org/">Books</a></li>
+<li><a href="@MOUNT@/">Services</a></li>
+</ul>
+</body>
+</html>
