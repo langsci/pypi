@@ -1,5 +1,5 @@
 {
- "_comment": "Proposals for bibnouns.py from the corpus of 1017 files (the bibliographies of 334 IDs), 2026-11-27, second version. NOT added: they wait for the approval of the maintainer. 'main' = braced in at least 5 files (after the reanalysis with the bibliographies named in main.tex); FIRST NAMES: stored here whatever the category (they would go into PERSONS); 'tier 3-4' = braced in 3 or 4 files, optional. Not in any list of bibnouns.py today. Stan is both a first name and the software: listed once, under ORGANISATIONS AND SOFTWARE.",
+ "_comment": "Proposals for bibnouns.py from the corpus of 1017 files (the bibliographies of 334 IDs), 2026-11-27, second version. APPROVED by the maintainer on 2026-11-27 (all but the dropped ones) and ADDED to bibnouns.py: the main lists (103), the first names (24, into PERSONS) and the tier of 3-4 files words (119): 246 words. 'main' = braced in at least 5 files (after the reanalysis with the bibliographies named in main.tex); FIRST NAMES: stored here whatever the category; 'tier 3-4' = braced in 3 or 4 files. Stan is both a first name and the software: listed once, under ORGANISATIONS AND SOFTWARE.",
  "CITIES": [
   "Bari",
   "Bolu",
