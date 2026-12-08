@@ -68,7 +68,7 @@ try:
         colorpagesstring = ",".join(colorpages)
 except IOError:
     print("No color pages info, please run make colorpages")
-pagecount = PdfFileReader(open("Bookblock.pdf", "rb")).getNumPages()
+pagecount = PdfReader(open("Bookblock.pdf", "rb")).getNumPages()
 
 isbns = get_ISBNs(soup)
 isbnsoftcover = isbns.get("softcover")
