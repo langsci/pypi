@@ -167,6 +167,12 @@ def _record(fields: str) -> str:
     return normalize(SECOND + "\n" + bib)
 
 
+def test_missing_year_marker_does_not_replace_a_supplied_year():
+    out = _record(r"year = {\biberror{no year}}")
+    assert "year = {2001}" in out
+    assert r"\biberror{no year}" not in out
+
+
 @pytest.mark.parametrize(
     "field",
     [
