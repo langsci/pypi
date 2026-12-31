@@ -154,6 +154,9 @@ def parsefields(body):
                 )
             end = q.end()
         pos = end
+        # A missing-field marker from an earlier normalization must not erase a value.
+        if name in fields and value == r"{\biberror{no %s}}" % name:
+            continue
         fields[name] = value.strip().replace("\n", " ").replace("\t", " ")
 
 
